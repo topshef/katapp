@@ -1,0 +1,385 @@
+<title>The Noon Bell</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/*BASE_CSS*/
+/* The Noon Bell: a market square. The bell and its clock on top, then your ticket beside a square noticeboard
+   with two columns (buying ℏ, selling ℏ). An order book is square in Katomia; circles are round. */
+.lede{font-size:1.08rem;max-width:62ch}
+.felt.sq{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"bell" "side" "board" "matched"}
+@media (min-width:760px){.felt.sq{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"bell bell" "board side" "board matched";align-items:start}}
+
+.bellrow{grid-area:bell;display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center}
+.bell{width:64px;height:72px;flex:none;overflow:visible}
+.bell .b-fill{fill:var(--brass);stroke:var(--brass-ink);stroke-width:2.5;stroke-linejoin:round}
+.bell .b-shine{fill:none;stroke:var(--tk-white);stroke-width:3;stroke-linecap:round;opacity:.65}
+.bell .clapper{fill:var(--brass);stroke:var(--brass-ink);stroke-width:2.5}
+.bell .bell-body{transform-origin:40px 6px}
+.bell.ring .bell-body{animation:swing 1.5s ease-in-out}
+.bell.ring .clapper{animation:clap 1.5s ease-in-out}
+@keyframes swing{0%,100%{transform:rotate(0)}12%{transform:rotate(17deg)}30%{transform:rotate(-14deg)}48%{transform:rotate(10deg)}66%{transform:rotate(-6deg)}84%{transform:rotate(3deg)}}
+@keyframes clap{0%,100%{transform:translateX(0)}12%{transform:translateX(-10px)}30%{transform:translateX(9px)}48%{transform:translateX(-6px)}66%{transform:translateX(4px)}84%{transform:translateX(-2px)}}
+.count{display:flex;flex-direction:column;flex:1 1 150px;min-width:0}
+.clock{font-family:var(--f-display);font-weight:800;font-size:3.1rem;line-height:1;color:var(--brass)}
+.bell-actions{display:flex;gap:8px;align-items:center;flex:1 1 230px;max-width:360px}
+.bell-actions #ring{flex:1}
+.bell-actions #snd{margin-left:auto}
+
+/* paper on the baize: put the paper colours back */
+.side{grid-area:side;min-width:0;display:flex;flex-direction:column;gap:12px}
+.felt .card{color:var(--ink)}
+.felt .card .muted,.felt .card .eyebrow{color:var(--muted)}
+.felt .card :focus-visible{outline-color:var(--blue-deep)}
+.c-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.chips button{border:1.5px solid var(--line);background:transparent;border-radius:9px;min-height:40px;font-weight:700;cursor:pointer;padding:6px 10px}
+.seg #side-buy[aria-pressed="true"]{background:var(--tk-blue);border-color:var(--tk-blue);color:var(--tk-ink)}
+.seg #side-sell[aria-pressed="true"]{background:var(--tk-pink);border-color:var(--tk-pink);color:var(--tk-ink)}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips button{font-family:var(--f-display);font-size:1.2rem;font-weight:800}
+.chips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.lim{display:flex;flex-direction:column;gap:2px}
+.lim label{display:flex;gap:8px;align-items:baseline;font-size:.92rem}
+.lim label b{font-family:var(--f-display);font-size:1.7rem;font-weight:800;line-height:1}
+.lim input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--blue-deep);min-height:28px}
+.composer.sell .lim input[type=range]{accent-color:var(--pink-deep)}
+.lim-ends{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:.7rem;color:var(--muted)}
+.sentence{font-weight:600}
+.c-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.c-actions .btn.brass{flex:1 1 160px}
+.pinned{font-weight:600;color:var(--good)}
+
+.outcome{display:flex;flex-direction:column;gap:12px}
+.plaque{display:flex;flex-direction:column;border:2px solid var(--brass);border-radius:10px;padding:10px 14px 12px}
+.price{font-family:var(--f-display);font-weight:800;font-size:3.6rem;line-height:1;color:var(--brass)}
+.you-result{font-size:1.04rem;font-weight:500}
+
+/* the noticeboard */
+.board{grid-area:board;background:var(--felt-2);border-radius:8px;padding:12px;box-shadow:inset 0 0 0 1px var(--felt-line);display:flex;flex-direction:column;gap:10px;min-width:0}
+.board-h{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;align-items:baseline}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.col-h{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:var(--felt-muted);display:flex;flex-wrap:wrap;gap:0 6px;justify-content:space-between}
+.col-list{display:flex;flex-direction:column;gap:8px;min-height:40px}
+.tk{padding:15px 14px 9px;display:flex;flex-direction:column;gap:3px}
+.tk::before{content:"";position:absolute;top:4px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--brass);box-shadow:inset 0 0 0 1.5px var(--brass-ink)}
+.tk.drop{animation:drop 380ms cubic-bezier(.2,1.2,.4,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-16px) rotate(-3deg)}to{opacity:1;transform:none}}
+.tk.flip{animation:flip 300ms ease-in-out}
+@keyframes flip{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.04)}}
+.tk.stays{opacity:.6}
+.tk-head{display:flex;gap:7px;align-items:center;min-width:0}
+.tk-who{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.tk-name{font-weight:700;font-size:.86rem;overflow-wrap:anywhere}
+.tk .t-sub{font-size:.69rem}
+.tk-amt{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px}
+.tk .t-big{font-size:1.55rem}
+.tk-stamp{font-family:var(--f-display);font-weight:800;font-size:.92rem;letter-spacing:.07em;text-transform:uppercase;color:var(--felt-2);border:2px solid currentColor;border-radius:4px;padding:0 6px;transform:rotate(-7deg);animation:stamp 260ms cubic-bezier(.2,1.4,.4,1) both}
+@keyframes stamp{from{transform:rotate(-7deg) scale(1.9);opacity:0}to{transform:rotate(-7deg) scale(1);opacity:1}}
+.tk-price{font-family:var(--f-mono);font-size:.74rem;color:var(--tk-ink);min-height:1.5em;font-variant-numeric:tabular-nums}
+.seal{font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--tk-sub);border:1px dashed currentColor;border-radius:3px;padding:0 5px}
+
+.matched{grid-area:matched;display:flex;flex-direction:column;gap:8px;min-width:0}
+.wholist{display:flex;flex-wrap:wrap;gap:6px}
+.who{display:inline-flex;align-items:center;gap:6px;background:var(--felt-2);border:1px solid var(--felt-line);border-radius:999px;padding:3px 11px 3px 4px;font-size:.84rem}
+.summary{font-family:var(--f-display);font-weight:700;font-size:1.3rem;letter-spacing:.01em;line-height:1.15}
+
+/* last 7 bells */
+.bells{list-style:none;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.bells li{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.b-day{font-family:var(--f-mono);font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.b-dot{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:var(--brass-deep)}
+.b-dot svg{width:15px;height:15px;display:block;fill:currentColor}
+.b-dot.there{background:var(--brass);border-color:var(--brass-ink);color:var(--brass-ink)}
+.b-dot.eg{border-style:dashed;border-color:var(--brass-deep)}
+.b-dot.today{border-style:dashed;border-color:var(--muted)}
+.b-price{font-family:var(--f-mono);font-size:.66rem}
+</style>
+
+<div class="wrap">
+  <div class="top"><!--SIBS:bell--><span class="demo-tag">Demo · nothing real moves</span></div>
+
+  <header class="flow">
+    <span class="eyebrow">Demo 2 of 3 · the daily call</span>
+    <h1>The Noon Bell</h1>
+    <p class="lede">Once a day, every HBAR/USDC ticket on the board settles at one price. Pin yours, be there when it rings, and see who you traded with.</p>
+    <p class="small muted">Nothing is wagered and there is no prize. A ticket is a limit order: it fills at your price or better, or it stays up. The names, prices and tickets here are examples.</p>
+  </header>
+
+  <section class="felt sq" aria-label="The market square">
+    <div class="bellrow">
+      <svg class="bell" id="bell" viewBox="0 0 80 90" aria-hidden="true">
+        <g class="bell-body">
+          <rect class="b-fill" x="33" y="2" width="14" height="9" rx="3.5"/>
+          <path class="b-fill" d="M40 10C22 10 17 27 17 45c0 12-4 18-9 24h64c-5-6-9-12-9-24 0-18-5-35-23-35z"/>
+          <path class="b-shine" d="M26 33c1-8 4-13 9-15"/>
+          <rect class="b-fill" x="6" y="66" width="68" height="8" rx="4"/>
+        </g>
+        <circle class="clapper" cx="40" cy="81" r="6"/>
+      </svg>
+      <div class="count">
+        <span class="eyebrow" id="bell-label">The bell rings in</span>
+        <span class="clock num" id="clock">0:40</span>
+        <span class="small muted">Demo: every 40 seconds. The real one: 12:00 UTC, once a day.</span>
+      </div>
+      <div class="bell-actions">
+        <button class="btn" id="ring" type="button">Ring it now</button>
+        <button class="btn sm ghost" id="snd" type="button" aria-pressed="false">Sound off</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card composer" id="composer">
+        <div class="c-head"><h3>Your ticket</h3><span class="small muted num" id="ref-line">Outside price now 0.2140 · example</span></div>
+        <div class="seg" role="group" aria-label="Buy or sell">
+          <button type="button" id="side-buy" aria-pressed="true">Buy ℏ</button>
+          <button type="button" id="side-sell" aria-pressed="false">Sell ℏ</button>
+        </div>
+        <div class="chips" role="group" aria-label="How much">
+          <button type="button" id="amt-25" data-q="25" aria-pressed="false">ℏ25</button>
+          <button type="button" id="amt-50" data-q="50" aria-pressed="true">ℏ50</button>
+          <button type="button" id="amt-100" data-q="100" aria-pressed="false">ℏ100</button>
+        </div>
+        <div class="lim">
+          <label for="limit"><span id="lim-word">Pay up to</span><b class="num" id="lim-val">0.2150</b><span>per ℏ</span></label>
+          <input type="range" id="limit" step="1">
+          <div class="lim-ends"><span id="lim-lo">0.2097</span><span id="lim-hi">0.2183</span></div>
+        </div>
+        <p class="sentence" id="sentence">Buy ℏ50, paying up to 0.2150 each, at most $10.75.</p>
+        <div class="c-actions">
+          <button class="btn brass" id="pin" type="button">Pin my ticket</button>
+          <span class="pinned small" id="pinned" hidden>Your ticket is up.</span>
+          <button class="btn sm ghost" id="unpin" type="button" hidden>Take it down</button>
+        </div>
+        <p class="small muted" id="pin-note">Sealed until the bell. Nobody sees your price and you do not see theirs.</p>
+      </div>
+
+      <div class="outcome" id="outcome" hidden>
+        <div class="plaque">
+          <span class="eyebrow">Today's price</span>
+          <span class="price num" id="price">· · · ·</span>
+          <span class="small muted" id="price-sub">counting the tickets</span>
+        </div>
+        <p class="you-result" id="you-result" role="status">Tickets are turning over.</p>
+        <div class="c-actions">
+          <button class="btn brass" id="next" type="button" hidden>Next bell</button>
+          <button class="btn sm ghost" id="takedown" type="button" hidden>Take my ticket down</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="board" id="board">
+      <div class="board-h"><span class="eyebrow">On the board</span><span class="small muted" id="board-count">4 tickets up · prices sealed</span></div>
+      <div class="cols">
+        <div class="col"><div class="col-h"><span>Buying ℏ</span><span id="buy-order"></span></div><div class="col-list" id="col-buy"></div></div>
+        <div class="col"><div class="col-h"><span>Selling ℏ</span><span id="sell-order"></span></div><div class="col-list" id="col-sell"></div></div>
+      </div>
+    </div>
+
+    <div class="matched" id="matched" hidden>
+      <span class="eyebrow">Who traded</span>
+      <div class="wholist" id="wholist"></div>
+      <p class="summary num" id="summary"></p>
+      <p class="small muted">Each account signs once in its own wallet. All the legs move together or none do. The engine settles up to 9 accounts in one transaction.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Last 7 bells">
+    <div class="c-head"><h3>Last 7 bells</h3><span class="small muted">Past days are examples</span></div>
+    <ol class="bells" id="bells"></ol>
+    <p class="small" id="attend">You have not been at a bell in this demo yet.</p>
+    <p class="small muted">A solid stamp is a bell you had a ticket up for. Dashed stamps are examples. It counts being there, never profit.</p>
+  </section>
+
+  <section class="notes">
+    <div class="card"><h3>Why it could work</h3><ul>
+      <li>Thin liquidity, gathered. A few tickets spread over a day rarely meet. Put them in one moment and they do.</li>
+      <li>One price for everyone. Nothing to front-run, no slippage, and being slower costs you nothing.</li>
+      <li>An appointment people can keep. Noon is easy to remember, like a daily puzzle. The bell brings you back, with no reward attached.</li>
+      <li>The house float posts both sides, so a small ticket near the middle always finds someone.</li>
+    </ul></div>
+    <div class="card"><h3>What it would take</h3><ul>
+      <li>Orders already rest in the book as good-till-cancelled. That part exists.</li>
+      <li>New: run the matching on a clock instead of on every new order, keep prices hidden until the bell, and apply the one-price rule.</li>
+      <li>The engine already caps a settlement at 9 accounts. A bigger bell means a second transaction.</li>
+      <li>Signing: be there to approve in your wallet when it rings (the window today is about a minute), or leave a bounded rule with Keaton so it signs for you (KEA-ORDERS1, on hold).</li>
+    </ul></div>
+    <div class="card"><h3>What could go wrong</h3><ul>
+      <li>One matched account does not sign, and a many-account transaction fails for everyone. Settle as pairs first, or require Keaton for bell tickets. A no-show costs reputation.</li>
+      <li>With few people, daily may be too often. Start with one bell a week.</li>
+      <li>A silly fill. Keep limits inside a band around an outside reference price.</li>
+      <li><span class="uncertain">UNCERTAIN</span> Whether a scheduled, sealed auction changes the regulatory picture. Ask before real money.</li>
+    </ul></div>
+  </section>
+
+  <div class="storebar" role="status"><span class="dot" id="fb-dot"></span><span class="grow" id="fb-msg">Connecting the feedback store…</span><button class="btn sm ghost" id="fb-copy" type="button">Copy all feedback</button><textarea id="fb-copybox" hidden readonly aria-label="All feedback as text"></textarea></div>
+  <div data-fb="demo" data-fb-title="The Noon Bell" data-fb-ask="Worth building"></div>
+</div>
+
+<script>/*BASE_JS*/</script>
+<script>(function(){ var REF = 0.2140; // example mid, $ per ℏ  (keep this exact line so it can be changed later)
+  var $ = K.$, TICK = 10000, ROUND_SECS = 40, CAP = 9;             // prices are held as whole ticks of 0.0001
+  var CAST = {
+    house:{name:"House stall", bot:true, tier:"the float · Keaton signs"},
+    alice:{name:"Alice", bot:true, tier:"bot · Reliable"}, bob:{name:"Bob", bot:true, tier:"bot · Reliable"},
+    priya:{name:"Priya", tier:"Reliable"}, mina:{name:"Mina", tier:"Good"}, jo:{name:"Jo", tier:"Patchy"}, tomas:{name:"Tomas", tier:"New"},
+    you:{name:"You", tier:"sealed to others"}
+  };
+  var QTY = [20,25,30,40,50,60], DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], day0 = new Date().getDay();
+  var GLYPH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5c-3 0-4 2.5-4 5.5 0 2-1 3-2 4h12c-1-1-2-2-2-4 0-3-1-5.5-4-5.5z"/><circle cx="8" cy="13.4" r="1.5"/></svg>';
+  var refT = Math.round(REF*TICK), loT = Math.round(REF*0.98*TICK), hiT = Math.round(REF*1.02*TICK);
+  var S = {round:0, phase:"open", secs:ROUND_SECS, ref:refT, tickets:[], queue:[], seq:0, mine:null, carry:null, attended:0};
+  var form = {side:"buy", qty:50, tick:refT+10}, timer = null, hist = [];
+
+  var bell = $("#bell"), lab = $("#bell-label"), clock = $("#clock"), ringBtn = $("#ring");
+  var composer = $("#composer"), outcome = $("#outcome"), board = $("#board"), matched = $("#matched");
+  var colBuy = $("#col-buy"), colSell = $("#col-sell"), range = $("#limit");
+  var pinBtn = $("#pin"), unpinBtn = $("#unpin"), pinned = $("#pinned"), nextBtn = $("#next"), takeBtn = $("#takedown");
+  var youRes = $("#you-result"), priceEl = $("#price"), priceSub = $("#price-sub");
+  function px(t){ return K.rate(t/TICK) }
+  function clamp(v){ return Math.max(loT, Math.min(hiT, v)) }
+
+  /* ---- tickets on the board ---- */
+  function limitWords(t){ return (t.side === "buy" ? "up to " : "at least ") + px(t.tick) }
+  function paintPrice(t, open){ t.priceEl.textContent = "";
+    if(open || t.who === "you") t.priceEl.textContent = limitWords(t);
+    else t.priceEl.appendChild(K.el("span", {class:"seal", text:"sealed"})) }
+  function ticketEl(t){ var c = CAST[t.who], me = t.who === "you";
+    var el = K.el("div", {class:"ticket tk " + (me ? "yellow" : t.side === "buy" ? "blue" : "pink")});
+    var head = K.el("div", {class:"tk-head"}); head.innerHTML = K.face(t.who, {bot:!!c.bot, size:28, label:""});
+    t.sub = K.el("span", {class:"t-sub", text:c.tier});
+    head.appendChild(K.el("div", {class:"tk-who"}, [K.el("span", {class:"tk-name", text:c.name}), t.sub]));
+    t.stamp = K.el("span", {class:"tk-stamp", text:"Filled"}); t.stamp.hidden = true;
+    t.priceEl = K.el("div", {class:"tk-price"});
+    el.appendChild(head); el.appendChild(K.el("div", {class:"tk-amt"}, [K.el("span", {class:"t-big", text:"ℏ" + t.qty}), t.stamp])); el.appendChild(t.priceEl);
+    t.el = el; paintPrice(t, false); return el }
+  function mk(who, side, qty, tick){ return {who:who, side:side, qty:qty, tick:tick, seq:++S.seq, filled:0} }
+  function arrive(t, lively){ S.tickets.push(t); var el = ticketEl(t); if(lively){ el.classList.add("drop"); K.sound.pop() }
+    (t.side === "buy" ? colBuy : colSell).appendChild(el); count() }
+  function count(){ var n = S.tickets.length; $("#board-count").textContent = n + " ticket" + (n === 1 ? "" : "s") + " up · " + (S.phase === "open" ? "prices sealed" : "prices shown") }
+  function removeMine(){ if(!S.mine) return; if(S.mine.el) S.mine.el.remove(); S.tickets = S.tickets.filter(function(t){ return t !== S.mine }); S.mine = null; count() }
+
+  /* ---- your ticket ---- */
+  function paintForm(){ var buy = form.side === "buy", cost = form.qty * form.tick / TICK;
+    composer.classList.toggle("sell", !buy);
+    $("#side-buy").setAttribute("aria-pressed", String(buy)); $("#side-sell").setAttribute("aria-pressed", String(!buy));
+    K.$$(".chips button").forEach(function(b){ b.setAttribute("aria-pressed", String(+b.getAttribute("data-q") === form.qty)) });
+    range.value = form.tick; $("#lim-word").textContent = buy ? "Pay up to" : "Take at least"; $("#lim-val").textContent = px(form.tick);
+    $("#sentence").textContent = buy ? "Buy ℏ" + form.qty + ", paying up to " + px(form.tick) + " each, at most " + K.usd(cost) + "."
+                                     : "Sell ℏ" + form.qty + ", taking at least " + px(form.tick) + " each, at least " + K.usd(cost) + ".";
+    $("#ref-line").textContent = "Outside price now " + px(S.ref) + " · example";
+    var room = (form.tick - S.ref) * (buy ? 1 : -1);               // ticks on the generous side of the outside price
+    var odds = room >= 4 ? "That is generous next to the outside price, so it should cross." : room >= -3 ? "That is close to the outside price. It may or may not cross." : "That is tight next to the outside price. It will probably stay up for tomorrow.";
+    var up = !!S.mine; pinBtn.hidden = up; pinned.hidden = !up; unpinBtn.hidden = !up;
+    $("#pin-note").textContent = odds + (up ? " Changes here update your ticket until the bell." : " Sealed until the bell: nobody sees your price and you do not see theirs.") }
+  function syncMine(){ if(!S.mine || S.phase !== "open") return; var seq = S.mine.seq; removeMine(); S.mine = mk("you", form.side, form.qty, form.tick); S.mine.seq = seq; arrive(S.mine, false) }
+  function changed(){ paintForm(); syncMine() }
+  $("#side-buy").addEventListener("click", function(){ setSide("buy") }); $("#side-sell").addEventListener("click", function(){ setSide("sell") });
+  function setSide(s){ if(form.side === s) return; form.side = s; form.tick = clamp(2*S.ref - form.tick); changed() }   // mirror the limit across the outside price
+  K.$$(".chips button").forEach(function(b){ b.addEventListener("click", function(){ form.qty = +b.getAttribute("data-q"); changed() }) });
+  range.addEventListener("input", function(){ form.tick = clamp(+range.value); changed() });
+  pinBtn.addEventListener("click", function(){ if(S.phase !== "open" || S.mine) return; S.mine = mk("you", form.side, form.qty, form.tick); arrive(S.mine, true); K.sound.thunk(); paintForm() });
+  unpinBtn.addEventListener("click", function(){ removeMine(); paintForm() });
+
+  /* ---- the one-price rule: the price where most ℏ changes hands; on a tie, the ticket price nearest the outside price ---- */
+  function clearing(ts, ref){ var cands = [], best = null;
+    ts.forEach(function(t){ t.filled = 0; if(cands.indexOf(t.tick) < 0) cands.push(t.tick) }); cands.sort(function(a,b){ return a-b });
+    cands.forEach(function(p){ var d = 0, s = 0;
+      ts.forEach(function(t){ if(t.side === "buy"){ if(t.tick >= p) d += t.qty } else if(t.tick <= p) s += t.qty });
+      var v = Math.min(d, s); if(!best || v > best.v || (v === best.v && Math.abs(p-ref) < Math.abs(best.p-ref))) best = {p:p, v:v} });
+    if(!best || best.v <= 0) return {tick:null, vol:0};
+    function give(list){ var left = best.v; list.forEach(function(t){ var q = Math.min(t.qty, left); t.filled = q; left -= q }) }   // best price first, then first come
+    give(ts.filter(function(t){ return t.side === "buy" && t.tick >= best.p }).sort(function(a,b){ return b.tick-a.tick || a.seq-b.seq }));
+    give(ts.filter(function(t){ return t.side === "sell" && t.tick <= best.p }).sort(function(a,b){ return a.tick-b.tick || a.seq-b.seq }));
+    return {tick:best.p, vol:best.v} }
+
+  function sortCol(col, cmp){ var kids = [].slice.call(col.children), top = new Map();
+    kids.forEach(function(k){ top.set(k, k.getBoundingClientRect().top) });
+    S.tickets.filter(function(t){ return t.el.parentNode === col }).sort(cmp).forEach(function(t){ col.appendChild(t.el) });
+    if(K.reduced()) return;
+    kids.forEach(function(k){ var dy = top.get(k) - k.getBoundingClientRect().top; if(!dy) return;
+      k.classList.remove("drop","flip"); k.style.transition = "none"; k.style.transform = "translateY(" + dy + "px)";
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ k.style.transition = "transform 420ms cubic-bezier(.2,.7,.3,1)"; k.style.transform = "" }) }) }) }
+
+  function verb(t){ return (t.side === "buy" ? " bought ℏ" : " sold ℏ") + t.filled + (t.filled < t.qty ? " of ℏ" + t.qty : "") }
+  function yourWords(res){ var m = S.mine;
+    if(res.tick == null) return "No buyer met a seller today, so there is no price. " + (m ? "Your ticket stays up for tomorrow, or take it down." : "Every ticket stays up.");
+    if(!m) return "You had no ticket up today. The bell rang at " + px(res.tick) + ".";
+    var buy = m.side === "buy", crossed = buy ? m.tick >= res.tick : m.tick <= res.tick;
+    if(!crossed) return "Your ticket did not cross: you " + (buy ? "bid up to " : "asked at least ") + px(m.tick) + " and the bell rang at " + px(res.tick) + ". It stays up for tomorrow, or take it down.";
+    if(!m.filled) return "Your ticket was at the back of the queue at " + px(res.tick) + ", so it did not fill today. It stays up for tomorrow, or take it down.";
+    var got = m.filled * res.tick / TICK, edge = m.filled * Math.abs(m.tick - res.tick) / TICK, part = m.filled < m.qty;
+    var s = "You " + (buy ? "bought ℏ" : "sold ℏ") + m.filled + (part ? " of your ℏ" + m.qty : "") + " for " + K.usd(got) + ".";
+    if(edge < 0.005) s += " That is your own limit, to the cent.";
+    else s += buy ? " You were ready to pay " + K.usd(got + edge) + ", so the bell saved you " + K.usd(edge) + "."
+                  : " You would have taken " + K.usd(got - edge) + ", so the bell got you " + K.usd(edge) + " more.";
+    if(part) s += " The other ℏ" + (m.qty - m.filled) + " stays up for tomorrow.";
+    return s }
+
+  async function ring(){ if(S.phase !== "open") return; S.phase = "ringing"; clearInterval(timer); timer = null;
+    while(S.queue.length){ var late = S.queue.shift().t; late.seq = ++S.seq; arrive(late, false) }                    // the last tickets rush in
+    ringBtn.disabled = true; lab.textContent = "The bell is ringing"; clock.textContent = "0:00";
+    composer.hidden = true; outcome.hidden = false; nextBtn.hidden = true; takeBtn.hidden = true;
+    priceEl.textContent = "· · · ·"; priceSub.textContent = "counting the tickets"; youRes.textContent = "Tickets are turning over.";
+    bell.classList.remove("ring"); void bell.getBoundingClientRect(); bell.classList.add("ring"); K.sound.bell();
+    await K.wait(900);
+    var order = S.tickets.slice().sort(function(a,b){ return a.seq-b.seq });
+    for(var i = 0; i < order.length; i++){ (function(t){ t.el.classList.remove("drop"); t.el.classList.add("flip"); setTimeout(function(){ paintPrice(t, true) }, K.reduced() ? 0 : 150) })(order[i]); K.sound.tick(); await K.wait(110) }
+    count(); await K.wait(380);
+    sortCol(colBuy, function(a,b){ return b.tick-a.tick || a.seq-b.seq }); sortCol(colSell, function(a,b){ return a.tick-b.tick || a.seq-b.seq });
+    $("#buy-order").textContent = "highest first"; $("#sell-order").textContent = "lowest first";
+    await K.wait(560);
+    var res = clearing(S.tickets, S.ref);
+    priceEl.textContent = res.tick == null ? "No price" : px(res.tick); priceSub.textContent = res.tick == null ? "nobody crossed today" : "per ℏ · the same for everyone"; K.sound.pop();
+    await K.wait(420);
+    var got = S.tickets.filter(function(t){ return t.filled > 0 }).sort(function(a,b){ return (a.side === b.side ? 0 : a.side === "buy" ? -1 : 1) || (a.side === "buy" ? b.tick-a.tick : a.tick-b.tick) || a.seq-b.seq });
+    for(var j = 0; j < got.length; j++){ var t = got[j]; t.stamp.hidden = false; if(t.filled < t.qty) t.sub.textContent = "ℏ" + t.filled + " of ℏ" + t.qty + " filled"; K.sound.thunk(); await K.wait(170) }
+    S.tickets.forEach(function(t){ if(!t.filled){ t.el.classList.add("stays"); t.sub.textContent = "stays up" } });
+    var list = $("#wholist"), accounts = []; list.textContent = "";
+    got.forEach(function(t){ if(accounts.indexOf(t.who) < 0) accounts.push(t.who); var c = CAST[t.who], w = K.el("span", {class:"who"}); w.innerHTML = K.face(t.who, {bot:!!c.bot, size:20, label:""}); w.appendChild(document.createTextNode(c.name + verb(t))); list.appendChild(w) });
+    var tx = Math.ceil(accounts.length / CAP);
+    $("#summary").textContent = accounts.length + " accounts · ℏ" + res.vol + " changed hands · " + (tx <= 1 ? "one transaction" : tx + " transactions");
+    matched.hidden = res.tick == null;
+    youRes.textContent = yourWords(res);
+    var m = S.mine, today = hist[hist.length-1]; today.tick = res.tick; today.there = !!m; if(m) S.attended++;
+    S.carry = m && m.filled < m.qty ? {side:m.side, qty:m.qty - m.filled, tick:m.tick} : null; takeBtn.hidden = !S.carry;
+    if(m && m.filled) K.burst(board);
+    paintHist(); S.phase = "rung"; lab.textContent = "The bell has rung"; ringBtn.hidden = true; nextBtn.hidden = false }
+  ringBtn.addEventListener("click", ring);
+  takeBtn.addEventListener("click", function(){ S.carry = null; takeBtn.hidden = true; if(S.mine && S.mine.el) S.mine.el.remove(); youRes.textContent += " Taken down." });
+  nextBtn.addEventListener("click", function(){ var last = hist[hist.length-1]; hist.push({off:last.off+1, tick:null, there:false, eg:false}); startRound() });
+
+  /* ---- last 7 bells ---- */
+  function paintHist(){ var ol = $("#bells"), show = hist.slice(-7); ol.textContent = "";
+    show.forEach(function(h, i){ var last = i === show.length-1, day = last ? "Today" : DAYS[((day0 + h.off - hist[hist.length-1].off) % 7 + 7) % 7];
+      var dot = K.el("span", {class:"b-dot" + (h.there ? (h.eg ? " eg" : " there") : "") + (h.tick == null ? " today" : "")}); if(h.there) dot.innerHTML = GLYPH;
+      ol.appendChild(K.el("li", {"aria-label": day + ": " + (h.tick == null ? "not rung yet" : px(h.tick)) + (h.there ? (h.eg ? ", example stamp" : ", you were there") : "")},
+        [K.el("span", {class:"b-day", text:day}), dot, K.el("span", {class:"b-price num", text: h.tick == null ? "noon" : px(h.tick)})])) });
+    $("#attend").textContent = S.attended ? "You have been at " + S.attended + " bell" + (S.attended === 1 ? "" : "s") + " in this demo." : "You have not been at a bell in this demo yet." }
+
+  /* ---- a round ---- */
+  function paintClock(){ clock.textContent = "0:" + String(Math.max(0, S.secs)).padStart(2, "0") }
+  function startRound(){ S.round++; S.phase = "open"; S.secs = ROUND_SECS; S.tickets = []; S.queue = []; S.mine = null;
+    var r = K.rng("round" + S.round), pick = function(){ return QTY[Math.floor(r()*QTY.length)] };
+    S.ref = refT + Math.round((r() - .5) * 20);                                  // the outside price wanders a little each day
+    colBuy.textContent = ""; colSell.textContent = ""; $("#buy-order").textContent = ""; $("#sell-order").textContent = "";
+    arrive(mk("house", "buy", 60, S.ref - 5), false); arrive(mk("house", "sell", 60, S.ref + 5), false);   // the float posts both sides
+    arrive(mk("alice", "buy", pick(), S.ref + 2 + Math.floor(r()*7)), false); arrive(mk("bob", "sell", pick(), S.ref - 2 - Math.floor(r()*7)), false);
+    var sides = ["buy","buy","sell","sell"]; for(var i = sides.length-1; i > 0; i--){ var j = Math.floor(r()*(i+1)), x = sides[i]; sides[i] = sides[j]; sides[j] = x }
+    ["priya","mina","jo","tomas"].forEach(function(id, k){ var buy = sides[k] === "buy";
+      S.queue.push({at:[5,11,18,25][k], t:{who:id, side:sides[k], qty:pick(), tick:S.ref + Math.round(r()*27) - (buy ? 15 : 12), filled:0}}) });
+    S.queue.forEach(function(q){ q.t.seq = 0 });
+    if(S.carry){ form.side = S.carry.side; form.qty = S.carry.qty; form.tick = clamp(S.carry.tick); S.mine = mk("you", form.side, form.qty, form.tick); arrive(S.mine, false); S.carry = null }
+    composer.hidden = false; outcome.hidden = true; matched.hidden = true; ringBtn.hidden = false; ringBtn.disabled = false;
+    lab.textContent = "The bell rings in"; bell.classList.remove("ring"); paintClock(); paintForm(); paintHist(); count();
+    clearInterval(timer); timer = setInterval(function(){ if(S.phase !== "open") return; S.secs--; var gone = ROUND_SECS - S.secs;
+      while(S.queue.length && S.queue[0].at <= gone){ var q = S.queue.shift(); q.t.seq = ++S.seq; arrive(q.t, true) }
+      paintClock(); if(S.secs <= 5 && S.secs > 0) K.sound.tick(); if(S.secs <= 0) ring() }, 1000) }
+
+  (function seed(){ var r = K.rng("past-bells"); for(var i = 6; i >= 1; i--) hist.push({off:-i, tick:refT + Math.round((r() - .5) * 24), there:(i === 5 || i === 2), eg:true}); hist.push({off:0, tick:null, there:false, eg:false}) })();
+  range.min = loT; range.max = hiT; $("#lim-lo").textContent = px(loT); $("#lim-hi").textContent = px(hiT);
+  K.soundButton($("#snd"));
+  startRound();
+  K.feedback("bell"); })();
+</script>

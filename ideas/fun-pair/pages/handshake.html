@@ -1,0 +1,358 @@
+<title>Handshake</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/*BASE_CSS*/
+/* Handshake: your ticket meets theirs on the baize; the stall list and the stamp card sit on paper below. */
+header .lede{font-size:1.1rem;max-width:58ch}
+.felt-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.felt-head h2{flex:1;min-width:0;font-size:1.5rem}
+.seg{display:inline-flex;border:1.5px solid var(--felt-line);border-radius:10px;overflow:hidden;max-width:100%}
+.seg button{border:0;background:transparent;color:var(--felt-ink);padding:8px 13px;font-weight:600;font-size:.92rem;cursor:pointer;min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--felt-ink);color:var(--felt-2)}
+.seg button:disabled{opacity:.5;cursor:default}
+.meet{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch}
+.meet .mid{align-self:center;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--felt-muted)}
+@media (max-width:640px){.meet{grid-template-columns:1fr}.meet .mid{justify-self:center}}
+.ticket.mine{display:flex;flex-direction:column;gap:8px;padding:14px 18px}
+.give{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.give .unit{font-family:var(--f-display);font-weight:800;font-size:1.7rem}
+.give input{font-family:var(--f-display);font-weight:800;font-size:1.7rem;width:5.2ch;min-width:0;flex:1;max-width:8ch;border:0;border-bottom:2px dashed var(--tk-sub);background:transparent;color:var(--tk-ink);padding:0 2px;font-variant-numeric:tabular-nums}
+.give input:focus-visible{outline:2px solid var(--tk-ink);outline-offset:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1.5px solid var(--tk-sub);background:transparent;color:var(--tk-ink);border-radius:999px;padding:3px 11px;font-size:.85rem;font-weight:600;cursor:pointer;min-height:32px}
+.chips button[aria-pressed="true"]{background:var(--tk-ink);color:var(--tk-white)}
+.theirs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.who{display:flex;gap:10px;align-items:center;min-width:0}
+.who .nm{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.who .sub{font-size:.8rem;color:var(--tk-sub)}
+.ticket .pill{background:transparent;border-color:var(--tk-sub);color:var(--tk-ink)}
+.quote{font-size:.95rem;min-height:1.5em}
+.quote b{font-family:var(--f-display);font-size:1.25rem;letter-spacing:.01em}
+.cta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cta .btn.brass{font-size:1.1rem;padding:13px 26px}
+.cta .why{font-size:.86rem;color:var(--felt-muted);flex:1;min-width:12ch}
+
+/* the handshake itself */
+.seats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seat{border:1.5px solid var(--felt-line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;min-width:0}
+.seat.signed{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.seat.failed{border-color:var(--tk-pink);border-style:dashed}
+.seat .lamp{margin-left:auto;font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--felt-muted);text-align:right}
+.seat.signed .lamp{color:var(--brass)}
+.seat .nm{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.track{position:relative;height:60px;border-radius:30px;background:var(--felt-2);box-shadow:inset 0 0 0 1px var(--felt-line)}
+.chip{position:absolute;top:6px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:1.5rem;color:var(--tk-ink);box-shadow:0 2px 0 rgba(0,0,0,.3);transition:left .75s cubic-bezier(.6,0,.2,1)}
+.chip.a{left:6px;background:var(--tk-blue)} .chip.b{left:calc(100% - 54px);background:var(--tk-white)}
+.track.done .chip.a{left:calc(100% - 54px)} .track.done .chip.b{left:6px}
+.track .cap{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--felt-muted);padding-inline:62px;text-align:center}
+.say{font-size:1rem;min-height:3em}
+.say b{color:var(--brass)}
+.receipt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:16px 22px;align-items:baseline}
+.receipt .hd{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1.5px dashed var(--tk-sub);padding-bottom:8px;margin-bottom:4px}
+.receipt .hd b{font-family:var(--f-display);font-size:1.5rem;font-weight:800;text-transform:uppercase}
+.receipt dt{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--tk-sub)}
+.receipt dd{margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.receipt dd.big{font-family:var(--f-display);font-size:1.5rem;font-weight:800;line-height:1.1}
+.receipt .stampd{grid-column:1/-1;justify-self:end;font-family:var(--f-display);font-weight:800;font-size:1.2rem;text-transform:uppercase;color:var(--pink-deep);border:3px solid currentColor;border-radius:6px;padding:0 10px;transform:rotate(-5deg);margin-top:-6px}
+:root{--stamp-ink:#a8325a}
+.receipt .stampd{color:var(--stamp-ink)}
+
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.filter{display:flex;gap:6px;flex-wrap:wrap}
+.filter button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:.84rem;font-weight:600;cursor:pointer;min-height:34px}
+.filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row.off{opacity:.45}
+.row .nm{font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row .sub{font-size:.8rem;color:var(--muted)}
+.row .px{text-align:right;font-variant-numeric:tabular-nums}
+.row .px b{font-family:var(--f-display);font-size:1.25rem}
+.row .px .sub{display:block}
+.row .btn{margin-top:4px}
+.stamps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
+.stamp{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:.72rem;line-height:1.25;color:var(--muted)}
+.stamp i{width:52px;height:52px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-style:normal;font-family:var(--f-display);font-weight:800;font-size:1.05rem;color:var(--line)}
+.stamp.on{color:var(--ink)}
+.stamp.on i{border:3px solid var(--pink-deep);color:var(--pink-deep);transform:rotate(-9deg)}
+.stamp.on:nth-child(even) i{border-color:var(--blue-deep);color:var(--blue-deep);transform:rotate(7deg)}
+.meters{display:flex;flex-direction:column;gap:6px;font-size:.86rem}
+.meter{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.meter .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.meter .bar span{display:block;height:100%;background:var(--good);border-radius:4px;transition:width .4s}
+.meter .n{font-family:var(--f-mono);font-size:.78rem;text-align:right}
+.linkbtn{border:0;background:none;color:var(--blue-deep);text-decoration:underline;cursor:pointer;padding:0;font-size:.84rem}
+</style>
+
+<div class="wrap">
+  <div class="top"><!--SIBS:handshake--><span class="demo-tag">Demo · nothing real moves</span></div>
+
+  <header class="flow">
+    <span class="eyebrow">Demo 1 of 3 · the plain swap</span>
+    <h1>Handshake</h1>
+    <p class="lede">Swap USDC and ℏ with a named person at an exact price. You both sign, and both sides move in one transaction or nothing moves at all.</p>
+    <p class="small muted">The names, prices and balances are examples, and the money is play money. Try Jo, who has the best price and the worst record.</p>
+  </header>
+
+  <div class="felt" id="felt">
+    <div class="felt-head">
+      <h2>The stall</h2>
+      <div class="seg" role="group" aria-label="Which way">
+        <button type="button" id="dir-buy" aria-pressed="true">Buy ℏ</button>
+        <button type="button" id="dir-sell" aria-pressed="false">Sell ℏ</button>
+      </div>
+      <button class="btn sm ghost" id="snd" type="button" aria-pressed="false">Sound off</button>
+    </div>
+
+    <div id="form" class="flow">
+      <div class="meet">
+        <div class="ticket blue mine" id="mine">
+          <span class="t-no" id="mine-no">Your ticket</span>
+          <label class="t-sub" for="amt">You give</label>
+          <div class="give"><span class="unit" id="unit-pre">$</span><input id="amt" type="number" inputmode="decimal" min="0" step="any" value="10"><span class="unit" id="unit-post"></span></div>
+          <div class="chips" id="chips"></div>
+          <span class="t-sub" id="bal"></span>
+        </div>
+        <span class="mid">meets</span>
+        <div class="theirs" id="theirs"></div>
+      </div>
+      <p class="quote" id="quote"></p>
+      <div class="cta">
+        <button class="btn brass" id="go" type="button">Shake on it</button>
+        <span class="why" id="why">The price is the ticket's price. It cannot slip between now and signing.</span>
+      </div>
+    </div>
+
+    <div id="stage" class="flow" hidden>
+      <div class="seats">
+        <div class="seat" id="seat-you"><span id="seat-you-face"></span><span class="nm">You</span><span class="lamp" id="lamp-you">waiting</span></div>
+        <div class="seat" id="seat-them"><span id="seat-them-face"></span><span class="nm" id="seat-them-name"></span><span class="lamp" id="lamp-them">waiting</span></div>
+      </div>
+      <div class="track" id="track"><span class="cap" id="cap">nothing has moved</span><span class="chip a" id="chip-a">$</span><span class="chip b" id="chip-b">ℏ</span></div>
+      <p class="say" id="say" role="status"></p>
+      <div class="cta">
+        <button class="btn brass" id="approve" type="button">Approve in wallet</button>
+        <button class="btn brass" id="next" type="button" hidden>Take the next ticket</button>
+        <button class="btn ghost sm" id="back" type="button">Back to the stall</button>
+      </div>
+    </div>
+
+    <div id="done" class="flow" hidden>
+      <dl class="ticket yellow receipt" id="receipt"></dl>
+      <div class="cta">
+        <button class="btn brass" id="again" type="button">Swap again</button>
+        <button class="btn ghost" id="copy" type="button">Copy receipt</button>
+        <span class="why" id="copied" role="status"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card" id="stall">
+      <h3>Who is at the stall</h3>
+      <p class="small muted">Every ticket has an owner and a record. Pick who you are willing to shake with, or tap a ticket to choose that person.</p>
+      <div class="filter" role="group" aria-label="Who you will trade with">
+        <button type="button" id="f-reliable" aria-pressed="false">Reliable only</button>
+        <button type="button" id="f-good" aria-pressed="true">Good or better</button>
+        <button type="button" id="f-any" aria-pressed="false">Anyone</button>
+      </div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="card" id="card">
+      <h3>Your stamp card</h3>
+      <p class="small muted">Stamps are for firsts and for people met. Trading more with the same person adds nothing.</p>
+      <div class="stamps" id="stamps"></div>
+      <div class="meters" id="meters"></div>
+      <p class="small muted" id="tierline"></p>
+      <button class="linkbtn" id="reset" type="button">Start the card again</button>
+    </div>
+  </div>
+
+  <section class="notes">
+    <div class="card"><h3>Why it could work</h3><ul>
+      <li>A firm price before you sign is what the easy venues share. Here it is true by construction: the transfer happens as signed or not at all.</li>
+      <li>You can read the other side: a face, a tier, and how often they sign.</li>
+      <li>Two seats that light up is the trade ritual game traders already like.</li>
+      <li>The stamp card rewards meeting five people, which is exactly what the Reliable tier asks for.</li>
+    </ul></div>
+    <div class="card"><h3>What it would take</h3><ul>
+      <li>The pair is already in the engine: HBAR/USDC on mainnet, HBAR/KUSD on testnet.</li>
+      <li>Trade now is an immediate-or-cancel order against the best resting tickets. No backend change.</li>
+      <li>A new view on the same book. The order-book page stays as it is.</li>
+      <li>A score for each account from the outcome log, live since 9 Nov. The scorer is not built yet.</li>
+      <li>A kpay receipt link, and a stamp card kept in the browser at first.</li>
+    </ul></div>
+    <div class="card"><h3>What could go wrong</h3><ul>
+      <li>A no-show moves nothing, but it is still a poor first taste. So the house float and the bots come first, and the filter starts at Good or better.</li>
+      <li>Both sides sign every trade. Until Keaton signs orders, a maker has to be at their wallet.</li>
+      <li>A first-time USDC receiver needs the token associated, or a free slot.</li>
+      <li><span class="uncertain">UNCERTAIN</span> Stamps earned by real-money trades may count as an incentive under the UK promotion rules. Keep them on testnet until that is checked.</li>
+    </ul></div>
+  </section>
+
+  <div class="storebar" role="status"><span class="dot" id="fb-dot"></span><span class="grow" id="fb-msg">Connecting the feedback store…</span><button class="btn sm ghost" id="fb-copy" type="button">Copy all feedback</button><textarea id="fb-copybox" hidden readonly aria-label="All feedback as text"></textarea></div>
+  <div data-fb="demo" data-fb-title="Handshake" data-fb-ask="Worth building"></div>
+</div>
+
+<script>/*BASE_JS*/</script>
+<script>(function(){ var REF = 0.2140; // example mid, $ per ℏ
+  var $ = K.$, el = K.el;
+  var CAST = {
+    house:{name:"House stall", bot:true, tier:"reliable", pct:99, note:"the owner's float, signed by Keaton"},
+    alice:{name:"Alice", bot:true, tier:"reliable", pct:97}, bob:{name:"Bob", bot:true, tier:"reliable", pct:96},
+    priya:{name:"Priya", tier:"reliable", pct:95}, mina:{name:"Mina", tier:"good", pct:88},
+    jo:{name:"Jo", tier:"patchy", pct:71}, tomas:{name:"Tomas", tier:"new", deals:3}
+  };
+  var TIER = {reliable:"Reliable", good:"Good", patchy:"Patchy", "new":"New"};
+  // asks: they sell ℏ (you buy). bids: they buy ℏ (you sell). Prices hang off REF so one line moves them all.
+  function r4(x){ return Math.round(x*1e4)/1e4 }
+  var BOOK = {
+    buy:  [["jo",.0001,40,"0398"],["alice",.0003,60,"0412"],["tomas",.0004,25,"0420"],["house",.0006,500,"0001"],["priya",.0008,80,"0377"]],
+    sell: [["jo",-.0001,30,"0399"],["bob",-.0003,70,"0405"],["mina",-.0004,45,"0416"],["house",-.0006,500,"0002"],["priya",-.0007,100,"0378"]]
+  };
+  Object.keys(BOOK).forEach(function(d){ BOOK[d] = BOOK[d].map(function(t){ return {id:t[0], price:r4(REF+t[1]), size:t[2], no:t[3]} }) });
+  var STAMPS = [["play","ℏ$","Got play money"],["found","HERE","Found the stall"],["first","1ST","First handshake"],["other","⇄","Swapped the other way"],
+                ["human","HI","Shook with a person, not a bot"],["three","×3","Met three stalls"],["noshow","NIL","Saw a no-show cost nothing"],["five","×5","Met five stalls"]];
+  var FRESH = {usd:60, hbar:150, n:0, counted:0, met:{}, st:{play:1, found:1}, dirs:{}, joFailed:false};
+  var S = {dir:"buy", amt:10, filter:"good", pick:null};
+  var W; try{ W = JSON.parse(localStorage.getItem("funpair-handshake") || "null") }catch(e){} W = W || JSON.parse(JSON.stringify(FRESH));
+  function keep(){ try{ localStorage.setItem("funpair-handshake", JSON.stringify(W)) }catch(e){} }
+
+  function ok(t){ var tier = CAST[t.id].tier; return S.filter === "any" || tier === "reliable" || (S.filter === "good" && tier === "good") }
+  function route(){
+    var list = BOOK[S.dir], use = S.pick ? list.filter(function(t){ return t.id === S.pick }) : list.filter(ok);
+    var left = S.amt, fills = [], hb = 0, us = 0;
+    use.forEach(function(t){ if(left <= 1e-9) return;
+      var h = S.dir === "buy" ? Math.min(t.size, left / t.price) : Math.min(t.size, left); if(h <= 0) return;
+      h = Math.floor(h*100)/100; var u = Math.round(h*t.price*100)/100; if(h <= 0 || u <= 0) return;
+      fills.push({t:t, h:h, u:u}); hb += h; us += u; left -= S.dir === "buy" ? u : h });
+    return {fills:fills, hbar:Math.round(hb*100)/100, usd:Math.round(us*100)/100, left:Math.max(0, Math.round(left*100)/100)};
+  }
+  function pill(id){ var c = CAST[id]; return el("span", {class:"pill " + c.tier, text:TIER[c.tier]}) }
+  function record(id){ var c = CAST[id]; return c.tier === "new" ? "new here: " + c.deals + " deals so far" : "signs " + c.pct + " times in 100" }
+  function face(id, size, mood){ var s = el("span", {html:K.face(id, {bot:CAST[id].bot, size:size, mood:mood, label:CAST[id].name})}); s.style.display = "inline-flex"; return s }
+
+  function paintForm(){
+    var buy = S.dir === "buy", mine = $("#mine");
+    $("#dir-buy").setAttribute("aria-pressed", String(buy)); $("#dir-sell").setAttribute("aria-pressed", String(!buy));
+    mine.className = "ticket mine " + (buy ? "blue" : "pink");
+    $("#unit-pre").textContent = buy ? "$" : "ℏ"; $("#bal").textContent = "Play wallet: " + K.usd(W.usd) + " and " + K.hbar(W.hbar);
+    var chips = $("#chips"); chips.textContent = "";
+    (buy ? [5,10,25] : [25,50,100]).forEach(function(v){ var b = el("button", {type:"button", id:"chip-"+v, "aria-pressed":String(S.amt === v), text:(buy ? "$" : "ℏ") + v});
+      b.addEventListener("click", function(){ S.amt = v; $("#amt").value = v; paintForm(); paintRows() }); chips.appendChild(b) });
+    var R = route(), theirs = $("#theirs"); theirs.textContent = "";
+    R.fills.forEach(function(f){ var c = CAST[f.t.id];
+      theirs.appendChild(el("div", {class:"ticket " + (buy ? "pink" : "blue")}, [
+        el("span", {class:"t-no", text:"Ticket no. " + f.t.no + (c.note ? " · " + c.note : "")}),
+        el("div", {class:"who"}, [face(f.t.id, 40), el("div", {}, [el("div", {class:"nm"}, [c.name, pill(f.t.id)]), el("div", {class:"sub", text:record(f.t.id)})])]),
+        el("div", {class:"t-big num", text:K.rate(f.t.price)}),
+        el("div", {class:"t-sub", text:(buy ? "sells you " : "buys ") + K.hbar(f.h) + " for " + K.usd(f.u)}) ])) });
+    if(!R.fills.length) theirs.appendChild(el("div", {class:"ticket"}, [el("span", {class:"t-sub", text:S.amt > 0 ? "Nobody you accept has a ticket up. Widen the filter below." : "Type an amount."})]));
+    var q = $("#quote"), go = $("#go"), have = buy ? W.usd : W.hbar, need = buy ? R.usd : R.hbar; q.textContent = "";
+    if(R.fills.length){
+      q.appendChild(document.createTextNode("You give ")); q.appendChild(el("b", {text:buy ? K.usd(R.usd) : K.hbar(R.hbar)}));
+      q.appendChild(document.createTextNode(" and get exactly ")); q.appendChild(el("b", {text:buy ? K.hbar(R.hbar) : K.usd(R.usd)}));
+      q.appendChild(document.createTextNode(R.fills.length > 1 ? ", from " + R.fills.length + " people in one transaction." : "."));
+      if(R.left > 0.009) q.appendChild(document.createTextNode(" The other " + (buy ? K.usd(R.left) : K.hbar(R.left)) + " stays with you: no more is on offer at these tickets.")) }
+    var short = need > have + 1e-9;
+    go.disabled = !R.fills.length || short;
+    $("#why").textContent = short ? "That is more than the play wallet holds." : S.pick ? "You chose " + CAST[S.pick].name + ". Clear the choice in the list to get the best price again." : "The price is the ticket's price. It cannot slip between now and signing.";
+  }
+  function paintRows(){
+    var rows = $("#rows"); rows.textContent = ""; var buy = S.dir === "buy";
+    ["reliable","good","any"].forEach(function(f){ $("#f-"+f).setAttribute("aria-pressed", String(S.filter === f)) });
+    BOOK[S.dir].forEach(function(t){ var c = CAST[t.id], on = ok(t), picked = S.pick === t.id;
+      var b = el("button", {type:"button", class:"btn sm " + (picked ? "" : "ghost"), id:"pick-"+t.id, text:picked ? "Chosen · clear" : "Shake with " + c.name});
+      b.addEventListener("click", function(){ S.pick = picked ? null : t.id; paintForm(); paintRows(); $("#felt").scrollIntoView({behavior:K.reduced() ? "auto" : "smooth", block:"start"}) });
+      rows.appendChild(el("div", {class:"row" + (on || picked ? "" : " off")}, [ face(t.id, 36),
+        el("div", {}, [el("div", {class:"nm"}, [c.name, pill(t.id)]), el("div", {class:"sub", text:record(t.id) + (on ? "" : " · outside your filter")}), b]),
+        el("div", {class:"px"}, [el("b", {text:K.rate(t.price)}), el("span", {class:"sub", text:(buy ? "sells " : "buys ") + K.hbar(t.size)})]) ])) });
+  }
+  function paintCard(){
+    var met = Object.keys(W.met).length, counted = W.counted || 0;
+    var box = $("#stamps"); box.textContent = "";
+    STAMPS.forEach(function(s){ box.appendChild(el("div", {class:"stamp" + (W.st[s[0]] ? " on" : ""), id:"stamp-"+s[0]}, [el("i", {text:s[1]}), el("span", {text:s[2]})])) });
+    var m = $("#meters"); m.textContent = "";
+    [["Deals", counted, 10],["People", met, 5]].forEach(function(x){ var bar = el("span"); bar.style.width = Math.min(100, x[1]/x[2]*100) + "%";
+      m.appendChild(el("div", {class:"meter"}, [el("span", {text:x[0]}), el("div", {class:"bar"}, [bar]), el("span", {class:"n", text:Math.min(x[1],x[2]) + "/" + x[2]})])) });
+    var tier = counted >= 10 && met >= 5 ? "Reliable" : counted >= 5 ? "Good" : "New";
+    $("#tierline").textContent = "Your tier: " + tier + ". Reliable needs 10 deals with 5 different people in 30 days, and only the first three with any one person count.";
+  }
+  function stamp(k){ if(W.st[k]) return false; W.st[k] = 1; return true }
+
+  function show(which){ ["form","stage","done"].forEach(function(id){ $("#"+id).hidden = id !== which }); ["dir-buy","dir-sell"].forEach(function(id){ $("#"+id).disabled = which !== "form" }) }
+  var live = null;
+  function begin(){
+    var R = route(); if(!R.fills.length) return; live = {R:R, dir:S.dir, t0:0};
+    var names = R.fills.map(function(f){ return CAST[f.t.id].name }), buy = S.dir === "buy", lead = R.fills[0].t.id;
+    $("#seat-you-face").innerHTML = K.face("you", {size:36, label:"You"});
+    $("#seat-them-face").innerHTML = K.face(lead, {size:36, bot:CAST[lead].bot, label:names[0]});
+    $("#seat-them-name").textContent = names.join(" + ");
+    ["you","them"].forEach(function(s){ $("#seat-"+s).className = "seat"; $("#lamp-"+s).textContent = "waiting" });
+    $("#track").className = "track"; $("#cap").textContent = "nothing has moved";
+    $("#chip-a").textContent = buy ? "$" : "ℏ"; $("#chip-b").textContent = buy ? "ℏ" : "$";
+    $("#chip-a").style.background = buy ? "var(--tk-blue)" : "var(--tk-white)"; $("#chip-b").style.background = buy ? "var(--tk-white)" : "var(--tk-blue)";
+    $("#say").textContent = "Your wallet shows the whole deal: " + (buy ? K.usd(R.usd) + " out, " + K.hbar(R.hbar) + " in" : K.hbar(R.hbar) + " out, " + K.usd(R.usd) + " in") + ". Approve it to take your seat.";
+    $("#approve").hidden = false; $("#approve").disabled = false; $("#next").hidden = true; $("#back").hidden = false;
+    show("stage"); K.sound.slide(); $("#approve").focus({preventScroll:true});
+  }
+  async function approve(){
+    if(!live) return; var R = live.R, lead = R.fills[0].t.id, c = CAST[lead], names = R.fills.map(function(f){ return CAST[f.t.id].name }).join(" and ");
+    $("#approve").disabled = true; $("#back").hidden = true; live.t0 = Date.now();
+    $("#seat-you").classList.add("signed"); $("#lamp-you").textContent = "signed"; K.sound.pop();
+    $("#say").textContent = "You have signed. Nothing has moved yet. " + (c.bot ? names + ": Keaton is checking the deal against its rule…" : names + ": their phone is buzzing…");
+    await K.wait(c.bot ? 1500 : 2300);
+    var noShow = R.fills.some(function(f){ return f.t.id === "jo" }) && !W.joFailed;
+    if(noShow){
+      await K.wait(1400); W.joFailed = true; var got = stamp("noshow"); keep(); paintCard(); K.sound.no();
+      $("#seat-them").classList.add("failed"); $("#lamp-them").textContent = "no show"; $("#cap").textContent = "nothing moved";
+      $("#say").textContent = "Jo did not sign in time, so the deal lapsed. Your " + (live.dir === "buy" ? K.usd(R.usd) : K.hbar(R.hbar)) + " never left your wallet. Jo's record takes the mark, yours does not." + (got ? " You earned a stamp for seeing it." : "");
+      $("#approve").hidden = true; $("#next").hidden = false; $("#back").hidden = false; S.pick = null; S.filter = S.filter === "any" ? "good" : S.filter; paintRows(); $("#next").focus({preventScroll:true}); return }
+    $("#seat-them").classList.add("signed"); $("#lamp-them").textContent = "signed"; K.sound.pop();
+    $("#say").textContent = "Both signed. Sending one transaction with both sides in it…";
+    await K.wait(700);
+    $("#track").classList.add("done"); $("#cap").textContent = "both sides moved together"; K.sound.thunk();
+    await K.wait(850); settle();
+  }
+  function settle(){
+    var R = live.R, buy = live.dir === "buy", secs = Math.max(2.6, (Date.now() - live.t0)/1000 + 1.1).toFixed(1);
+    if(buy){ W.usd = Math.round((W.usd - R.usd)*100)/100; W.hbar = Math.round((W.hbar + R.hbar)*100)/100 } else { W.hbar = Math.round((W.hbar - R.hbar)*100)/100; W.usd = Math.round((W.usd + R.usd)*100)/100 }
+    W.n++; W.dirs[live.dir] = 1; var fresh = [];
+    if(R.fills.some(function(f){ return (W.met[f.t.id] || 0) < 3 })) W.counted = (W.counted || 0) + 1;
+    R.fills.forEach(function(f){ W.met[f.t.id] = (W.met[f.t.id] || 0) + 1 });
+    if(stamp("first")) fresh.push("First handshake");
+    if(W.dirs.buy && W.dirs.sell && stamp("other")) fresh.push("Swapped the other way");
+    if(R.fills.some(function(f){ return !CAST[f.t.id].bot }) && stamp("human")) fresh.push("Shook with a person");
+    var met = Object.keys(W.met).length; if(met >= 3 && stamp("three")) fresh.push("Met three stalls"); if(met >= 5 && stamp("five")) fresh.push("Met five stalls");
+    keep();
+    var no = String(W.n).padStart(4, "0"), day = new Date().toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"}), rc = $("#receipt"); rc.textContent = "";
+    var withTxt = R.fills.map(function(f){ return CAST[f.t.id].name + " (" + TIER[CAST[f.t.id].tier] + ") at " + K.rate(f.t.price) }).join(", ");
+    rc.appendChild(el("div", {class:"hd"}, [el("b", {text:"Swap no. " + no}), el("span", {class:"t-no", text:day + " · play money"})]));
+    [["You gave", buy ? K.usd(R.usd) : K.hbar(R.hbar), 1],["You got", buy ? K.hbar(R.hbar) : K.usd(R.usd), 1],["With", withTxt],["Price", "exactly as ticketed, no slippage"],
+     ["Took", secs + " s from your signature · one transaction"],["Fees", "network fee only, a fraction of a cent (example)"],["Receipt", "a kpay receipt page, in plain words (example)"]]
+      .forEach(function(x){ rc.appendChild(el("dt", {text:x[0]})); rc.appendChild(el("dd", {class:x[2] ? "big num" : "", text:x[1]})) });
+    rc.appendChild(el("span", {class:"stampd", text:"Settled"}));
+    live.text = "Swap no. " + no + " · " + day + " · gave " + (buy ? K.usd(R.usd) : K.hbar(R.hbar)) + ", got " + (buy ? K.hbar(R.hbar) : K.usd(R.usd)) + " · with " + withTxt + " · both signed, one transaction (demo, play money)";
+    $("#copied").textContent = fresh.length ? "New stamp: " + fresh.join(", ") + "." : "";
+    show("done"); K.burst($("#felt")); paintCard(); $("#again").focus({preventScroll:true});
+  }
+
+  $("#dir-buy").addEventListener("click", function(){ S.dir = "buy"; S.amt = 10; S.pick = null; $("#amt").value = 10; paintForm(); paintRows() });
+  $("#dir-sell").addEventListener("click", function(){ S.dir = "sell"; S.amt = 50; S.pick = null; $("#amt").value = 50; paintForm(); paintRows() });
+  $("#amt").addEventListener("input", function(){ var v = parseFloat(this.value); S.amt = isFinite(v) && v > 0 ? v : 0; paintForm() });
+  ["reliable","good","any"].forEach(function(f){ $("#f-"+f).addEventListener("click", function(){ S.filter = f; S.pick = null; paintForm(); paintRows() }) });
+  $("#go").addEventListener("click", begin);
+  $("#approve").addEventListener("click", approve);
+  $("#back").addEventListener("click", function(){ live = null; show("form"); paintForm(); paintRows() });
+  $("#next").addEventListener("click", function(){ paintRows(); paintForm(); begin() });
+  $("#again").addEventListener("click", function(){ live = null; S.pick = null; show("form"); paintForm(); paintRows() });
+  $("#copy").addEventListener("click", function(){ var t = live && live.text || "", out = $("#copied");
+    try{ navigator.clipboard.writeText(t).then(function(){ out.textContent = "Copied." }, function(){ out.textContent = t }) }catch(e){ out.textContent = t } });
+  $("#reset").addEventListener("click", function(){ W = JSON.parse(JSON.stringify(FRESH)); keep(); S.pick = null; live = null; show("form"); paintForm(); paintRows(); paintCard() });
+  K.soundButton($("#snd"));
+  paintForm(); paintRows(); paintCard();
+  K.feedback("handshake");
+})();</script>

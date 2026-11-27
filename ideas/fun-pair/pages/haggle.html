@@ -1,0 +1,381 @@
+<title>Haggle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/*BASE_CSS*/
+
+/* Haggle: one baize table. First the three stalls, then one booth: keeper, price tag, the talk, your offer. */
+.lede{font-size:1.08rem;color:var(--muted);max-width:60ch}
+.felt-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.view{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* the three stalls */
+.stalls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.stalls{grid-template-columns:1fr}}
+.stall{font:inherit;appearance:none;border:0;text-align:left;background:var(--paper);color:var(--ink);border-radius:14px;padding:14px;
+  display:flex;flex-direction:column;gap:10px;cursor:pointer;box-shadow:var(--shadow);min-width:0;transition:transform .15s}
+.stall:hover{transform:translateY(-2px)}
+.stall .who{display:flex;gap:10px;align-items:center;min-width:0}
+.stall .who-txt{min-width:0;display:flex;flex-direction:column;gap:5px}
+.stall .nm{font-family:var(--f-display);font-size:1.5rem;line-height:1;font-weight:800;text-transform:uppercase}
+.stall .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stall .temper{font-size:.84rem;color:var(--muted)}
+.stall .ticket{display:flex;flex-direction:column;gap:2px}
+.stall .go{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:.9rem}
+.stall .seen{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:400}
+
+/* the booth */
+.keeper{display:flex;gap:12px;align-items:center;min-width:0}
+.keeper-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.keeper h2{font-size:clamp(1.7rem,7vw,2.2rem)}
+.keeper h2:focus{outline:none}
+.keeper-meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.temper-f{font-size:.86rem;color:var(--felt-muted)}
+.pips-wrap{display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex:none}
+.pips{display:flex;gap:5px}
+.pips i{width:13px;height:13px;border-radius:50%;border:2px solid var(--brass);display:block}
+.pips i.on{background:var(--brass)}
+.tag{display:flex;flex-direction:column;gap:2px;align-self:flex-start;max-width:100%;padding:12px 20px}
+.tag .t-big{font-size:clamp(1.7rem,7.4vw,2.3rem)}
+.struck .t-big{text-decoration:line-through;opacity:.5}
+
+.log{display:flex;flex-direction:column;gap:8px;min-width:0}
+.line{display:flex;flex-direction:column;gap:6px;max-width:88%;min-width:0}
+.line.you{align-self:flex-end;align-items:flex-end}
+.line.them{align-self:flex-start;align-items:flex-start}
+.bub{border-radius:12px;padding:7px 12px;font-size:.95rem;overflow-wrap:anywhere}
+.line.you .bub{background:var(--felt-2);color:var(--felt-ink);box-shadow:inset 0 0 0 1px var(--felt-line);border-bottom-right-radius:3px}
+.line.them .bub{background:var(--tk-white);color:var(--tk-ink);border-bottom-left-radius:3px}
+.ticket.mini{display:flex;flex-direction:column;gap:1px;padding:6px 18px}
+.ticket.mini .t-big{font-size:1.35rem}
+.line{animation:line-in .22s ease-out}
+@keyframes line-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.pad{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--felt-line);padding-top:14px;min-width:0}
+.offer-row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.offer-out{font-family:var(--f-display);font-weight:800;font-size:2.4rem;line-height:.9;font-variant-numeric:tabular-nums}
+#offer{width:100%;height:34px;margin:0;accent-color:var(--brass);cursor:pointer}
+#offer:disabled{cursor:default;opacity:.5}
+.ends{display:flex;justify-content:space-between;gap:10px;font-family:var(--f-mono);font-size:.72rem;color:var(--felt-muted)}
+.sentence{font-size:1rem;min-height:3.1em}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .btn{flex:1 1 auto}
+#btn-offer{flex:1 1 100%}
+
+.result{display:flex;flex-direction:column;gap:14px;align-items:flex-start;border-top:1px dashed var(--felt-line);padding-top:16px;min-width:0}
+.stamp{font-family:var(--f-display);font-weight:800;text-transform:uppercase;font-size:1.7rem;letter-spacing:.07em;line-height:1;color:var(--brass);
+  border:3px solid currentColor;border-radius:8px;padding:6px 14px;transform:rotate(-5deg);margin:4px 0 2px 4px;animation:stamp-in .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes stamp-in{from{opacity:0;transform:rotate(-5deg) scale(1.7)}to{opacity:1;transform:rotate(-5deg) scale(1)}}
+.result-text{font-size:1.05rem;max-width:56ch}
+.rule{display:flex;flex-direction:column;gap:8px;padding:12px 22px;align-self:stretch}
+.rule ul{font-family:var(--f-mono);font-size:.86rem;gap:3px}
+.rule .t-sub{font-size:.9rem;color:var(--tk-ink)}
+.tally{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.04em;color:var(--felt-muted);border-top:1px solid var(--felt-line);padding-top:10px}
+.fine{font-size:.84rem;color:var(--felt-muted)}
+</style>
+
+<div class="wrap">
+  <div class="top"><!--SIBS:haggle--><span class="demo-tag">Demo · nothing real moves</span></div>
+
+  <header class="flow">
+    <span class="eyebrow">Demo 3 of 3 · make an offer</span>
+    <h1>Haggle</h1>
+    <p class="lede">A pool gives you a price and no one to talk to. A stall has a keeper, or at least the rule they left behind. Make up to three offers for ℏ100 and see how far each rule will bend.</p>
+  </header>
+
+  <section class="felt" id="table" aria-label="The stalls">
+    <div class="felt-head">
+      <span class="eyebrow" id="table-title">Pick a stall · you are buying ℏ100 with USDC</span>
+      <button class="btn sm ghost" id="snd" type="button" aria-pressed="false">Sound off</button>
+    </div>
+
+    <div class="view" id="view-stalls">
+      <div class="stalls" id="stalls"></div>
+    </div>
+
+    <div class="view" id="view-booth" hidden>
+      <div class="keeper">
+        <span id="booth-face"></span>
+        <div class="keeper-txt">
+          <h2 id="booth-name" tabindex="-1"></h2>
+          <div class="keeper-meta"><span class="pill" id="booth-tier"></span><span class="temper-f" id="booth-temper"></span></div>
+        </div>
+        <div class="pips-wrap"><span class="eyebrow">Patience</span><div class="pips" id="pips" role="img" aria-label="Patience"></div></div>
+      </div>
+
+      <div class="ticket pink tag" id="tag">
+        <span class="t-no" id="tag-no">Price tag</span>
+        <span class="t-big" id="tag-big"></span>
+        <span class="t-sub" id="tag-sub"></span>
+      </div>
+
+      <div class="log" id="log" aria-live="polite"></div>
+
+      <div class="pad" id="pad">
+        <div class="offer-row">
+          <label class="eyebrow" for="offer">Your offer for ℏ100</label>
+          <output class="offer-out" id="offer-out" for="offer"></output>
+        </div>
+        <input type="range" id="offer" min="0" max="1" step="1" value="0">
+        <div class="ends"><span id="end-lo"></span><span id="end-hi"></span></div>
+        <p class="sentence" id="sentence"></p>
+        <div class="acts">
+          <button class="btn brass" id="btn-offer" type="button">Offer this</button>
+          <button class="btn" id="btn-half" type="button" hidden>Meet halfway</button>
+          <button class="btn" id="btn-take" type="button">Take it at the tag</button>
+          <button class="btn ghost" id="btn-walk" type="button">Walk away</button>
+        </div>
+      </div>
+
+      <div class="result" id="result" hidden>
+        <span class="stamp" id="stamp">Shake on it</span>
+        <p class="result-text" id="result-text"></p>
+        <div class="ticket rule" id="rule">
+          <span class="t-no" id="rule-title"></span>
+          <ul id="rule-list"></ul>
+          <span class="t-sub" id="rule-foot"></span>
+        </div>
+        <button class="btn brass" id="btn-again" type="button">Try another stall</button>
+      </div>
+    </div>
+
+    <p class="tally" id="tally"></p>
+    <p class="fine">Names, faces and prices are examples. The example mid price is <span class="mono num" id="mid"></span> dollars per ℏ. Nothing on this page touches a wallet.</p>
+  </section>
+
+  <section class="notes" aria-label="Notes on this idea">
+    <div class="card">
+      <h3>Why it could work</h3>
+      <ul>
+        <li>Negotiation is the human part of a trade. Pools removed it.</li>
+        <li>Across millions of eBay Best Offer negotiations, split-the-difference offers are the ones accepted most often (<a href="https://www.nber.org/papers/w24306.pdf">NBER working paper w24306</a>). Hence the Meet halfway button.</li>
+        <li>Marketplaces already make offers safe with caps. Vinted stops a low offer at 40% under the price. Depop offers lapse after 24 hours.</li>
+        <li>The maker's rule does the talking, so nobody waits at a screen.</li>
+        <li>A stall's temperament gives the venue character. People remember a keeper.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What it would take</h3>
+      <ul>
+        <li>A maker rule signed once: tag, floor, step, expiry, size.</li>
+        <li>Each counter is a fresh priced ticket. Tickets already exist behind a flag (PROP-TICKETS1, <span class="mono">?tickets=1</span>).</li>
+        <li>The reputation line on every stall.</li>
+        <li>Keaton order signing for makers who are away (KEA-ORDERS1, on hold).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What could go wrong</h3>
+      <ul>
+        <li>On a $20 trade the haggle is worth pennies. This is theatre on testnet. It earns its place only above a size where it matters.</li>
+        <li>Time-wasters. Hence three offers and a cool-down.</li>
+        <li>An insulting offer costs patience, never reputation.</li>
+        <li>A visible floor would be gamed. The floor stays private until the deal is done.</li>
+        <li>The Field Guide's own caution: fun with play money, harder to justify with real money.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="storebar" role="status"><span class="dot" id="fb-dot"></span><span class="grow" id="fb-msg">Connecting the feedback store…</span><button class="btn sm ghost" id="fb-copy" type="button">Copy all feedback</button><textarea id="fb-copybox" hidden readonly aria-label="All feedback as text"></textarea></div>
+  <div data-fb="demo" data-fb-title="Haggle" data-fb-ask="Worth building"></div>
+</div>
+
+<script>/*BASE_JS*/</script>
+<script>(function(){ var REF = 0.2140; // example mid, $ per ℏ  (keep this exact line so it can be changed later)
+  /* Everything is in whole cents for the ℏ100 lot, so a price of 2151 is $21.51 and a rate of 0.2151. */
+  var LOT = 100;
+  function c(mult){ return Math.round(REF * mult * LOT * 100) }
+  function money(cents){ return K.usd(cents / 100) }
+  function rate(cents){ return K.rate(cents / (LOT * 100)) }
+  var LOW = c(0.985);   // the slider's bottom: about 1.5% under the mid
+
+  /* The shared cast. Each keeper is a rule: tag, floor, how much they give each round, how many offers they hear. */
+  var STALLS = [
+    { id:"house", name:"House stall", bot:true, tier:"reliable", tierLabel:"Reliable", temper:"Firm",
+      tag:c(1.004), floor:c(1.002), frac:1/4, fracWord:"a quarter", pips:3, callback:false,
+      say:{ hello:function(p){ return "ℏ100 for " + p + ". My rule is short." },
+            counter:[function(p){ return "The rule allows " + p + "." }, function(p){ return "One more step. " + p + "." }],
+            insult:"That is outside my rule.", final:function(p){ return p + ". The rule stops here." },
+            accept:"Inside the rule. Done.", half:"Halfway is inside the rule. Done.", bye:"No deal. Come back any time." } },
+    { id:"priya", name:"Priya", bot:false, tier:"reliable", tierLabel:"Reliable", temper:"Likes a chat",
+      tag:c(1.010), floor:c(1.001), frac:1/3, fracWord:"a third", pips:3, callback:true,
+      say:{ hello:function(p){ return "Morning. ℏ100 for " + p + ", fresh today." },
+            counter:[function(p){ return "You drive a bargain. " + p + "?" }, function(p){ return "Go on then. " + p + "." }],
+            insult:"Oh, come on. I have a stall to run.", final:function(p){ return p + ", and that is my last word." },
+            accept:"Lovely. Shake on it.", half:"Halfway. Fair enough. Shake on it.", back:function(p){ return "Wait, come back. " + p + ". Last word." }, bye:"Mind how you go." } },
+    { id:"mina", name:"Mina", bot:false, tier:"good", tierLabel:"Good", temper:"In a hurry",
+      tag:c(1.007), floor:c(1.000), frac:1/2, fracWord:"half", pips:2, callback:false,
+      say:{ hello:function(p){ return "ℏ100, " + p + ". I have two minutes." },
+            counter:[function(p){ return p + ". Quick." }],
+            insult:"No. Next.", final:function(p){ return p + ". Yes or no." },
+            accept:"Done. Sign.", half:"Halfway. Fine. Sign.", bye:"Bye." } }
+  ];
+
+  var $ = K.$, el = K.el;
+  var table = $("#table"), vStalls = $("#view-stalls"), vBooth = $("#view-booth"), stallsBox = $("#stalls");
+  var slider = $("#offer"), out = $("#offer-out"), sentence = $("#sentence"), log = $("#log");
+  var bOffer = $("#btn-offer"), bHalf = $("#btn-half"), bTake = $("#btn-take"), bWalk = $("#btn-walk"), bAgain = $("#btn-again");
+  var pad = $("#pad"), result = $("#result"), tagEl = $("#tag");
+  var S = null, deals = 0, visited = {}, lastTicket = null;
+
+  $("#mid").textContent = K.rate(REF);
+  K.soundButton($("#snd"));
+
+  /* ---- the stalls ---- */
+  function drawStalls(){
+    stallsBox.textContent = "";
+    STALLS.forEach(function(st){
+      var b = el("button", {type:"button", class:"stall", id:"stall-" + st.id, "aria-label":"Go to " + st.name + ". " + st.temper + ". ℏ100 for " + money(st.tag)}, [
+        el("span", {class:"who"}, [
+          el("span", {html:K.face(st.id, {bot:st.bot, size:44, mood:"happy", label:""})}),
+          el("span", {class:"who-txt"}, [
+            el("span", {class:"nm", text:st.name}),
+            el("span", {class:"meta"}, [ el("span", {class:"pill " + st.tier, text:st.tierLabel}), el("span", {class:"temper", text:st.temper}) ])
+          ])
+        ]),
+        el("span", {class:"ticket pink"}, [
+          el("span", {class:"t-no", text:"Selling"}),
+          el("span", {class:"t-big", text:"ℏ100 for " + money(st.tag)}),
+          el("span", {class:"t-sub", text:rate(st.tag) + " per ℏ" + (st.bot ? " · the owner's float" : "")})
+        ]),
+        el("span", {class:"go"}, [ el("span", {text:"Make an offer"}), visited[st.id] ? el("span", {class:"seen", text:"Visited"}) : null ])
+      ]);
+      b.addEventListener("click", function(){ K.sound.pop(); openBooth(st) });
+      stallsBox.appendChild(b);
+    });
+  }
+  function drawTally(){
+    var n = Object.keys(visited).length;
+    $("#tally").textContent = "Deals struck " + deals + " · Stalls visited " + n + " of " + STALLS.length;
+  }
+
+  /* ---- the booth ---- */
+  function mood(m){ $("#booth-face").innerHTML = K.face(S.st.id, {bot:S.st.bot, size:60, mood:m, label:S.st.name}) }
+  function drawPips(){
+    var box = $("#pips"); box.textContent = "";
+    for(var i = 0; i < 3; i++) box.appendChild(el("i", {class: i < S.pips ? "on" : ""}));
+    box.setAttribute("aria-label", "Patience: " + S.pips + " of 3 left");
+  }
+  function line(who, text, ticketCents){
+    var kids = [ el("span", {class:"bub", text:text}) ];
+    if(ticketCents != null){
+      if(lastTicket) lastTicket.classList.add("struck");
+      tagEl.classList.add("struck"); $("#tag-no").textContent = "Price tag · replaced";
+      lastTicket = el("span", {class:"ticket pink mini"}, [
+        el("span", {class:"t-no", text:"New ticket"}), el("span", {class:"t-big", text:money(ticketCents)}), el("span", {class:"t-sub", text:rate(ticketCents) + " per ℏ"}) ]);
+      kids.push(lastTicket);
+    }
+    log.appendChild(el("div", {class:"line " + who}, kids));
+  }
+  function lock(on){ [slider, bOffer, bHalf, bTake, bWalk].forEach(function(x){ x.disabled = on }); if(!on && S && S.final){ slider.disabled = true; bOffer.disabled = true } }
+  function halfway(){ return Math.round((S.last + S.cur) / 2) }
+  function drawPad(){
+    slider.max = S.cur; if(+slider.value > S.cur) slider.value = S.cur;
+    var o = +slider.value, d = S.cur - o;
+    out.textContent = money(o);
+    $("#end-lo").textContent = money(LOW);
+    $("#end-hi").textContent = money(S.cur) + (S.cur === S.st.tag ? " the tag" : " their price");
+    bTake.textContent = S.cur === S.st.tag ? "Take it at the tag" : "Take it at " + money(S.cur);
+    /* Meet halfway appears once they have countered: the middle of your last offer and their price now */
+    var canHalf = S.round >= 1 && S.last != null && S.last < S.cur && !S.final && !S.over;
+    bHalf.hidden = !canHalf; if(canHalf) bHalf.textContent = "Meet halfway at " + money(halfway());
+    if(S.final) sentence.textContent = "Final price: " + money(S.cur) + " for ℏ100. Take it or leave it.";
+    else if(d <= 0) sentence.textContent = "Offer " + money(o) + " for ℏ100. That is their price, so they will take it.";
+    else sentence.textContent = "Offer " + money(o) + " for ℏ100. That is " + money(d) + " under " + (S.cur === S.st.tag ? "the tag" : "their last price") + ".";
+  }
+  function openBooth(st){
+    visited[st.id] = true;
+    S = { st:st, cur:st.tag, pips:st.pips, final:false, called:false, over:false, round:0, last:null };
+    lastTicket = null; log.textContent = "";
+    vStalls.hidden = true; vBooth.hidden = false; pad.hidden = false; result.hidden = true;
+    $("#table-title").textContent = "At the stall · you are buying ℏ100 with USDC";
+    $("#booth-name").textContent = st.name;
+    var tier = $("#booth-tier"); tier.className = "pill " + st.tier; tier.textContent = st.tierLabel;
+    $("#booth-temper").textContent = st.temper + (st.pips < 3 ? " · hears two offers" : "");
+    tagEl.classList.remove("struck"); $("#tag-no").textContent = "Price tag";
+    $("#tag-big").textContent = "ℏ100 for " + money(st.tag); $("#tag-sub").textContent = rate(st.tag) + " per ℏ";
+    slider.min = LOW; slider.max = st.tag; slider.value = Math.max(LOW, st.tag - 14);
+    mood("happy"); drawPips(); lock(false); drawPad(); drawTally();
+    line("them", st.say.hello(money(st.tag)));
+    try{ $("#booth-name").focus({preventScroll:true}) }catch(e){}
+  }
+
+  function goFinal(text){
+    S.final = true; mood("flat"); line("them", text, S.cur); K.sound.slide(); lock(false); drawPips(); drawPad();
+  }
+  /* One offer. `half` marks a Meet halfway: same rule, same cost, and the rule says yes whenever the middle clears the floor. */
+  function offer(val, half){
+    if(!S || S.over || S.final || bOffer.disabled) return;
+    var st = S.st, o = val == null ? +slider.value : val;
+    S.last = o;
+    line("you", half ? "Meet me halfway? " + money(o) + "." : "ℏ100 for " + money(o) + "?"); K.sound.tick(); lock(true); mood("flat");
+    K.wait(650).then(function(){
+      if(o >= S.cur) return deal(S.cur, half);
+      if(o >= st.floor && (half || S.pips <= 1)) return deal(o, half);   // halfway, or their last round: at or over the floor will do
+      if(o < st.floor * 0.99){                                  // an insult: two pips gone, the price does not move
+        S.pips = Math.max(0, S.pips - 2); K.sound.no(); drawPips();
+        if(S.pips <= 0){ line("them", st.say.insult); return goFinal(st.say.final(money(S.cur))) }
+        mood("hmm"); line("them", st.say.insult); lock(false); drawPad(); return;
+      }
+      var target = Math.max(o, st.floor), next = Math.max(st.floor, Math.round(S.cur - (S.cur - target) * st.frac));
+      if(next >= S.cur && S.cur > st.floor) next = S.cur - 1;
+      S.cur = next; S.pips -= 1; S.round += 1;
+      if(S.pips <= 0) return goFinal(st.say.final(money(next)));
+      mood("ooh"); line("them", st.say.counter[Math.min(S.round - 1, st.say.counter.length - 1)](money(next)), next);
+      K.sound.slide(); lock(false); drawPips(); drawPad();
+    });
+  }
+  function take(){
+    if(!S || S.over || bTake.disabled) return;
+    line("you", "I'll take it at " + money(S.cur) + "."); lock(true);
+    K.wait(350).then(function(){ deal(S.cur) });
+  }
+  function walk(){
+    if(!S || S.over || bWalk.disabled) return;
+    var st = S.st; line("you", "I'll leave it, thanks."); lock(true);
+    K.wait(500).then(function(){
+      if(st.callback && !S.called){
+        S.called = true; S.cur = Math.min(S.cur, st.floor + 1); S.final = true;
+        mood("ooh"); line("them", st.say.back(money(S.cur)), S.cur); K.sound.slide(); lock(false); drawPad(); return;
+      }
+      S.over = true; mood("flat"); line("them", st.say.bye);
+      finish(false, "No deal. Nothing moved. " + (st.bot ? "The House stall's" : st.name + "'s") + " floor stays private.");
+    });
+  }
+  function deal(price, half){
+    /* a deal under their last ticket is itself a fresh ticket at the agreed price, so the old one is struck */
+    var st = S.st; S.over = true; mood("grin"); line("them", half ? st.say.half : st.say.accept, price < S.cur ? price : null); deals += 1;
+    K.sound.thunk(); K.burst(table);
+    var txt = "Deal: ℏ100 for " + money(price) + ". " + (price === st.tag ? "That is the price on the tag. " : "The tag said " + money(st.tag) + ". ")
+            + "Both of you sign and both sides move in one transaction.";
+    finish(true, txt);
+  }
+  function finish(done, text){
+    var st = S.st, who = st.bot ? "The House stall" : st.name;
+    pad.hidden = true; result.hidden = false; $("#stamp").hidden = !done; $("#rule").hidden = !done;
+    $("#result-text").textContent = text;
+    if(done){
+      $("#rule-title").textContent = who + "'s rule, signed in advance";
+      var ul = $("#rule-list"); ul.textContent = "";
+      ["Tag " + rate(st.tag), "Never below " + rate(st.floor), "Give " + st.fracWord + " each time", "Meet halfway if the middle clears the floor"]
+        .concat(st.callback ? ["Call back once"] : [], st.pips < 3 ? ["Two offers only"] : [])
+        .forEach(function(t){ ul.appendChild(el("li", {text:t})) });
+      $("#rule-foot").textContent = st.bot ? "Keaton signs anything inside that rule, so nobody had to be here."
+        : st.name + "'s Keaton signs anything inside that rule, so " + st.name + " did not have to be here.";
+    }
+    drawTally();
+  }
+  function again(){
+    S = null; vBooth.hidden = true; vStalls.hidden = false;
+    $("#table-title").textContent = "Pick a stall · you are buying ℏ100 with USDC";
+    drawStalls(); drawTally(); K.sound.pop();
+  }
+
+  slider.addEventListener("input", function(){ if(S) drawPad() });
+  bOffer.addEventListener("click", function(){ offer() }); bTake.addEventListener("click", take);
+  bHalf.addEventListener("click", function(){ if(S && S.last != null && !bHalf.disabled) offer(halfway(), true) });
+  bWalk.addEventListener("click", walk); bAgain.addEventListener("click", again);
+
+  drawStalls(); drawTally();
+  K.feedback("haggle");
+})();</script>

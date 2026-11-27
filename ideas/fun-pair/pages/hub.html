@@ -1,0 +1,322 @@
+<title>The Fun Pair</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/*BASE_CSS*/
+/* Hub: the three demos sit on the baize as tickets you can pick up; everything to read is on paper below. */
+.hero{padding-block:8px 0}
+.hero .lede{font-size:1.14rem;max-width:60ch}
+.demos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.demos{grid-template-columns:1fr}}
+.felt a.demo{display:flex;flex-direction:column;gap:6px;text-decoration:none;padding:16px 20px;transition:transform .15s;color:var(--tk-ink)}
+a.demo:hover,a.demo:focus-visible{transform:translateY(-3px) rotate(-.6deg)}
+a.demo .t-big{font-size:2rem;text-transform:uppercase}
+a.demo .t-sub{font-size:.9rem;color:var(--tk-ink)}
+a.demo .play{font-weight:700;font-size:.9rem;margin-top:auto;padding-top:6px;text-decoration:underline}
+.felt .cap{font-size:.86rem;color:var(--felt-muted)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.9rem;border-block:1px solid var(--line);padding-block:10px}
+nav.toc a{color:var(--ink);text-decoration:none}
+nav.toc a:hover,nav.toc a:focus-visible{text-decoration:underline;color:var(--blue-deep)}
+nav.toc .n{font-family:var(--f-mono);font-size:.76em;color:var(--muted);margin-right:4px}
+section.s{display:flex;flex-direction:column;gap:14px;padding-top:6px;scroll-margin-top:12px}
+section.s > .head{display:flex;flex-direction:column;gap:4px}
+section.s p,section.s li{max-width:68ch}
+.short{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px 16px}
+.short dt{font-family:var(--f-display);font-weight:700;font-size:1.12rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.25}
+.short dd{margin:0}
+@media (max-width:560px){.short{grid-template-columns:1fr;gap:2px 0}.short dd{margin-bottom:8px}}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.9rem}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+/* on a phone each table row becomes a small stack, so no column hides off to the side */
+@media (max-width:640px){
+  table{min-width:0;display:block} thead{display:none} tbody{display:block}
+  tr{display:block;padding:10px 12px;border-bottom:1px solid var(--line)} tr:last-child{border-bottom:0}
+  td{display:block;padding:2px 0;border:0}
+  td[data-l]{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px;font-size:.86rem;align-items:baseline}
+  td[data-l]::before{content:attr(data-l);font-family:var(--f-mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+}
+td b{font-weight:600}
+.tag{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;border-radius:4px;padding:1px 6px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.tag.have{border-color:var(--good);color:var(--good)} .tag.can{border-color:var(--blue-deep);color:var(--blue-deep)} .tag.miss{border-color:var(--warn);color:var(--warn)}
+.tag.d1{background:var(--tk-blue);color:var(--tk-ink);border-color:var(--tk-blue)} .tag.d2{background:var(--tk-yellow);color:var(--tk-ink);border-color:var(--tk-yellow)} .tag.d3{background:var(--tk-pink);color:var(--tk-ink);border-color:var(--tk-pink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.grid2,.grid3{grid-template-columns:1fr}}
+.card h3{font-size:1.2rem}
+.card li,.card p{font-size:.93rem}
+.pats{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+@media (max-width:640px){.pats{grid-template-columns:1fr}}
+.pats li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:baseline;font-size:.93rem}
+blockquote{margin:0;padding:10px 14px;border-left:4px solid var(--brass);background:var(--paper);border-radius:0 10px 10px 0;font-size:.97rem}
+blockquote span{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
+.quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.quotes{grid-template-columns:1fr}}
+.ladder{list-style:none;padding:0;counter-reset:r;gap:0}
+.ladder > li{counter-increment:r;display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);max-width:none}
+.ladder > li::before{content:counter(r);font-family:var(--f-display);font-weight:800;font-size:2.2rem;line-height:.9;color:var(--brass-deep)}
+.ladder b.t{font-family:var(--f-display);font-size:1.2rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;display:block}
+.ladder .meta{font-size:.84rem;color:var(--muted);display:block;margin-top:2px}
+.rules{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.rules{grid-template-columns:1fr}}
+.rules li{background:var(--felt);color:var(--felt-ink);border-radius:10px;padding:10px 14px;font-family:var(--f-display);font-weight:700;font-size:1.2rem;text-transform:uppercase;letter-spacing:.02em;line-height:1.15}
+.caveat{font-size:.86rem;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;max-width:none}
+.src{font-size:.8rem;color:var(--muted);columns:2;column-gap:28px;padding-left:1.2em;display:block}
+.src li{break-inside:avoid;margin-bottom:5px;overflow-wrap:anywhere}
+.src a{color:var(--muted)}
+@media (max-width:640px){.src{columns:1}}
+</style>
+
+<div class="wrap">
+  <div class="top"><!--SIBS:hub--><span class="demo-tag">Design page · 27 Nov 2026</span></div>
+
+  <header class="hero flow">
+    <span class="eyebrow">Katomia · the simple trade · HBAR and USDC</span>
+    <h1>The Fun Pair</h1>
+    <p class="lede">One pair, a person on the other side, and your float to start it. This page gathers what we had already designed, who makes a plain swap easy today, what brings people back without turning a trade into a bet, and three demos you can play.</p>
+  </header>
+
+  <div class="felt">
+    <div class="demos">
+      <a class="ticket blue demo" href="{{link:handshake}}"><span class="t-no">Demo 1 · the plain swap</span><span class="t-big">Handshake</span><span class="t-sub">Type an amount, see who is on the other side, shake on it. Both sign, one transaction, a receipt worth keeping.</span><span class="play">Play it</span></a>
+      <a class="ticket yellow demo" href="{{link:bell}}"><span class="t-no">Demo 2 · the daily call</span><span class="t-big">The Noon Bell</span><span class="t-sub">Everyone pins a sealed ticket. At the bell they flip, and all who cross trade at one price.</span><span class="play">Play it</span></a>
+      <a class="ticket pink demo" href="{{link:haggle}}"><span class="t-no">Demo 3 · make an offer</span><span class="t-big">Haggle</span><span class="t-sub">Three offers against a stallholder's signed rule. Meet halfway, or walk away and see if they call you back.</span><span class="play">Play it</span></a>
+    </div>
+    <p class="cap">All three use play money and example names. Each has its own thumbs-up at the bottom.</p>
+  </div>
+
+  <div class="storebar" role="status"><span class="dot" id="fb-dot"></span><span class="grow" id="fb-msg">Connecting the feedback store…</span><button class="btn sm ghost" id="fb-copy" type="button">Copy all feedback</button><textarea id="fb-copybox" hidden readonly aria-label="All feedback as text"></textarea></div>
+
+  <nav class="toc" aria-label="Sections">
+    <a href="#short"><span class="n">1</span>The short version</a>
+    <a href="#before"><span class="n">2</span>What we already had</a>
+    <a href="#easy"><span class="n">3</span>Who makes it easy</a>
+    <a href="#fun"><span class="n">4</span>What brings people back</a>
+    <a href="#more"><span class="n">5</span>More ideas</a>
+    <a href="#ladder"><span class="n">6</span>A ladder</a>
+    <a href="#rails"><span class="n">7</span>Before real money</a>
+  </nav>
+
+  <section class="s" id="short">
+    <div class="head"><span class="eyebrow">Start here</span><h2>The short version</h2></div>
+    <dl class="short">
+      <dt>The hook</dt><dd><b>Small swaps with a person, at an exact price.</b> Type an amount, see who is on the other side and how often they sign, and shake on it. Both sides move in one transaction or nothing moves.</dd>
+      <dt>The room</dt><dd>Hedera's biggest venue added an order book in June, but it settles through a contract and its own numbers are pushing it towards a $100 minimum on HBAR/USDC. Nothing on Hedera shows you who you traded with. <span class="uncertain">UNCERTAIN</span> see section 3 for how far to trust this.</dd>
+      <dt>The head start</dt><dd>The pair is already in the engine. Tickets exist behind a flag. The reputation tiers are agreed and the outcome log has been filling since 9 Nov. The float keeper is live and the demo bots were quoting on testnet today. Your float becomes the house stall.</dd>
+      <dt>The fun</dt><dd>It sits in the ritual and the people: two seats lighting up, a bell at noon, a stamp for meeting someone new. It never sits in the size of a trade or the profit on it.</dd>
+      <dt>First rung</dt><dd>The Handshake view on testnet, against the house float. Then one bell a week. Real money waits for a legal view (section 7).</dd>
+    </dl>
+    <div data-fb="short" data-fb-title="The short version"></div>
+  </section>
+
+  <section class="s" id="before">
+    <div class="head"><span class="eyebrow">Our own trail · searched 27 Nov</span><h2>What we already had</h2></div>
+    <p>Sixteen earlier pages, the register and the code were read. Most of this was designed on 8 and 9 Nov and then put on ice while the bots were fixed. The demos build on it; the last column says where.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Idea or decision</th><th>Where</th><th>Standing</th><th>In the demos</th></tr></thead>
+      <tbody>
+        <tr><td><b>A trade box:</b> you give, you get, one button</td><td><a href="https://claude.ai/artifact/WwsTvvP8R2U42Qi3PnyB89">Order Book Field Guide</a></td><td>Proposed 8 Nov, on ice</td><td><span class="tag d1">Handshake</span></td></tr>
+        <tr><td><b>"A simple P2P exchange:</b> a pair, a price, Trade now, and how likely the other side is to sign"</td><td><a href="https://claude.ai/artifact/2TJZbcs32gWkbnEm7geGST">Markets State of Play</a></td><td>Candidate entry product. Names K-Trade and KPay Trade undecided</td><td><span class="tag d1">Handshake</span></td></tr>
+        <tr><td><b>New ideas arrive as new views.</b> The order-book page stays as the nerd-mode reference. No merging with circles</td><td>kmigrate DIRECTION.md §3a</td><td>Decided, 8 Nov</td><td>All three are separate views on one book</td></tr>
+        <tr><td><b>Reputation tiers:</b> Reliable, Good, Patchy, Unreliable, New, shown as the chance they sign</td><td>DIRECTION.md §3a</td><td>Decided 9 Nov. Outcome log live. Scorer not built</td><td>The pill beside every face; the stamp card's two meters</td></tr>
+        <tr><td><b>Price tickets</b></td><td>PROP-TICKETS1</td><td>Built in August, dark behind <span class="mono">?tickets=1</span></td><td>Every offer is a ticket; <span class="tag d3">Haggle</span> counters are fresh tickets</td></tr>
+        <tr><td><b>Market day</b> with offers closing at a bell</td><td>Field Guide, wildcards</td><td>Proposed</td><td><span class="tag d2">Noon Bell</span> makes it one price for all</td></tr>
+        <tr><td><b>Haggling only as a capped counter</b></td><td>Field Guide, cautions</td><td>Caution</td><td><span class="tag d3">Haggle</span>: three offers and a private floor</td></tr>
+        <tr><td><b>Celebrate only the settle</b></td><td>Field Guide; on the board since 8 Nov</td><td>Built</td><td>One burst per settled swap and nothing else</td></tr>
+        <tr><td><b>Every chip moves in the same frame</b></td><td><a href="https://claude.ai/artifact/3ui7AEsWZf3GvRxwb6qRUG">Katomia in 3D</a></td><td>Proposed</td><td>The two chips crossing in <span class="tag d1">Handshake</span></td></tr>
+        <tr><td><b>A friendly kpay receipt</b> instead of a block explorer</td><td>Your note in <a href="https://claude.ai/artifact/9fpJaJMWBWsHcUzNkFfaRS">BRL/GBP Treasury Top-up</a></td><td>Asked for</td><td>The receipt in <span class="tag d1">Handshake</span></td></tr>
+        <tr><td><b>"Avoid anything that rewards trading more for its own sake"</b></td><td>Katomia in 3D</td><td>Caution</td><td>Stamps are for people and firsts, never volume</td></tr>
+        <tr><td><b>Honest stall, reward circle, float keeper</b></td><td>Live testnet circles <span class="mono">t-stall</span>, <span class="mono">t-reward</span>; FLOAT-KEEPER1</td><td>Live</td><td>The House stall in all three</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">Still unused from the Field Guide: the mystery swap box, swipe the offers, the melting offer and one big number with Take and Pass. They are in section 5.</p>
+    <div class="quotes">
+      <blockquote>"I need a clear hook"<span>your note on the pop-up page</span></blockquote>
+      <blockquote>"make it really simple, like play some storylines… for ordinary people"<span>your note on the Deal Management Survey</span></blockquote>
+      <blockquote>"it's always one thing at a time"<span>same page</span></blockquote>
+      <blockquote>"I don't want to get flooded with too much stuff"<span>same page. Hence one page, three demos and a ladder</span></blockquote>
+    </div>
+    <div data-fb="before" data-fb-title="What we already had"></div>
+  </section>
+
+  <section class="s" id="easy">
+    <div class="head"><span class="eyebrow">The landscape · researched 27 Nov</span><h2>Who makes it easy</h2></div>
+    <p class="caveat">How far to trust this section and the next: the researchers could search the web but this session's network would not let them open the pages. Figures are as search summaries reported them. Check a number at its source before quoting it, and treat anything marked UNCERTAIN as unconfirmed.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Who</th><th>Their one trick</th><th>What we take from it</th></tr></thead>
+      <tbody>
+        <tr><td><b>SaucerSwap order book</b><br><span class="small muted">Hedera, live 12 Jun 2026</span></td><td>Sign an order once. It fills later without opening the wallet again.</td><td>The nearest rival. It settles through a contract, at about $0.036 a fill against a median fill near $30, and a July proposal sets a $100 minimum for HBAR/USDC. <span class="uncertain">UNCERTAIN</span> whether adopted. Small trades are the gap.</td></tr>
+        <tr><td><b>HashPack swap</b></td><td>Never leave the wallet.</td><td>The convenience costs about 0.7 to 1%. <span class="uncertain">UNCERTAIN</span> current rate. An exact ticket can be cheaper.</td></tr>
+        <tr><td><b>Binance P2P express</b></td><td>Type an amount and get matched to a merchant with a completion rate.</td><td>The completion rate is our "signs 97 times in 100".</td></tr>
+        <tr><td><b>RoboSats</b></td><td>A drawn robot instead of an account.</td><td>A face makes a stranger readable. Hence the faces in the demos.</td></tr>
+        <tr><td><b>Bisq Easy</b></td><td>No deposit. The seller's reputation is the security, under a $600 cap.</td><td>Reputation plus a small cap is a proven way to launch.</td></tr>
+        <tr><td><b>CoW Swap</b></td><td>Shows what you gained over the quote.</td><td>"The bell saved you $0.06."</td></tr>
+        <tr><td><b>Bebop, Hashflow, Jupiter RFQ</b></td><td>A signed firm quote: the price you see is the price you get.</td><td>Ours is firm by construction, so say it out loud.</td></tr>
+        <tr><td><b>AirSwap</b></td><td>Agree a price, share a link, the other side fills it.</td><td>A ticket as a link fits a chat and a QR at a stand.</td></tr>
+        <tr><td><b>Wise, at the start</b></td><td>The mid-market rate and one visible fee.</td><td>Show the reference rate beside every ticket.</td></tr>
+        <tr><td><b>Hyperliquid agent keys, Base spend permissions</b></td><td>Approve a bounded rule once.</td><td>That is what Keaton is. A native Hedera version waits on hooks. <span class="uncertain">UNCERTAIN</span> hooks not confirmed live on mainnet.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What the easy ones share, and where the simple trade stands</h3>
+    <ul class="pats">
+      <li><span class="tag have">Have</span><span>One amount in, one all-in number out.</span></li>
+      <li><span class="tag have">Have</span><span>A firm price before signing.</span></li>
+      <li><span class="tag miss">Missing</span><span>Sign once, then nothing. Needs Keaton order signing or wallet auto-approve.</span></li>
+      <li><span class="tag can">Can have</span><span>Somebody else pays the network fee. <span class="uncertain">UNCERTAIN</span></span></li>
+      <li><span class="tag can">Can have</span><span>Stay where the user already is: a link or a QR.</span></li>
+      <li><span class="tag can">Can have</span><span>A counterparty you can read, once the scorer exists.</span></li>
+      <li><span class="tag have">Have</span><span>Nobody goes first. The swap is atomic.</span></li>
+      <li><span class="tag have">Have</span><span>A founder on the other side at launch: your float.</span></li>
+      <li><span class="tag have">Have</span><span>Small caps and no sign-up for the first trade.</span></li>
+      <li><span class="tag can">Can have</span><span>Show the gain, as the Bell does.</span></li>
+    </ul>
+    <div class="grid2">
+      <div class="card"><h3>Where wallet to wallet is different</h3><ul>
+        <li>An exact price. No slippage and nothing to sandwich.</li>
+        <li>No pool, no contract, no standing approval to revoke later.</li>
+        <li>Small trades stay worth doing.</li>
+        <li>You see who you traded with.</li>
+      </ul></div>
+      <div class="card"><h3>Where it is weaker</h3><ul>
+        <li>Liquidity: one float against a pool of about $5M. <span class="uncertain">UNCERTAIN</span></li>
+        <li>Both sides sign every trade.</li>
+        <li>A resting ticket is a promise until its owner signs.</li>
+        <li>A first-time USDC receiver needs the token associated.</li>
+        <li>Getting USDC onto Hedera means an exchange withdrawal or a card.</li>
+      </ul></div>
+    </div>
+    <div data-fb="easy" data-fb-title="Who makes it easy"></div>
+  </section>
+
+  <section class="s" id="fun">
+    <div class="head"><span class="eyebrow">Engagement · researched 27 Nov</span><h2>What brings people back</h2></div>
+    <p>Ranked by how well each fits a two-token swap between people. The first three are in the demos.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Mechanic</th><th>Seen in</th><th>Try it as</th><th>Watch for</th></tr></thead>
+      <tbody>
+        <tr><td><b>The two-seat handshake</b></td><td>Steam and RuneScape trade windows</td><td>Two seats that light as each side signs</td><td>Little</td></tr>
+        <tr><td><b>Make an offer, meet halfway</b></td><td>eBay Best Offer, Vinted, Depop</td><td>Haggle, with three offers and a floor</td><td>Low-ball annoyance</td></tr>
+        <tr><td><b>A daily appointment</b></td><td>Wordle; an exchange's opening auction</td><td>The Bell; a no-stake guess at the noon rate</td><td>A stake or a prize turns it into betting</td></tr>
+        <tr><td><b>Offer slots you come back to</b></td><td>RuneScape's Grand Exchange</td><td>Three baskets with a fill bar and a Collect step</td><td>Keep fill notices plain</td></tr>
+        <tr><td><b>A first-trade ritual at a stand</b></td><td>ETHDenver 2019 burner wallets</td><td>A paper ticket whose QR opens a testnet wallet; swap across the table; stamp it</td><td>Handing out real crypto is an incentive: testnet only</td></tr>
+        <tr><td><b>A receipt card</b></td><td>Spotify Wrapped, Strava</td><td>Who, where, the rate, "swap no. 7". Never profit</td><td>Profit screenshots breed envy</td></tr>
+        <tr><td><b>A stamp card with a head start</b></td><td>The car-wash card study: 34% finished against 19%</td><td>Stamps for firsts and for people, two already inked</td><td><span class="uncertain">UNCERTAIN</span> on real money it may count as an incentive</td></tr>
+        <tr><td><b>Everyone posts their own price</b></td><td>Animal Crossing's turnip market</td><td>Each stall shows its rate; a chalkboard at the stand</td><td>No "most popular" lists</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What backfires</h3>
+    <ul>
+      <li><b>Points, prize draws and push nudges.</b> In the FCA's 2024 experiment they raised trading by 11 to 12% and risk-taking with it. Points worth nothing raised trades by 39% in a Canadian study.</li>
+      <li><b>Celebrating trades or profit.</b> Robinhood dropped its confetti in 2021 and paid Massachusetts $7.5m in 2024.</li>
+      <li><b>Staked up-or-down rounds and prediction pools.</b> The FCA banned retail binary options as akin to gambling, and the Gambling Commission treats prediction markets as betting.</li>
+      <li><b>Earn loops.</b> Hamster Kombat fell from about 300m players to 41m in three months. About 96% of pump.fun wallets lost money or made under $500 in a month.</li>
+      <li><b>Rationing the trade itself.</b> Pokémon TCG Pocket scrapped its trade tokens after a backlash.</li>
+    </ul>
+    <ul class="rules">
+      <li>Celebrate the act, never the gain</li>
+      <li>No lucky-dip rewards on real money</li>
+      <li>No nudge after a loss</li>
+      <li>The game lives in play money</li>
+    </ul>
+    <div data-fb="fun" data-fb-title="What brings people back"></div>
+  </section>
+
+  <section class="s" id="more">
+    <div class="head"><span class="eyebrow">Not built · pick any to mock up next</span><h2>More ideas</h2></div>
+    <div class="grid3">
+      <div class="card"><h3>Baskets that fill while you are away</h3><p>Three offer slots each, a fill bar, a Collect step. A reason to come back that is not a price alert.</p><span class="tag">New · from RuneScape</span></div>
+      <div class="card"><h3>Guess the noon rate</h3><p>Six guesses at today's bell price, a shareable grid, no stake and no prize. It brings people to the bell.</p><span class="tag">New · pairs with the Bell</span></div>
+      <div class="card"><h3>First swap at the stand</h3><p>A cloakroom ticket with a QR. Sixty seconds, a testnet swap with you across a table, and a stamp on the ticket. It suits a pop-up that is "sponsored by Katomia".</p><span class="tag">New · fits the Field stream</span></div>
+      <div class="card"><h3>A ticket as a link</h3><p>One offer, one link, one QR. Send it in a chat or pin it to a stall. Whoever opens it sees the price and the owner's record.</p><span class="tag">New · from AirSwap</span></div>
+      <div class="card"><h3>Be the bank for a day</h3><p>Pin one ticket each way and watch the spread come in as both fill. It teaches market making and invites other floats beside yours.</p><span class="tag">New</span></div>
+      <div class="card"><h3>A testnet season against the bots</h3><p>A week scored on fair swaps with different people, never on profit. Needs a guard against one person running many accounts.</p><span class="tag">New</span></div>
+      <div class="card"><h3>The melting offer</h3><p>The asking rate eases down over a minute until someone taps.</p><span class="tag">Field Guide · not built</span></div>
+      <div class="card"><h3>Swipe the offers</h3><p>A deck of open tickets: right to take, left to pass.</p><span class="tag">Field Guide · not built</span></div>
+      <div class="card"><h3>The swap box</h3><p>Leave this here, I would like that. An opt-in mystery swap of small amounts as a playnet toy.</p><span class="tag">Field Guide · not built</span></div>
+    </div>
+    <div data-fb="more" data-fb-title="More ideas" data-fb-ask="Mock one of these"></div>
+  </section>
+
+  <section class="s" id="ladder">
+    <div class="head"><span class="eyebrow">One rung at a time · each useful alone</span><h2>A ladder</h2></div>
+    <ol class="ladder">
+      <li><div><b class="t">A house stall on testnet</b>Two market-maker accounts post both sides of HBAR/KUSD around a reference price, topped up by the float keeper. The pair is already allowed on testnet, and separate maker accounts were scoped on 8 Nov (SWARM-ACCOUNTS1). Seen today at 01:30 UTC: the BRL/GBP bots are quoting, with 30 orders resting, and the testnet Market Hall, where HBAR/KUSD would trade, is empty.<span class="meta">Backend only · small · your priority of bots that settle reliably comes first</span></div></li>
+      <li><div><b class="t">The Handshake view</b>A new page on that book: amount, the other side, Shake on it, a receipt. Trade now is an immediate-or-cancel order, so the engine does not change. The order-book page is untouched.<span class="meta">Front end only · the first thing a newcomer can finish</span></div></li>
+      <li><div><b class="t">The record beside every face</b>The scorer over the outcome log, the tier pill, and the filter. The log reached its first two weeks of rows around 23 Nov, which is what the scorer was waiting for.<span class="meta">Backend endpoint plus a chip · already agreed</span></div></li>
+      <li><div><b class="t">Receipt and stamp card</b>A kpay receipt link, and a stamp card kept in the browser: firsts and people met.<span class="meta">Front end only · testnet</span></div></li>
+      <li><div><b class="t">A Friday bell</b>One sealed call a week on testnet, attended, settled as pairs. It gathers thin liquidity into a moment and gives people a time to turn up.<span class="meta">A clearing run on a clock · the first new engine work</span></div></li>
+      <li><div><b class="t">The stand</b>The first-swap ritual at a pop-up, with paper tickets. A QR, a testnet wallet, a stamp.<span class="meta">No new code beyond a link per ticket · one change per outing</span></div></li>
+      <li><div><b class="t">Real HBAR and USDC, small and capped</b>Your float in an account whose key sits on a Keaton signer with a cap per trade and per hour, so it can only trade inside its rule. Mainnet already lists HBAR/USDC.<span class="meta">Waits on Keaton order signing (KEA-ORDERS1, on hold) and on the legal view in section 7</span></div></li>
+    </ol>
+    <div class="card"><h3>Your float as the house stall</h3><ul>
+      <li>For trades of $5 to $100, a few hundred dollars each side covers the first weeks, and the bell concentrates it further.</li>
+      <li>A resting quote is a free option against you when the market moves. So the stall re-quotes from a reference price on a timer, keeps a spread of 0.2 to 0.3%, and caps what it trades each hour.</li>
+      <li>It never holds anyone else's money. That rule from the Cross-Chain page stays.</li>
+    </ul></div>
+    <p><b>The number to watch:</b> swaps completed by accounts that are not yours, and how many of those accounts come back for a second one.</p>
+    <div data-fb="ladder" data-fb-title="A ladder" data-fb-ask="Green light rung 1 and 2"></div>
+  </section>
+
+  <section class="s" id="rails">
+    <div class="head"><span class="eyebrow">Not legal advice · needs a person who does this for a living</span><h2>Before real money</h2></div>
+    <div class="grid2">
+      <div class="card"><h3>UK promotion rules, in force now</h3><ul>
+        <li>Since 8 Oct 2023, crypto promotions to UK consumers fall under FCA rules. Incentives to invest are banned, refer-a-friend and joining bonuses included.</li>
+        <li>So stamps, rewards and the reward circle stay on testnet until someone qualified says otherwise.</li>
+      </ul></div>
+      <div class="card"><h3>The new UK regime, with a date on it</h3><ul>
+        <li>Applications opened 30 Sep 2026 and close <b>28 Feb 2027</b>. The regime starts 25 Oct 2027.</li>
+        <li><span class="uncertain">UNCERTAIN</span> A UK company that runs the book, the matching and the front end may be in scope even with no custody, and a founder supplying the liquidity may be dealing as principal.</li>
+        <li>Worth one conversation with a specialist before the window closes.</li>
+      </ul></div>
+    </div>
+    <h3>Three questions for you</h3>
+    <ol>
+      <li>Is the Handshake view on testnet the right first rung, or would you start with the bell?</li>
+      <li>Does the simple swap get its own name now (K-Trade, KPay Trade, or something from the stall), or later?</li>
+      <li>Shall I add the UK scope question to the asks list, so it is not lost while the testnet rungs go ahead?</li>
+    </ol>
+    <div data-fb="rails" data-fb-title="Before real money, and the three questions"></div>
+  </section>
+
+  <section class="s" id="sources">
+    <div class="head"><span class="eyebrow">As reported by search summaries, 27 Nov 2026</span><h3>Sources</h3></div>
+    <ul class="src">
+      <li>SaucerSwap order book: <a href="https://docs.saucerswap.finance/protocol/saucerswap-v3">docs</a>, <a href="https://gov.saucerswap.finance/t/saucerswap-v3-order-book-calibration-contract-migration-market-set-and-fee-configuration/385">calibration proposal</a></li>
+      <li>HashPack swaps: <a href="https://hashpack.app/post/introducing-hashpack-swaps">launch post</a></li>
+      <li>USDC on Hedera, token 0.0.456858: <a href="https://www.circle.com/multi-chain-usdc/hedera">Circle</a></li>
+      <li>Hedera atomic swaps: <a href="https://docs.hedera.com/native/tokens/atomic-swaps">docs</a>; hooks: <a href="https://hedera.com/blog/introducing-hooks-programmable-customization-for-hedera-entities/">blog</a></li>
+      <li>Binance P2P fees: <a href="https://www.binance.com/en/blog/p2p/421499824684903381">blog</a></li>
+      <li>RoboSats: <a href="https://github.com/RoboSats/robosats">repository</a>; Bisq Easy: <a href="https://bisq.wiki/Bisq_Easy">wiki</a></li>
+      <li>CoW Swap: <a href="https://cow.fi/learn/cow-dao-2025-in-review">2025 in review</a></li>
+      <li>Bebop RFQ: <a href="https://docs.bebop.xyz/bebop/how-bebop-works/on-chain-request-for-quote-rfq">docs</a>; Jupiter: <a href="https://developers.jup.ag/blog/ultra-v3">Ultra v3</a>; AirSwap: <a href="https://about.airswap.io">about</a></li>
+      <li>Wise: <a href="https://wise.com/our-story">our story</a></li>
+      <li>Base sub-accounts: <a href="https://docs.base.org/identity/smart-wallet/guides/sub-accounts">docs</a></li>
+      <li>FCA trading-app experiment, 2024: <a href="https://www.fca.org.uk/publications/research-notes/research-note-digital-engagement-practices-trading-apps-experiment">research note</a></li>
+      <li>OSC gamification study, 2022: <a href="https://www.osc.ca/en/news-events/news/osc-study-finds-gamification-techniques-influence-retail-investors">news release</a></li>
+      <li>Robinhood settlement: <a href="https://www.wealthmanagement.com/regulation-compliance/robinhood-pays-7-5m-to-settle-massachusetts-gamification-charge">report</a></li>
+      <li>Binary options ban: <a href="https://www.fca.org.uk/news/statements/fca-confirms-permanent-ban-sale-binary-options-retail-consumers">FCA</a>; prediction markets: <a href="https://www.gamblingcommission.gov.uk/blog/post/prediction-markets-heres-what-you-need-to-know">Gambling Commission</a></li>
+      <li>Hamster Kombat: <a href="https://cointelegraph.com/news/hamster-kombat-decline-telegram-game-competition-rise-of-paws">report</a>; pump.fun wallets: <a href="https://protos.com/over-50-of-pump-fun-token-traders-lost-money-this-month-report">report</a></li>
+      <li>Pokémon TCG Pocket trading: <a href="https://www.videogameschronicle.com/news/pokemon-tcg-pocket-is-changing-its-most-controversial-feature/">VGC</a></li>
+      <li>RuneScape Grand Exchange: <a href="https://oldschool.runescape.wiki/w/Grand_Exchange">wiki</a>; Steam trading: <a href="https://help.steampowered.com/en/faqs/view/18A5-167F-C27B-64A0">help</a></li>
+      <li>eBay Best Offer study: <a href="https://www.nber.org/papers/w24306.pdf">NBER w24306</a>; Vinted offers: <a href="https://www.vinted.co.uk/help/258-i-want-to-make-an-offer-or-suggest-a-different-price">help</a></li>
+      <li>Burner wallets at ETHDenver: <a href="https://gitcoin.co/blog/how-to-host-a-burner-wallet-event">how to host one</a></li>
+      <li>Pre-stamped loyalty card: <a href="https://www.coglode.com/nuggets/endowed-progress-effect">summary of Nunes and Drèze</a></li>
+      <li>Turnip market: <a href="https://nookipedia.com/wiki/Stalk_Market">Nookipedia</a></li>
+      <li>FCA crypto promotion rules: <a href="https://www.fca.org.uk/publications/policy-statements/ps23-6-financial-promotion-rules-cryptoassets">PS23/6</a></li>
+      <li>UK crypto regime gateway: <a href="https://www.fca.org.uk/firms/new-regime-cryptoasset-regulation/how-gateway-will-operate">FCA</a></li>
+    </ul>
+  </section>
+</div>
+
+<script>/*BASE_JS*/</script>
+<script>
+/* label every cell after the first with its column heading, for the stacked phone layout */
+K.$$("table").forEach(function(t){ var h = K.$$("thead th", t).map(function(x){ return x.textContent });
+  K.$$("tbody tr", t).forEach(function(r){ K.$$("td", r).forEach(function(td, i){ if(!i) return; td.setAttribute("data-l", h[i] || "");
+    var d = document.createElement("div"); while(td.firstChild) d.appendChild(td.firstChild); td.appendChild(d) }) }) });   // one child, so the label grid has two cells
+K.feedback("funpair");
+</script>
