@@ -458,6 +458,40 @@ console.log('14. hovering the Before/After half you have NOT picked shows what p
   await ctx.close()
 }
 
+console.log('15. the txid links to HashScan once it succeeded, and the ⏱ says what it counts to (TXLINK1, COUNTDOWN-WORDS1)')
+{
+  const scope = page => page.evaluate(() => {
+    const t = document.querySelector('.txread-scope-txid')
+    return { tag: t?.tagName, href: t?.getAttribute('href') || '', target: t?.target || '', rel: t?.rel || '',
+      clock: document.querySelector('.kpm-countdown')?.textContent || '' }
+  })
+  // open, in-window (the fixture re-stamps the valid start to now): no link yet, "closes in"
+  let page = await open(fixture({ precheck: verdict([]) }))
+  let s = await scope(page)
+  ok(s.tag === 'SPAN', 'before consensus the txid is plain text (SCOPELINE2)', s.tag)
+  ok(/^⏱ closes in \d+:\d\d$/.test(s.clock), 'inside the window the clock reads "closes in m:ss"', s.clock)
+  await page.close()
+  // the same tx, settled: the id itself opens HashScan in a new window
+  page = await open(fixture({ succeeded: true, precheck: verdict([]) }))
+  s = await scope(page)
+  ok(s.tag === 'A' && /^https:\/\/hashscan\.io\/mainnet\/transaction\/0\.0\.\d+%40\d+\.\d+$/.test(s.href), 'after SUCCESS the txid links to HashScan', s.href)
+  ok(s.target === '_blank' && s.rel === 'noopener', '… in a new window (target _blank, rel noopener)', s.target + ' ' + s.rel)
+  ok(s.clock === '', 'a settled tx shows no clock', s.clock)
+  await page.close()
+  // the wording itself, at the three moments
+  page = await browser.newPage()
+  await page.goto(`${BASE}/m/sign/`, { waitUntil: 'domcontentloaded' })
+  const w = await page.evaluate(async () => {
+    const m = await import('/vendor/kpay/kpool_widget/index.js')
+    return [m.countdownWords(32, 180), m.countdownWords(-32, 180), m.countdownWords(-180, 180), m.countdownWords(3725, 180)]
+  })
+  ok(w[0] === '⏱ opens in 0:32', 'before the valid start: "opens in 0:32"', w[0])
+  ok(w[1] === '⏱ closes in 2:28', 'in the window: "closes in 2:28"', w[1])
+  ok(w[2] === '⏱ closed', 'after the window: "closed"', w[2])
+  ok(w[3] === '⏱ opens in 1:02:05', 'past an hour it shows hours', w[3])
+  await page.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${total - failed}/${total} passed` + (failed ? ` — ${failed} FAILED` : ' — every "not enough" reaches the card'))
 process.exit(failed ? 1 : 0)

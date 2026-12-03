@@ -117,6 +117,9 @@ if (legacyHost) {
 // Compute a one-line status summary and hand it to the host (modal header).
 function pushStatus(txState) {
 	updateFinalState(txState.data)   // hide signing section once the tx is final (normal mode)
+	// TXLINK1 (KIX #9880): the scope line was drawn once at load, so a receipt or mirror that
+	// arrived later never made the txid clickable. Repaint it from the merged data each push.
+	try { txState.view?.updateScope?.(txState.data) } catch (e) { console.warn('scope repaint failed', e) }
 	if (!txState.onStatus) return
 	txState.onStatus(summariseStatus({ data: txState.data, readiness: txState.readiness }))
 }
@@ -155,7 +158,21 @@ function txStateLive(txState) {
 	return !!txState && !txState.destroyed && txState.container?.isConnected !== false
 }
 
-// Drive the modal-header countdown (⏱ hh:mm:ss) from the txid's scheduled time. Shows while the
+// COUNTDOWN-WORDS1: diff = valid start − now (seconds). Short m:ss (h:mm:ss past an hour).
+export function countdownWords(diff, validSecs) {
+	const clock = secs => {
+		const s = Math.max(0, Math.floor(secs))
+		const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+		const pad = v => String(v).padStart(2, '0')
+		return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
+	}
+	if (diff > 0) return `⏱ opens in ${clock(diff)}`
+	const left = validSecs + diff
+	if (left > 0) return `⏱ closes in ${clock(left)}`
+	return '⏱ closed'
+}
+
+// Drive the modal-header countdown (⏱ opens in / closes in m:ss, COUNTDOWN-WORDS1) from the txid's scheduled time. Shows while the
 // tx is pending and within the meaningful window; goes blank (space reserved in the header) once
 // final. No-op without an onCountdown host hook (e.g. bare mount).
 function startHeaderCountdown(txState) {
@@ -172,7 +189,12 @@ function startHeaderCountdown(txState) {
 		// window = real validDuration decoded from the signed bytes (VALIDD1);
 		// 180 remains only as the fallback when bytes aren't available.
 		const validSecs = d.validDurationSeconds || 180
-		txState.onCountdown(diff > -validSecs ? `⏱ ${formatCountdown(diff)}` : '')
+		// COUNTDOWN-WORDS1 (KIX #1648, owner 2026-12-03, Monty B60 2:09: "is that time
+		// remaining?"). A bare "⏱ 00:00:32" counted to the valid start, then on through the
+		// window, without saying which. Name the target: "opens in" before the valid start,
+		// "closes in" while the window is open, "closed" once it has shut unsubmitted (a late
+		// SUCCESS still clears it above). The ⏱ stays so it reads as the same clock.
+		txState.onCountdown(countdownWords(diff, validSecs))
 	}
 	tick()
 	txState.countdownTimer = setInterval(tick, 1000)

@@ -604,68 +604,93 @@ const SIGN_REASON = {
 		net.textContent = `Hedera ${network}`
 		const ids = document.createElement('div')
 		ids.className = 'txread-scope-ids'
-		const txEl = document.createElement('span')
-		txEl.className = 'txread-scope-txid'
-		txEl.textContent = txid
-		ids.append(txEl)
+		// TXLINK1 (KIX #9880, owner 2026-12-03, Monty B60 3:38, on the Success modal: "it'd
+		// probably be good actually to have a HashScan link to make this ID clickable, in a new
+		// window"). The ↗ below waits for the MIRROR's consensus record, but the modal says
+		// Success from the pool's receipt first, so at the moment the owner looked there was
+		// nothing to click. Now the id itself becomes a HashScan link as soon as the receipt
+		// OR the mirror says SUCCESS. SCOPELINE2 still holds before that: no consensus, no link.
+		// The line is built once, so paintScope() repaints it in place on every status push
+		// (index.js pushStatus → view.updateScope) — that is how it catches the mirror up.
+		const hashscanTxUrl = `https://hashscan.io/${network}/transaction/${encodeURIComponent(txid)}`
+		let pchEl = null
 		if (pch && pch !== 'no_pch') {
-			const pchEl = document.createElement('span')
+			pchEl = document.createElement('span')
 			pchEl.className = 'txread-scope-pch'
 			pchEl.textContent = `#${String(pch).slice(0, 6)}`
-			ids.append(sep(), pchEl)
 		}
-		if (data.mirror?.transactions?.[0]?.consensus_timestamp) {
-			const go = document.createElement('a')
-			go.className = 'txread-scope-hashscan'
-			// KPAYLINK1: the kpay.uk receipt, in the hyphen form (kpay.uk loops on the @ form in browsers)
-			go.href = `https://kpay.uk/tx/${network}/${String(txid).replace('@', '-').replace(/\.(\d+)$/, '-$1')}`
-			go.target = '_blank'
-			go.rel = 'noopener'
-			go.title = tip('Open the kpay.uk receipt')
-			go.textContent = '↗'
-			ids.append(go)
-		}
-		scope.append(net, ids)
-		// strike time (valid-start — fixed, from the txid) + valid duration. Wordy, locale-neutral
-		// date (en-GB "2 Jul 2026") so British/American reading is unambiguous.
-		//
-		// VALIDWINDOW1 (mainnet 2026-09-05): this line used to read `const validSecs = 120`
-		// — a stub, with a TODO on it, printed to the operator as fact. Mainnet
-		// 0.0.3833789@1788645137 was valid for FORTY seconds; the modal told its operator
-		// "valid 2m" and stayed green well past the point where the transaction could still
-		// be submitted, so the second signature of a 2-of-3 arrived a second after the
-		// window shut and read afterwards as a backend stall. txRead now sends the number
-		// decoded from the signed bytes (data.validDurationSeconds) — use it, and say
-		// nothing about the window when it isn't known rather than inventing a generous one.
-		// SETTLEDLINE1 (feedback f5ce7942, 2026-09-05): "when a transaction has succeeded it
-		// shouldn't say due-by date and then valid duration — swap that for the consensus
-		// time that was achieved." A deadline is only information while it can still be
-		// missed; once the network has agreed a time, the deadline is noise and the agreed
-		// time is the fact. Keyed on the mirror's consensus_timestamp rather than on the
-		// status, so it says "settled" exactly when there IS a settled moment to name —
-		// a transaction that expired unsubmitted has none, and for that one the window it
-		// missed is still the story worth telling.
-		const consensusSec = Number(String(data.mirror?.transactions?.[0]?.consensus_timestamp || '').split('.')[0]) || null
-		const strikeInfo = parseTxId(txid)
 		const stamp = secs => {
 			const d = new Date(secs * 1000)
 			return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, `
 				+ d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 		}
-		if (consensusSec) {
-			const due = document.createElement('div')
-			due.className = 'txread-scope-due'
-			due.textContent = `settled ${stamp(consensusSec)}`
-			due.title = tip('Consensus timestamp — when the Hedera network agreed this transaction')
-			scope.appendChild(due)
-		} else if (strikeInfo?.seconds) {
-			const validSecs = Number(data.validDurationSeconds) || null
-			const due = document.createElement('div')
-			due.className = 'txread-scope-due'
-			due.textContent = `due ${stamp(strikeInfo.seconds)}${validSecs ? ` · valid ${formatValidFor(validSecs)}` : ''}`
-			due.title = tip('Transaction valid-start (strike time) and valid duration')
-			scope.appendChild(due)
+		const strikeInfo = parseTxId(txid)
+		let scopeKey = null
+		const paintScope = d => {
+			d = d || {}
+			const mirrorTx = d.mirror?.transactions?.[0]
+			const succeeded = d.comboStatus === 'SUCCESS' || d.receiptSuccess === true
+				|| d.receiptStatus === 'SUCCESS' || d.mirrorStatus === 'SUCCESS' || mirrorTx?.result === 'SUCCESS'
+			const consensusSec = Number(String(mirrorTx?.consensus_timestamp || '').split('.')[0]) || null
+			const validSecs = Number(d.validDurationSeconds) || null
+			const key = `${succeeded}|${consensusSec}|${validSecs}`
+			if (key === scopeKey) return   // nothing changed: leave the DOM (and any hover) alone
+			scopeKey = key
+
+			ids.textContent = ''
+			let txEl
+			if (succeeded) {
+				txEl = document.createElement('a')
+				txEl.href = hashscanTxUrl
+				txEl.target = '_blank'
+				txEl.rel = 'noopener'
+				txEl.title = tip('Open this transaction on HashScan (new window)')
+			} else txEl = document.createElement('span')
+			txEl.className = 'txread-scope-txid'
+			txEl.textContent = txid
+			ids.append(txEl)
+			if (pchEl) ids.append(sep(), pchEl)
+			if (consensusSec) {
+				const go = document.createElement('a')
+				go.className = 'txread-scope-hashscan'
+				// KPAYLINK1: the kpay.uk receipt, in the hyphen form (kpay.uk loops on the @ form in browsers)
+				go.href = `https://kpay.uk/tx/${network}/${String(txid).replace('@', '-').replace(/\.(\d+)$/, '-$1')}`
+				go.target = '_blank'
+				go.rel = 'noopener'
+				go.title = tip('Open the kpay.uk receipt')
+				go.textContent = '↗'
+				ids.append(go)
+			}
+
+			// strike time (valid-start — fixed, from the txid) + valid duration. Wordy, locale-neutral
+			// date (en-GB "2 Jul 2026") so British/American reading is unambiguous.
+			//
+			// VALIDWINDOW1 (mainnet 2026-09-05): this line used to read `const validSecs = 120`
+			// — a stub, printed to the operator as fact. Mainnet 0.0.3833789@1788645137 was
+			// valid for FORTY seconds. txRead now sends the number decoded from the signed bytes
+			// (data.validDurationSeconds) — use it, and say nothing about the window when it
+			// isn't known rather than inventing a generous one.
+			// SETTLEDLINE1 (feedback f5ce7942, 2026-09-05): once the network has agreed a time,
+			// show that ("settled …") instead of the deadline. Keyed on the mirror's
+			// consensus_timestamp, so it says "settled" exactly when there IS a settled moment
+			// to name; an expired-unsubmitted tx keeps the window it missed.
+			scope.querySelector(':scope > .txread-scope-due')?.remove()
+			if (consensusSec) {
+				const due = document.createElement('div')
+				due.className = 'txread-scope-due'
+				due.textContent = `settled ${stamp(consensusSec)}`
+				due.title = tip('Consensus timestamp — when the Hedera network agreed this transaction')
+				scope.appendChild(due)
+			} else if (strikeInfo?.seconds) {
+				const due = document.createElement('div')
+				due.className = 'txread-scope-due'
+				due.textContent = `due ${stamp(strikeInfo.seconds)}${validSecs ? ` · valid ${formatValidFor(validSecs)}` : ''}`
+				due.title = tip('Transaction valid-start (strike time) and valid duration')
+				scope.appendChild(due)
+			}
 		}
+		scope.append(net, ids)
+		paintScope(data)
 		intent.appendChild(scope)
 
 
@@ -764,6 +789,7 @@ const SIGN_REASON = {
 		return {
 			el: wrapper,
 			statusBlock,
+			updateScope: paintScope,   // TXLINK1: index.js pushStatus repaints the scope line
 			readinessEl,
 			precheckEl,
 			accountKeysEl
@@ -2399,6 +2425,7 @@ export function injectTxReadCSS() {
 		   only exists once there is a consensus record to look up. */
 		.txread-scope-net { flex: 0 0 100%; text-align: center; }
 		.txread-scope-txid { word-break: break-all; color: #71717a; text-decoration: none; }
+		a.txread-scope-txid:hover { color: #2563eb; text-decoration: underline; }   /* TXLINK1: linked once it has succeeded */
 		.txread-scope-hashscan { color: #94a3b8; text-decoration: none; font-size: 13px; padding: 0 4px; line-height: 1; }
 		.txread-scope-hashscan:hover { color: #2563eb; }
 		.txread-sep { color: #ccc; }
