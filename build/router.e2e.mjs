@@ -163,6 +163,14 @@ if (process.argv.includes('--serve')) {
   r = await callP('/'); assert.equal(r.status, 200);
   r = await callP('/board/t-trio'); assert.equal(r.status, 200);
   r = await callP('/m/sign/'); assert.equal(r.status, 200);
+  // SIGNPAGE-HOME1: the signing page at its own address, and an old /keaton signing link sent
+  // there (query intact) instead of being handed to the Keaton dashboard
+  r = await callP('/sign/?network=testnet&txid=0.0.1@2.3'); assert.equal(r.status, 200);
+  assert.match(await r.text(), /<base href="\/">/);
+  r = await callP('/keaton/?network=testnet&since=900&auto=60&txid=0.0.1@2.3&pch=abc');
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), 'https://lab1.example/sign/?network=testnet&since=900&auto=60&txid=0.0.1@2.3&pch=abc');
   assert.equal(handed.length, before, 'Katomia routes must not be handed through');
+  r = await callP('/keaton/?network=testnet'); assert.equal(await r.text(), 'pages', 'the dashboard without a txid is still Keaton');
   console.log('router e2e: bundle + Worker contract OK');
 }

@@ -43,7 +43,7 @@
 //   /future/?action=X&qs               → /hapi/kpool/X?qs    (lab22 future/kpool.php; board signing
 //   /m/sign/?action=X&qs                                       reads tx bytes from /future/?action=txRead;
 //                                                             the sign page lists via /m/sign/?action=txList)
-//   /m/sign/, /future/ (no action)     → m/sign/index.html  (SIGNPAGE-STATIC1: the external signing page,
+//   /sign/ (SIGNPAGE-HOME1), /m/sign/, /future/ (no action) → m/sign/index.html; /keaton/?…txid=… → 302 /sign/?…  (SIGNPAGE-STATIC1: the external signing page,
 //                                                             future/index_v2.php rendered at build; deep-link
 //                                                             ?network=&txid=&pch= is read client-side)
 //   /m/katomia/binding.php?…           → binding.html        (katomia-auth.js links the .php name)
@@ -144,7 +144,18 @@ const DEALPAGE = /^\/deal(?:\/|\/index\.html)$/;
 const DEALEDIT = /^\/deal\/edit(?:\/|\/index\.html)$/;
 const DEALCONV = /^\/deal\/convert(?:\/|\/index\.html)$/;
 const DEALSPEC = /^\/deal\/edit\/spec(?:\/|\/index\.html)$/;
-const SIGNPAGE = /^\/(?:m\/sign|future)(?:\/|\/index\.php)?$/;
+// SIGNPAGE-HOME1 (KIX #9179, owner 2026-12-03): the general signing page has its own address,
+// /sign/?network=&txid=&pch=. Same page and same ?action= proxy as /m/sign/ (the page has
+// <base href="/"> and lists via `${location.pathname}?action=txList`, so it works unchanged here).
+const SIGNPAGE = /^\/(?:m\/sign|future|sign)(?:\/|\/index\.php)?$/;
+// SIGNPAGE-HOME1: signing is not Keaton's job (owner 2026-11-26: "Keaton is not what that is";
+// Monty B62 16:36: "we still need to get this pop up not to show on Keaton"). Every "sign this"
+// link used to be /keaton/?network=&txid=&pch= (xproof's SIGN_PAGE), which popped the signing
+// modal over the signers' dashboard. Those links are out there, so they keep working: a /keaton
+// address that names a txid goes to /sign/ with its whole query string. /keaton/ without one is
+// still the dashboard. Checked BEFORE the hand-through, since /keaton itself is phpjabbers'.
+const KEATON_SIGN = /^\/keaton(?:\/|\/index\.html)?$/;
+export const oldSignLink = (url) => KEATON_SIGN.test(url.pathname) && url.searchParams.has('txid');
 const GLOG = /^\/m\/tools\/glog\/latest\/(.+)$/;
 const BRANDS = [
   ['gomint.me',   { name: 'GoMint',  description: 'Tokenizing the future' }],
@@ -202,6 +213,7 @@ export function route(url) {
   // | { kind: 'empty' } | { kind: 'bad' } | null (plain asset)
   const p = url.pathname;
   let m;
+  if (oldSignLink(url)) return { kind: 'redirect', to: '/sign/' };   // SIGNPAGE-HOME1 (query rides along)
   // ROOT-MOVE1: Katomia's pages at the root; every old /m/katomia page address redirects there
   if (p === '/m' || p === '/m/') return { kind: 'redirect', to: '/' };
   if (OLDPAGE.test(p)) return { kind: 'redirect', to: p.slice(K.length) || '/', code: OLDPAGE_CODE };
@@ -277,6 +289,8 @@ export function route(url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // SIGNPAGE-HOME1: an old /keaton/?txid= signing link goes to /sign/ before /keaton is handed through
+    if (oldSignLink(url)) return Response.redirect(new URL('/sign/' + url.search, url), 302);
     if (env.PAGES && handThrough(url)) return env.PAGES.fetch(request);   // KATAPP-SPLIT1
     const r = route(url);
     if (!r) {
