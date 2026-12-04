@@ -165,6 +165,7 @@ require_once __DIR__ . '/kasset.php';
      katomia-board.js, whose reporters feed it and whose boardShowResult
      subscribes to it at module top level. -->
 <script src="<?= kasset('katomia-txstatus.js') ?>"></script>
+<script src="<?= kasset('katomia-tokenready.js') ?>"></script>   <!-- B78: can a receiver take this token (association, slots, KYC); result codes in plain words -->
 <script src="<?= kasset('katomia-board.js') ?>"></script>
 <script src="<?= kasset('katomia-carousel.js') ?>"></script> <!-- CAROUSEL1: the two-stripe skin (?skin=carousel), after the board so it sees its state -->
 <script src="<?= kasset('katomia-tickets.js') ?>"></script> <!-- PROP-TICKETS1: dark unless ?tickets=1 -->

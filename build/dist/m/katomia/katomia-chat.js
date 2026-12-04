@@ -197,7 +197,7 @@
   function system(text, opts) {
     // SIGN-STRIKEMSG1 R3: opts.txid marks a tx-verdict echo — renderLog retires it
     // once the backend's persisted verdict row for the same txid is in state.chat.
-    systemMsgs.push({ id: "sys" + (++_sysN), ts: Date.now(), text: String(text || ""), link: (opts && opts.link) || null, linkText: (opts && opts.linkText) || null, txid: (opts && opts.txid) || null, about: (opts && opts.about) || null, knock: (opts && opts.knock) || null, system: true });
+    systemMsgs.push({ id: "sys" + (++_sysN), ts: Date.now(), text: String(text || ""), link: (opts && opts.link) || null, linkText: (opts && opts.linkText) || null, txid: (opts && opts.txid) || null, chainCode: (opts && opts.chainCode) || null, about: (opts && opts.about) || null, knock: (opts && opts.knock) || null, system: true });
     if (systemMsgs.length > 100) systemMsgs.shift();
     var hub = document.querySelector(".ring-hub");
     if (hub) {
@@ -682,10 +682,17 @@
     var sysLive = systemMsgs.filter(function (s) { return !(s.knock && s.knock.from === hereId && s.knock.kind !== "outcome"); });
     if (sysLive.length) {
       var verdictRows = chat.filter(function (m) { return m.system && /^[✅⌛]/.test(m.text || ""); });
+      var hasTx = function (m, txid) { return (m.linkText || "").indexOf(txid) >= 0 || (m.text || "").indexOf(txid) >= 0; };
+      // B78: a local echo that names the network's refusal code (chainCode) says more
+      // than the backend's persisted "⌛ failed or expired", so for that txid the echo
+      // stays and the persisted ⌛ row is the one hidden. Verdict still shows once.
+      var coded = sysLive.filter(function (s) { return s.txid && s.chainCode; });
+      if (coded.length)
+        chat = chat.filter(function (m) {
+          return !(m.system && /^⌛/.test(m.text || "") && coded.some(function (s) { return hasTx(m, s.txid); }));
+        });
       var sys = !verdictRows.length ? sysLive : sysLive.filter(function (s) {
-        return !(s.txid && verdictRows.some(function (m) {
-          return (m.linkText || "").indexOf(s.txid) >= 0 || (m.text || "").indexOf(s.txid) >= 0;
-        }));
+        return s.chainCode || !(s.txid && verdictRows.some(function (m) { return hasTx(m, s.txid); }));
       });
       if (sys.length)
         chat = chat.concat(sys).sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
@@ -793,6 +800,13 @@
   // cached per account|token for the session — "not YET associated" wording covers
   // the receiver associating later without us re-checking every paint. Unknown
   // (fetch failed / playnet / non-token) stays silent: never claim what we didn't see.
+  // B78 (owner, Monty B78, 2026-12-04): "(not yet associated)" held the owner back from
+  // a send that the network would have associated on arrival (10 free automatic slots),
+  // and said nothing about the real blocker: the tokens had a KYC key and the receivers
+  // had no grant, so all three sends failed on chain (ACCOUNT_KYC_NOT_GRANTED_FOR_TOKEN).
+  // The hint now reads association, automatic slots and KYC through
+  // katomia-tokenready.js and says which of them applies, in plain words. Still muted
+  // and still silent when nothing was read.
   var _assocCache = {};
   function appendAssocHint(host, publicId, assetId) {
     var net = "";
@@ -803,6 +817,18 @@
     var acct = accountObj(publicId);
     var hedId = (acct && acct.accountId) || String(publicId || "").split(":")[1] || "";
     if (!/^0\.0\.\d+$/.test(hedId)) return;
+    var el = document.createElement("span");
+    el.className = "kchat-act-assoc";
+    host.appendChild(el);
+    var tr = window.katomiaTokenReady;
+    if (tr) {
+      tr.receiverReadiness({ net: net, account: hedId, token: token }).then(function (r) {
+        var line = tr.describe(r);
+        if (line) el.textContent = " (" + line + ")";
+      });
+      return;
+    }
+    // fallback if the helper failed to load: the old association-only check
     var key = net + "|" + hedId + "|" + token;
     if (!(key in _assocCache)) {
       var mirror = net === "mainnet" ? "https://mainnet-public.mirrornode.hedera.com"
@@ -812,9 +838,6 @@
         .then(function (j) { return j ? !!(j.tokens && j.tokens.length) : null; })
         .catch(function () { return null; });
     }
-    var el = document.createElement("span");
-    el.className = "kchat-act-assoc";
-    host.appendChild(el);
     _assocCache[key].then(function (assoc) {
       if (assoc === false) el.textContent = " (not yet associated)";
     });

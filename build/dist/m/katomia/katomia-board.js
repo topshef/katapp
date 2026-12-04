@@ -924,11 +924,19 @@ function boardCelebrateOnReturn(txid, ok){
   document.addEventListener("visibilitychange", on)
 }
 
-function boardShowResult(txid, ok, tier, source){
+function boardShowResult(txid, ok, tier, source, detail){
   if(boardSuccessAcked.has(txid)) return
   boardSuccessAcked.add(txid)
   boardSaveAckedTx(boardSuccessAcked)
-  boardDiag("board:result:shown", { txid, ok, ...(tier ? { tier } : {}), ...(source ? { source } : {}) })
+  // B78 (owner, Monty B78, 2026-12-04): the network's own result code, when a reporter
+  // read one (mirror: detail.result, receipt socket: detail.status). A code other than
+  // SUCCESS means the transaction DID reach the network and was refused there, so the
+  // verdict says that and names the code, instead of "failed or expired".
+  // Only a real Hedera code counts (UPPER_SNAKE with an underscore): the backend-state
+  // reporter can carry generic words like FAILED or EXPIRED, which name no cause.
+  const _code = !ok ? String(detail?.result || detail?.status || "") : ""
+  const chainCode = /^[A-Z]+(_[A-Z0-9]+)+$/.test(_code) ? _code : null
+  boardDiag("board:result:shown", { txid, ok, ...(tier ? { tier } : {}), ...(source ? { source } : {}), ...(chainCode ? { chainCode } : {}) })
   // SIGN-TOASTCLEAR1 (owner 2026-11-07: "if there's a new message, a success result coming
   // through, that should override and take away the warnings"): a success takes down this tx's
   // warning and error toasts — the witness "will NOT count", the wallet-mismatch, the watchdog.
@@ -997,6 +1005,11 @@ function boardShowResult(txid, ok, tier, source){
       ? { href: `https://kpay.uk/tx/${net}/${kpayTxPath(txid)}`,
           text: `${txid}\u00A0↗` }   // TOAST-LOOK1: the arrow never wraps away from the id
       : null
+    // B78: a transaction the network refused IS on chain (fee charged, result recorded), so
+    // unlike an expired one its receipt page exists: link it, so the code can be checked.
+    const failLink = (chainCode && txid && (net === "mainnet" || net === "testnet"))
+      ? { href: `https://kpay.uk/tx/${net}/${kpayTxPath(txid)}`, text: `${txid}\u00A0↗` }
+      : null
     // BOARD-CHATMODE1 R3 (user 2026-08-03): with the message panel on (the default),
     // the verdict lives IN THE STREAM as a Katomia system entry — the toast version
     // wrapped awkwardly and duplicates what the stream carries better. Bubbles mode
@@ -1004,17 +1017,21 @@ function boardShowResult(txid, ok, tier, source){
     // SIGN-FAILREASON1 (user 2026-08-18): the unhappy verdict names its reasons
     // (missing signatures, balances, associations) from the last signing snapshot.
     const why = ok ? "" : boardFailureReasons(txid)
+    const codeText = chainCode && window.katomiaTokenReady ? window.katomiaTokenReady.describeResult(chainCode) : chainCode
+    const failText = chainCode
+      ? `❌ The network refused the transaction — ${codeText}${prov}`
+      : `⌛ Transaction failed or expired${prov}${why}`
     if(typeof boardChatMode !== "undefined" && boardChatMode === "panel" && window.katomiaChat?.system)
       window.katomiaChat.system(
         // EMOJI SEMANTICS (user 2026-08-03): ✅ tick = consensus reached; an expired/
         // failed tx never made the chain, so NO square there — ⌛. The txid itself is
         // the clickable link (linkText), not a tiny arrow after it.
-        ok ? `✅ Transaction successful${prov}` : `⌛ Transaction failed or expired${prov}${why} · ${txid}`,
+        ok ? `✅ Transaction successful${prov}` : `${failText} · ${txid}`,
         // SIGN-STRIKEMSG1 R3: txid tags this row as a LOCAL verdict echo — the backend
         // now persists the verdict into game.chat, and katomia-chat retires this echo
         // when the persisted twin arrives in a broadcast (one verdict on screen, and
         // the one that survives a board navigation is the persisted one).
-        { link: link?.href || null, linkText: ok ? txid : null, txid })
+        { link: link?.href || null, linkText: ok ? txid : null, txid, ...(failLink ? { link: failLink.href, linkText: txid } : {}), ...(chainCode ? { chainCode } : {}) })
     else
       // TOAST-LOOK1: one mark each — ✅ (the success type's icon) and ⌛ — not ✅ + 🟩
       // TOAST-POLICY1 (owner 2026-11-08: the success toast "seems to persist indefinitely … they
@@ -1022,9 +1039,9 @@ function boardShowResult(txid, ok, tier, source){
       // verdict replaces the last), success for 8s, a failure for 20s (it explains itself), and
       // your next action at the table takes either down (katomia:myaction). The message stream
       // keeps every verdict.
-      notify(ok ? `Transaction successful${prov}` : `⌛ Transaction failed or expired${prov}${why}`,
+      notify(ok ? `Transaction successful${prov}` : failText,
         ok ? "success" : "error",
-        { timeout: ok ? 8000 : 20000, link, key: "txresult", ...(link ? {} : { detail: txid }) })
+        { timeout: ok ? 8000 : 20000, link: link || failLink, key: "txresult", ...((link || failLink) ? {} : { detail: txid }) })
   } catch {}
 }
 
@@ -1046,7 +1063,7 @@ const boardReportTxAdvice = (txid, source, d) =>
     ? window.katomiaTxStatus.report(txid, { source, kind: "advice", detail: d })
     : notify(d.message, d.level || "warning", { timeout: d.timeout ?? 6000 })
 window.katomiaTxStatus?.subscribe(ev => {
-  if(ev.type === "verdict") boardShowResult(ev.txid, ev.ok, ev.tier, ev.source)
+  if(ev.type === "verdict") boardShowResult(ev.txid, ev.ok, ev.tier, ev.source, ev.detail)
   // advice toasts carry their txid as detail text — every message names its tx
   else if(ev.type === "advice" && ev.detail?.message)
     notify(ev.detail.message, ev.detail.level || "warning", { timeout: ev.detail.timeout ?? 6000, detail: ev.txid, txid: ev.txid })
@@ -4764,6 +4781,8 @@ function boardFailureReasons(txid){
     for(const a of assets || []) parts.push(`${label(a)} not associated for ${hac(acct)}`)
   for(const [acct, assets] of Object.entries(f.short || {}))
     for(const a of assets || []) parts.push(`${hac(acct)} short of ${label(a)}`)
+  for(const [acct, assets] of Object.entries(f.nokyc || {}))
+    for(const a of assets || []) parts.push(`${hac(acct)} has no KYC grant for ${label(a)}`)
   return parts.length ? ` — ${[...new Set(parts)].join(" · ")}` : ""
 }
 
@@ -4804,6 +4823,33 @@ function boardBalanceIssues(precheck){
   return { short, unassoc }
 }
 
+// B78 (owner, Monty B78, 2026-12-04): the backend's precheck tests KYC for the SENDER
+// only ("has 0.0.1879 kyc for ACAI ? (GRANTED)"), so three sends to receivers with no
+// KYC grant looked clean, were signed, and failed on chain with
+// ACCOUNT_KYC_NOT_GRANTED_FOR_TOKEN (0.0.1879@1796409019.197000000 and two more). Until
+// the backend checks receivers too (KIX item), the board does: for each receiver/token
+// pair the precheck names, where the token has a KYC key (precheck.tokenInfos), read the
+// receiver's kyc_status from the mirror (katomia-tokenready.js). A receiver that cannot
+// take the token rings red and the stream says why, the same way a missing association
+// does. Unknown (mirror not read) stays silent.
+async function boardKycIssues(precheck, network){
+  const out = {}
+  const tr = window.katomiaTokenReady
+  if(!tr || !precheck) return out
+  const infos = precheck.tokenInfos || {}
+  const pairs = tr.receiverPairs(precheck).filter(p => infos[p.split("|")[1]]?.kyc_key)
+  await Promise.all(pairs.map(async p => {
+    const [acct, token] = p.split("|")
+    const r = await tr.receiverReadiness({ net: network, account: acct, token })
+    if(r && r.kycNeeded && r.canReceive === false){
+      const set = (out[acct] ||= new Set())
+      set.add(token)
+      ;(set.why ||= {})[token] = r
+    }
+  }))
+  return out
+}
+
 async function boardRefreshSignStatus(){
   const tx = boardSigning?.tx
   if(!tx?.txid) return
@@ -4818,13 +4864,14 @@ async function boardRefreshSignStatus(){
     const signedPubkeys = (data?.sigs || [])
       .map(s => s.pubKey).filter(Boolean).map(keynorm.normalizePublicKey).filter(Boolean)
     const { short, unassoc } = boardBalanceIssues(data?.precheck)
+    const nokyc = await boardKycIssues(data?.precheck, network)   // B78
     const byAccount = {}
     for(const [id, acc] of Object.entries(accounts)){
       const hac = id.split(":")[1] || id
       // red wins over everything, same priority as the modal's paintCardRing
       // (balance-short checked BEFORE signState, ahead of mustSign too — a
       // pure receiver needing token association still needs to show red)
-      const hasIssue = !!(short[id]?.size || short[hac]?.size || unassoc[id]?.size || unassoc[hac]?.size)
+      const hasIssue = !!(short[id]?.size || short[hac]?.size || unassoc[id]?.size || unassoc[hac]?.size || nokyc[hac]?.size)
       if(hasIssue){ byAccount[hac] = "failed"; continue }   // reuses the existing red/dashed .ring-signarc--failed
       if(!acc.mustSign){ byAccount[hac] = "none"; continue }
       const keyTree = acc.keyInfo && keynorm.normalizeKeyTree(acc.keyInfo)
@@ -4853,16 +4900,16 @@ async function boardRefreshSignStatus(){
       }
     }
     boardAnnounceSigned(tx.txid, byAccount)   // BOARD-ACTIONMSG1 R3: "signed" rows
-    boardAnnounceIssues(tx.txid, short, unassoc)   // BOARD-ASSOCWARN1: red arcs say WHY
+    boardAnnounceIssues(tx.txid, short, unassoc, nokyc)   // BOARD-ASSOCWARN1: red arcs say WHY
     // SIGN-FAILREASON1: keep the last-known signing picture PAST the poll's own
     // cleanup (boardEnsureSignStatusPoll nulls boardSignStatus when signing ends,
     // which is exactly when the failure verdict needs it) — boardFailureReasons
     // reads this to say WHY a tx failed or expired.
-    _boardSignForensics = { txid: tx.txid, byAccount, short, unassoc }
+    _boardSignForensics = { txid: tx.txid, byAccount, short, unassoc, nokyc }
     boardSignStatus = { txid: tx.txid, byAccount, validDurationSeconds: data?.validDurationSeconds || null }
     const sig = JSON.stringify(byAccount)
     boardDiag("board:signstatus", { txid: tx.txid, byAccount, signedKeys: signedPubkeys.length,
-      shortAccts: Object.keys(short), unassocAccts: Object.keys(unassoc),
+      shortAccts: Object.keys(short), unassocAccts: Object.keys(unassoc), nokycAccts: Object.keys(nokyc),
       validDurationSeconds: data?.validDurationSeconds ?? null })   // KATOMIA-VALIDDUR1: was invisible in traces
     if(sig !== _boardSignLast){ _boardSignLast = sig; render() }   // repaint only on change
   } catch(e){
@@ -4922,12 +4969,12 @@ function boardAnnounceSigned(txid, byAccount){
 // scrubbed in the same breath: association is per COLLECTION, not per serial, so a
 // serial-specific chip would misstate what needs associating. Verdict: keep it simple.
 let _boardIssueAnnounced = new Set()   // `${txid}|${hac}|${asset}|${reason}` — once per instance
-function boardAnnounceIssues(txid, short, unassoc){
+function boardAnnounceIssues(txid, short, unassoc, nokyc){
   const label = a => String(a).toLowerCase() === "hbar" ? "HBAR"
     : (typeof getAssetMeta === "function"
         && (getAssetMeta(a)?.token_class?.symbol || getAssetMeta(a)?.token_class?.name)) || a
   const rows = []
-  for(const [reason, map] of [["unassoc", unassoc], ["short", short]])
+  for(const [reason, map] of [["unassoc", unassoc], ["short", short], ["nokyc", nokyc]])
     for(const [acct, assets] of Object.entries(map || {})){
       const hac = String(acct).split(":")[1] || String(acct)
       for(const asset of assets || []){
@@ -4936,6 +4983,9 @@ function boardAnnounceIssues(txid, short, unassoc){
         _boardIssueAnnounced.add(k)
         rows.push(reason === "unassoc"
           ? `⚠️ ${hac} — ${label(asset)} not associated, the transfer can't settle`
+          : reason === "nokyc"
+          // B78: the raw token id stays in the row (what you paste into a wallet or KSub)
+          ? `⚠️ ${hac} — ${label(asset)} (${asset}) needs KYC: ${window.katomiaTokenReady?.describe(nokyc[acct]?.why?.[asset]) || "not granted"}. The network will refuse the transfer (ACCOUNT_KYC_NOT_GRANTED_FOR_TOKEN) until the token's KYC key grants it`
           : `⚠️ ${hac} — insufficient ${label(asset)} balance`)
       }
     }
