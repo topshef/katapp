@@ -1698,6 +1698,42 @@ console.log('MSG-CONCISE1: a settled or failed deal is one line; Everything show
   await page.close()
 }
 
+// ── B82-PINKIND1 (owner, Monty B82): a ring placement saved while a chip was on offer must
+// never pin the plain store chip once the offer is gone (COCONUT ×499 stuck on the ring edge) ──
+console.log('B82-PINKIND1: a saved ring place never pins a store chip; a real store place still does')
+{
+  const { page, errs } = await open('')
+  const r = await page.evaluate(async () => {
+    const wait = ms => new Promise(res => setTimeout(res, ms))
+    await wait(800)
+    // a store chip (not inner) in a store zone
+    let pick = null
+    _boardSimBodies.forEach(b => { if(!pick && !b.inner && !/\|basket$/.test(b.zoneKey) && b.x != null) pick = b })
+    if(!pick) return { none: true }
+    const z = _boardSimZones.get(pick.zoneKey)
+    const ident = pick.ident
+    const respawn = async pin => {
+      boardPins()[ident] = pin; boardPinsSave()
+      _boardSimBodies.delete(ident)          // as on a fresh page load: the body is new
+      render(); await wait(500)
+      const b = _boardSimBodies.get(ident)
+      return { pinned: !!b?.pin, kept: !!boardPins()[ident], x: b?.x, rMin: z.rMin }
+    }
+    // the ring edge, in zone-local coords: the radius the rim pile is drawn at
+    const ringX = z.rMin - 30
+    const marked = await respawn({ lx: ringX, ly: 0, rim: true })
+    const legacy = await respawn({ lx: ringX, ly: 0 })
+    const store = await respawn({ lx: pick.x, ly: pick.y, rim: false })
+    const legacyStore = await respawn({ lx: pick.x, ly: pick.y })
+    delete boardPins()[ident]; boardPinsSave()
+    return { ident, marked, legacy, store, legacyStore }
+  })
+  ok(!r.none && !r.marked.pinned && !r.marked.kept, 'a marked ring place is dropped, the store chip is free', JSON.stringify(r))
+  ok(!r.legacy.pinned && !r.legacy.kept, 'an older unmarked place on the ring edge is dropped too (the B82 case)', JSON.stringify(r))
+  ok(r.store.pinned && r.store.kept && r.legacyStore.pinned && r.legacyStore.kept, 'a place inside the store, marked or older, still pins the chip there', JSON.stringify(r))
+  ok(!errs.length, 'no page errors', errs.join(' | '))
+}
+
 // ── TOAST-LOOK1 + HUB-COUNTFIT1 + CAROUSEL-GLASS1 + MENU-GROUPIDLE1 (owner 2026-11-07, UX pass) ──
 console.log('UX pass: toasts, the hub countdown, the carousel\'s glass bars, the menu folding after a while')
 {

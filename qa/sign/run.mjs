@@ -175,6 +175,24 @@ console.log('1. NFT the sender no longer holds (the real 2026-09-06 case)')
   await page.close()
 }
 
+console.log('1b. HELD-WHY1 (owner, Monty B83): Held because of KYC says so, in amber, and the card rings red')
+{
+  // the line exactly as the backend wrote it on 0.0.11732788@1796413184.045000000
+  const line = `has ${SENDER} kyc for ACAI (${FT}) ? (REVOKED)`
+  const page = await open(fixture({ precheck: verdict([line, `is ${RECEIVER} unfrozen for ACAI (${FT}) ? (FROZEN)`]) }))
+  const s = await state(page, SENDER), rc = await state(page, RECEIVER)
+  const tone = await page.evaluate(() => document.querySelector('.kpm-head')?.className || '')
+  ok(/Held: no KYC for ACAI on 0\.0\.3833789 \(\+1 more\)/.test(s.pill), 'header names the reason: "Held: no KYC for ACAI on <acct> (+1 more)"', s.pill)
+  ok(/kpm-tone-warn/.test(tone) && !/kpm-tone-error/.test(tone), 'Held is amber (warn), not red', tone)
+  ok(s.red, 'the sender card (no KYC) rings red: before B83 it stayed green')
+  ok(rc.red, 'the receiver card (frozen) rings red')
+  const d = await expand(page, SENDER)
+  ok(/KYC key and this account's KYC for it is not granted/.test(d.text) && /must grant it first/.test(d.text), 'sender detail explains the KYC block in plain words', d.text.slice(0, 260))
+  const dr = await expand(page, RECEIVER)
+  ok(/frozen for/.test(dr.text) && /freeze key unfreezes/.test(dr.text), 'receiver detail explains the freeze', dr.text.slice(0, 260))
+  await page.close()
+}
+
 console.log('2. fungible token shortfall')
 {
   const page = await open(fixture({ precheck: verdict([`has sender ${SENDER} enough ${FT} ?`], [], { [SENDER]: { [FT]: { forecast: -50 } } }) }))
@@ -465,11 +483,11 @@ console.log('15. the txid links to HashScan once it succeeded, and the ⏱ says 
     return { tag: t?.tagName, href: t?.getAttribute('href') || '', target: t?.target || '', rel: t?.rel || '',
       clock: document.querySelector('.kpm-countdown')?.textContent || '' }
   })
-  // open, in-window (the fixture re-stamps the valid start to now): no link yet, "closes in"
+  // open, in-window (the fixture re-stamps the valid start to now): no link yet, "expires in"
   let page = await open(fixture({ precheck: verdict([]) }))
   let s = await scope(page)
   ok(s.tag === 'SPAN', 'before consensus the txid is plain text (SCOPELINE2)', s.tag)
-  ok(/^⏱ closes in \d+:\d\d$/.test(s.clock), 'inside the window the clock reads "closes in m:ss"', s.clock)
+  ok(/^⏱ expires in \d+:\d\d$/.test(s.clock), 'inside the window the clock reads "expires in m:ss" (COUNTDOWN-WORDS2)', s.clock)
   await page.close()
   // the same tx, settled: the id itself opens HashScan in a new window
   page = await open(fixture({ succeeded: true, precheck: verdict([]) }))
@@ -485,10 +503,10 @@ console.log('15. the txid links to HashScan once it succeeded, and the ⏱ says 
     const m = await import('/vendor/kpay/kpool_widget/index.js')
     return [m.countdownWords(32, 180), m.countdownWords(-32, 180), m.countdownWords(-180, 180), m.countdownWords(3725, 180)]
   })
-  ok(w[0] === '⏱ opens in 0:32', 'before the valid start: "opens in 0:32"', w[0])
-  ok(w[1] === '⏱ closes in 2:28', 'in the window: "closes in 2:28"', w[1])
-  ok(w[2] === '⏱ closed', 'after the window: "closed"', w[2])
-  ok(w[3] === '⏱ opens in 1:02:05', 'past an hour it shows hours', w[3])
+  ok(w[0] === '⏱ can submit in 0:32', 'before the valid start: "can submit in 0:32"', w[0])
+  ok(w[1] === '⏱ expires in 2:28', 'in the window: "expires in 2:28"', w[1])
+  ok(w[2] === '⏱ expired', 'after the window: "expired"', w[2])
+  ok(w[3] === '⏱ can submit in 1:02:05', 'past an hour it shows hours', w[3])
   await page.close()
 }
 

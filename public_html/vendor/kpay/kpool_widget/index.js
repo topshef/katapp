@@ -166,13 +166,16 @@ export function countdownWords(diff, validSecs) {
 		const pad = v => String(v).padStart(2, '0')
 		return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
 	}
-	if (diff > 0) return `⏱ opens in ${clock(diff)}`
+	// COUNTDOWN-WORDS2 (owner, Monty B83, 2026-12-04: "I don't even know what closes means now.
+	// That means it's going to expire, right? … Opens, closes. I don't know what this means.").
+	// Say the event itself: it can be submitted from the valid start, and expires at the end.
+	if (diff > 0) return `⏱ can submit in ${clock(diff)}`
 	const left = validSecs + diff
-	if (left > 0) return `⏱ closes in ${clock(left)}`
-	return '⏱ closed'
+	if (left > 0) return `⏱ expires in ${clock(left)}`
+	return '⏱ expired'
 }
 
-// Drive the modal-header countdown (⏱ opens in / closes in m:ss, COUNTDOWN-WORDS1) from the txid's scheduled time. Shows while the
+// Drive the modal-header countdown (⏱ can submit in / expires in m:ss, COUNTDOWN-WORDS1/2) from the txid's scheduled time. Shows while the
 // tx is pending and within the meaningful window; goes blank (space reserved in the header) once
 // final. No-op without an onCountdown host hook (e.g. bare mount).
 function startHeaderCountdown(txState) {

@@ -887,8 +887,15 @@ const SIGN_REASON = {
 		// Placed ABOVE the signature checks: once the backend has refused the bytes, another
 		// signature changes nothing, so "Awaiting approvals" would be the wrong thing to act on.
 		const pc = data.precheck
-		if (pc && pc.status === 'fail')
-			return { label: 'Held', tone: 'error', shape: 'circle' }
+		// HELD-WHY1 (owner, Monty B83, 2026-12-04: "it's saying red held. Why is it saying red
+		// held? Red is like a warning … there's nothing wrong … I would not use red for that";
+		// "held … implies that something is missing, like a signature or something"). Held now
+		// says WHY in the header, in the precheck's own terms, and is amber: the deal is waiting
+		// on something, not broken. The cards carry the per-account detail as before.
+		if (pc && pc.status === 'fail') {
+			const why = heldReasons(pc)
+			return { label: why.length ? `Held: ${why[0]}${why.length > 1 ? ` (+${why.length - 1} more)` : ''}` : 'Held', tone: 'warn', shape: 'circle', title: why.join('\n') }
+		}
 
 		// …and once the window has shut with nothing on chain, it is not ready either.
 		// The countdown in the header was already showing a NEGATIVE number while the
@@ -917,6 +924,24 @@ const SIGN_REASON = {
 		}
 
 		return { label: raw ? prettyStatus(raw) : 'Pending…', tone: 'info', shape: 'circle' }
+	}
+
+	// HELD-WHY1: the precheck's fail lines as short plain reasons, most specific first.
+	function heldReasons(pc) {
+		const sym = (tokenId, name) => (name && name !== tokenId ? name : `token ${tokenId}`)
+		const out = []
+		for (const line of pc?.tests?.fail || []) {
+			let m
+			if ((m = /has (\S+) kyc for (.+?) \((\S+)\) \?/.exec(line))) out.push(`no KYC for ${sym(m[3], m[2])} on ${m[1]}`)
+			else if ((m = /is (\S+) unfrozen for (.+?) \((\S+)\) \?/.exec(line))) out.push(`${m[1]} is frozen for ${sym(m[3], m[2])}`)
+			else if ((m = /is token (.+?) \((\S+)\) unpaused/.exec(line))) out.push(`${sym(m[2], m[1])} is paused`)
+			else if ((m = /has sender (\S+) enough (\S+)(?: (\S+))?/.exec(line))) out.push(`${m[1]} is short of ${m[3] && !m[3].startsWith('?') ? m[3] : m[2]}`)
+			else if ((m = /has (\S+) sufficient hbar/.exec(line))) out.push(`${m[1]} is short of HBAR`)
+			else if ((m = /has (?:sender|receiver) (\S+) associated (\S+)(?: (\S+))?/.exec(line))) out.push(`${m[3] && !m[3].startsWith('?') ? m[3] : m[2]} not associated on ${m[1]}`)
+			else if ((m = /does sender (\S+) own (\S+) #(\d+)/.exec(line))) out.push(`${m[1]} doesn't hold ${m[2]} #${m[3]}`)
+			else out.push(String(line).replace(/^⚠️\s*/, '').replace(/\s*\?\s*(\(.*\))?$/, ''))
+		}
+		return [...new Set(out)]
 	}
 
 	// True once the transaction's own validity window has closed and nothing has come
@@ -1302,6 +1327,12 @@ export function updateCardBalances(precheck) {
 	// sender does not hold is the NFT shape of "not enough": same solid-red send chip, same
 	// red card ring, same detail line under the card. No new UI.
 	const notOwned = {}  // accountId -> Set(token#serial) : NFT the sender does NOT HOLD (send side, solid red)
+	// HELD-WHY1 (owner, Monty B83): a KYC, freeze or pause failure held the deal while every card
+	// stayed green, because only balance, association and NFT ownership rang a card. Same red
+	// ring, a plain line in the card's detail.
+	const noKyc = {}     // accountId -> Set(tokenId) : KYC not granted for a token with a KYC key
+	const frozen = {}    // accountId -> Set(tokenId) : frozen for that token
+	const paused = new Set()   // tokenId : token paused (every account moving it)
 	const add = (map, acct, key) => { (map[acct] ||= new Set()).add(key) }
 	for (const [acct, assets] of Object.entries(precheck?.balances || {}))
 		for (const [asset, f] of Object.entries(assets || {}))
@@ -1319,6 +1350,9 @@ export function updateCardBalances(precheck) {
 		else if ((m = /has (\S+) sufficient hbar balance/.exec(line))) add(short, m[1], 'hbar')
 		else if ((m = /has (?:sender|receiver) (\S+) associated (\S+)/.exec(line))) add(unassoc, m[1], m[2])
 		else if ((m = /does sender (\S+) own (\S+) #(\d+)/.exec(line))) add(notOwned, m[1], `${m[2]}#${m[3]}`)   // NFT-CARDOWN1: chip key is token#serial
+		else if ((m = /has (\S+) kyc for .+? \((\S+)\) \?/.exec(line))) add(noKyc, m[1], m[2])
+		else if ((m = /is (\S+) unfrozen for .+? \((\S+)\) \?/.exec(line))) add(frozen, m[1], m[2])
+		else if ((m = /is token .+? \((\S+)\) unpaused/.exec(line))) paused.add(m[1])
 	}
 
 	const key = chip => chip.dataset.assetKey === 'tinybar' ? 'hbar' : chip.dataset.assetKey
@@ -1328,7 +1362,10 @@ export function updateCardBalances(precheck) {
 		const shortAssets = short[id] || new Set()
 		const unassocAssets = unassoc[id] || new Set()
 		const notOwnedAssets = notOwned[id] || new Set()
-		card.dataset.balanceShort = (shortAssets.size || unassocAssets.size || notOwnedAssets.size) ? '1' : '0'   // any of them blocks → red ring
+		const noKycAssets = noKyc[id] || new Set(), frozenAssets = frozen[id] || new Set()
+		const pausedAssets = new Set([...card.querySelectorAll('.txcard-chip')].map(key).filter(k => paused.has(k)))
+		card.dataset.balanceShort = (shortAssets.size || unassocAssets.size || notOwnedAssets.size
+			|| noKycAssets.size || frozenAssets.size || pausedAssets.size) ? '1' : '0'   // any of them blocks → red ring
 		card.querySelectorAll('.txcard-send .txcard-chip').forEach(chip =>
 			chip.classList.toggle('txcard-chip--short', shortAssets.has(key(chip)) || notOwnedAssets.has(key(chip))))
 		const assocHard = card.dataset.maxAutoAssoc === '0'   // no auto-assoc slots → definite fail
@@ -1340,9 +1377,10 @@ export function updateCardBalances(precheck) {
 		paintCardRing(card)
 		// SIGN-EXPLAIN1: stash the issue sets for the expanded detail's plain-words list,
 		// and refresh an already-open detail so the lines track live precheck updates.
-		card._balanceIssues = { short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets] }
+		card._balanceIssues = { short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets],
+			noKyc: [...noKycAssets], frozen: [...frozenAssets], paused: [...pausedAssets] }
 		if (card.classList.contains('txcard--open')) renderCardDetail(card)
-		diag.cards.push({ id, short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets] })
+		diag.cards.push({ id, short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets], noKyc: [...noKycAssets], frozen: [...frozenAssets], paused: [...pausedAssets] })
 	})
 	try { globalThis.kdiag?.('cards:balances', diag) } catch {}
 }
@@ -1414,6 +1452,13 @@ function buildAccountDetail(acc, signedPubkeys = [], network, accountId, card) {
 			const sym = labelFor(k).replace(/^[\d.,\s]+/, '').trim()
 			return sym && sym !== `token ${k}` ? `${sym} (token ${k})` : `token ${k}`
 		}
+		// HELD-WHY1: KYC, freeze and pause, in the same plain words as the header
+		for (const a of card?._balanceIssues?.noKyc || [])
+			items.push({ warn: true, text: `${assocLabel(a)} has a KYC key and this account's KYC for it is not granted, so the network would refuse this transfer. The token's KYC key must grant it first.` })
+		for (const a of card?._balanceIssues?.frozen || [])
+			items.push({ warn: true, text: `This account is frozen for ${assocLabel(a)}, so it can't send or receive it until the token's freeze key unfreezes it.` })
+		for (const a of card?._balanceIssues?.paused || [])
+			items.push({ warn: true, text: `${assocLabel(a)} is paused: no account can move it until the token's pause key unpauses it.` })
 		for (const a of card?._balanceIssues?.unassoc || [])
 			items.push({ warn: true, text: maxAuto === '0'
 				? `${assocLabel(a)} is not associated with this account and it has no auto-association slots — this transfer will fail until the account associates the token.`

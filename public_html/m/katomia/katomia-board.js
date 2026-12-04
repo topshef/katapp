@@ -868,7 +868,7 @@ function boardUpdateBanner(){
     //   waiting to submit → ready to submit (collecting signatures) →
     //   expired? (grace) → verdict toast (🟩/🟥).
     if(boardSigning.validStartMs && Date.now() < boardSigning.validStartMs){
-      boardSetBanner("⏳ Waiting to submit — opens in " +
+      boardSetBanner("⏳ Can submit in " +   // COUNTDOWN-WORDS2 (owner, Monty B83): say the event, not "opens"
         Math.ceil((boardSigning.validStartMs - Date.now()) / 1000) + "s" + txSpan)
       return
     }
@@ -2924,7 +2924,10 @@ function boardPinsSave(){
   } catch {}
 }
 function boardPinRecord(b){
-  boardPins()[b.ident] = { lx: Math.round(b.x * 10) / 10, ly: Math.round(b.y * 10) / 10 }
+  // B82-PINKIND1: say which kind of place this is. A store chip and its on-offer rim pile
+  // share one ident (…|s#N), so an unmarked ring placement was restored onto the plain store
+  // chip once the offer was gone (see the restore below).
+  boardPins()[b.ident] = { lx: Math.round(b.x * 10) / 10, ly: Math.round(b.y * 10) / 10, rim: !!b.rimpin }
   boardPinsSave()
 }
 function boardPinsClear(){
@@ -4347,10 +4350,30 @@ function boardOrganicApply(cx, cy, W, H, oval){
         const ps = boardPendingSpawnTake(b, zrec)
         if(ps){ b.x = ps.x; b.y = ps.y; b.pin = true; boardPinRecord(b); return }
         const pin = boardPins()[b.ident]
+        // B82-PINKIND1 (owner, Monty B82, 2026-12-04: "coconut … it's on the wrong side of the
+        // bar … stuck on the edge of the ring … can't even move it", on labs and lab1, nothing
+        // else affected). A chip hand-placed along the ring while ON OFFER (BOARD-RIMARRANGE1)
+        // is saved under the same ident as the store chip, and that saved place was dropped
+        // only when THIS page saw the chip come home. The B78/B79 deals moved to side circles
+        // (breakout), so it never did: every later load restored the plain store chip
+        // (COCONUT ×499 of 0.0.1879 in 9MAW8U) onto its old ring place, pinned there. Now a
+        // store chip never takes a ring place: marked ones (rim:true) are dropped, and an
+        // older unmarked one is kept only if it really lies in the store (the store fence
+        // would not move it), else it was a ring place and is dropped too.
         if(pin && pin.lx != null){
-          const p = boardWallClamp(_boardSimEnv, zrec, b, pin.lx, pin.ly, false)
-          b.x = p.x; b.y = p.y; b.pin = true
-          return
+          let stale = pin.rim === true
+          if(!stale && pin.rim == null && typeof boardFenceClamp === "function"){
+            const f = boardFenceClamp(_boardSimEnv, zrec, b, pin.lx, pin.ly)
+            stale = Math.hypot(f.x - pin.lx, f.y - pin.ly) > 12
+          }
+          if(stale){
+            delete boardPins()[b.ident]; boardPinsSave()
+            boardDiag("board:pin:stale-rim-dropped", { ident: b.ident, lx: pin.lx, ly: pin.ly, marked: pin.rim === true })
+          } else {
+            const p = boardWallClamp(_boardSimEnv, zrec, b, pin.lx, pin.ly, false)
+            b.x = p.x; b.y = p.y; b.pin = true
+            return
+          }
         }
       }
       if(b.inner){
@@ -4358,7 +4381,8 @@ function boardOrganicApply(cx, cy, W, H, oval){
         // way store pins are — paint re-pins the radius, so the stored angle
         // is what actually carries
         const pin = boardPins()[b.ident]
-        if(pin && pin.lx != null){
+        // B82-PINKIND1: the mirror case: a STORE placement (rim:false) is not a ring place
+        if(pin && pin.lx != null && pin.rim !== false){
           b.x = pin.lx; b.y = pin.ly; b.pin = true; b.rimpin = true
           return
         }
@@ -4834,6 +4858,12 @@ function boardBalanceIssues(precheck){
 // does. Unknown (mirror not read) stays silent.
 async function boardKycIssues(precheck, network){
   const out = {}
+  // HELD-WHY1 (owner, Monty B83): the backend's own KYC verdict, when it gives one, rings the
+  // arc too ("has <acct> kyc for <SYM> (<token>) ? (REVOKED)"), same as the signing modal
+  for(const line of precheck?.tests?.fail || []){
+    const m = /has (\S+) kyc for .+? \((\S+)\) \?/.exec(line)
+    if(m) (out[m[1]] ||= new Set()).add(m[2])
+  }
   const tr = window.katomiaTokenReady
   if(!tr || !precheck) return out
   const infos = precheck.tokenInfos || {}
