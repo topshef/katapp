@@ -10141,6 +10141,25 @@ function boardPlayerModal(playerId, focusAccountId = null){
           if(typeof removeAssetFromTable === "function") toRemove.forEach(id => removeAssetFromTable(account.id, id))
         })
       }
+      // B79-REFRESH1 (owner, Monty B79): "a way to refresh the cached balances". Re-reads this
+      // account from the chain: new holdings come onto the table, balances follow the chain
+      // (katomia-network.js refreshAccountFromChain). The card closes and reopens with them.
+      if(typeof refreshAccountFromChain === "function" && (net === "testnet" || net === "mainnet")){
+        btns.appendChild(document.createTextNode(" · "))
+        mk("↻ refresh", "Read this account again from the chain: new holdings come onto the table and balances are brought up to date", async ev => {
+          const b = ev?.currentTarget
+          if(b){ b.textContent = "↻ refreshing…"; b.disabled = true }
+          const r = await refreshAccountFromChain(account.id)
+          if(b){ b.textContent = "↻ refresh"; b.disabled = false }
+          if(!r.ok){ notify(`Couldn't read ${account.label || "this account"} from the chain just now (${r.why}). Try again in a moment.`, "warning", { timeout: 6000 }); return }
+          const n = r.added.length
+          notify(n ? `↻ ${r.acct}: ${n} new holding${n > 1 ? "s" : ""} added to the table (${r.added.map(id => (typeof getAssetDisplay === "function" ? getAssetDisplay(id) : id)).join(", ")}). Balances update in a few seconds.`
+                   : `↻ ${r.acct}: nothing new held. Balances update in a few seconds if they changed.`,
+                 "info", { timeout: 6000 })
+          // reopen the card once the backend has had time to answer, so it shows the new rows
+          setTimeout(() => { if(document.getElementById("boardPlayerModal")){ document.getElementById("boardPlayerModal").remove(); boardPlayerModal(playerId, focusAccountId) } }, 3500)
+        })
+      }
       head.appendChild(btns)
       sec.appendChild(head)
     }

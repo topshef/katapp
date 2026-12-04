@@ -322,6 +322,65 @@ function addAssetToTable(accountId, assetId){
   })))
 }
 
+// ── B79-REFRESH1 (owner, Monty B79, 2026-12-04): "a new holding didn't show until I removed the
+// account and added it again … a way to refresh the cached balances" ─────────────────────────
+// Why it was stale: a circle reads an account from the mirror once, at add. The backend's
+// reconcile (hbarlive_hts katomiaReconcile.js, BOARD-TRUTH1) later re-reads the balances of the
+// assets the store ALREADY shows (after a deal here settles, and every 10 min), but a token that
+// arrives for the first time is never brought in, and an outside transfer waits for the sweep.
+// So ↻ refresh does both halves with actions the backend already has, nothing new server-side:
+//   1. new holdings → the existing "0.0.x(a,b)" add (appends them, seeded from the mirror);
+//      "new" = held now, not on the table, and not held at this browser's previous refresh
+//      (katomia.assetKnown.*), so an asset you hid on purpose stays hidden. On a first
+//      refresh only what moved in the last 14 days counts as new (katomia-assetauto.js), so
+//      a token that just arrived comes in, and a recently traded one you hid may come back
+//      once. Deliberately NOT a baseline taken when the card opens: opened after the token
+//      arrived, that baseline would file the new token as "hidden on purpose";
+//   2. the plain re-add of an account the game already has → the backend schedules a
+//      reconcile of it straight away (at most one per 30 s per account) and broadcasts.
+// Your own accounts only: the add path is per player, and other players' stores are theirs.
+const _refreshQuiet = {}   // label → quiet-until (the expected "already added" reply)
+const _knownKey = (net, acct) => "katomia.assetKnown." + net + "." + acct
+function _readKnown(net, acct){ try { const v = JSON.parse(localStorage.getItem(_knownKey(net, acct)) || "null"); return Array.isArray(v?.ids) ? v.ids : null } catch { return null } }
+function _writeKnown(net, acct, ids){ try { localStorage.setItem(_knownKey(net, acct), JSON.stringify({ at: Date.now(), ids })) } catch {} }
+// Pure: which held assets are new (exported for qa/refresh).
+function refreshNewHoldings({ held, onTable, known, recentlyMoved }){
+  const table = new Set(onTable || [])
+  const off = (held || []).filter(id => !table.has(id))
+  if(known) { const k = new Set(known); return off.filter(id => !k.has(id)) }
+  const moved = new Set(recentlyMoved || [])
+  return off.filter(id => moved.has(id))
+}
+async function refreshAccountFromChain(accountId){
+  const account = state?.accounts?.[accountId]
+  const net = gameMeta?.network || ""
+  if(!account || (net !== "testnet" && net !== "mainnet")) return { ok: false, why: "network" }
+  const acct = account.label || String(accountId).split(":")[1] || accountId
+  if(!/^0\.0\.\d+$/.test(acct)) return { ok: false, why: "account" }
+  let held
+  try {
+    const r = await fetch((window.KBASE || "") + "/hapi.php?action=assets", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ network: net, account: acct }) })
+    const d = await r.json()
+    if(!d?.ok) return { ok: false, why: d?.error || "mirror" }
+    held = Object.keys(d.assets || {})
+  } catch(e){ return { ok: false, why: "mirror" } }
+  const known = _readKnown(net, acct)
+  let recentlyMoved = []
+  if(!known && window.katomiaAssetAuto){
+    const e = await window.katomiaAssetAuto.refresh(net, acct, { force: true })
+    recentlyMoved = Object.keys(e?.n || {})
+  } else window.katomiaAssetAuto?.refresh(net, acct, { force: true })   // keep "auto" in step
+  const fresh = refreshNewHoldings({ held, onTable: Object.keys(account.assets || {}), known, recentlyMoved })
+  _writeKnown(net, acct, held)
+  if(fresh.length) addAssetsToTable(accountId, fresh)
+  _refreshQuiet[acct] = Date.now() + 15000
+  connect(() => socket.send(JSON.stringify({ type: "game_addAccount", gameId, playerToken: getOrCreatePlayerToken(), label: acct })))
+  try { window.kdiag?.("account:refresh", { net, acct, held: held.length, added: fresh, firstLook: !known }) } catch {}
+  return { ok: true, acct, added: fresh }
+}
+
 // PROP-ADDACCT1: the button opens the add-account modal (katomia-addaccount.js);
 // prompt() fallback keeps the game usable if the modal script ever fails to load.
 // Guarded: absent on board.php (BOARD-UI1).
@@ -723,6 +782,12 @@ async function katomiaHandleFrame(msg){
 				// own accounts or the table itself. Another player's move (an action, or a notice that
 				// names only accounts that are not yours) is already on the board; it goes to the
 				// message stream when that is showing, and makes no toast.
+				// B79-REFRESH1: the ↻ refresh re-adds an account the game already has, which is how the
+				// backend is asked to re-read it from the chain (katomiaActions.addAccount → BOARD-TRUTH1
+				// reconcile). Its reply to that is an "already added" error meant for a mistaken add;
+				// for the few seconds after a refresh it is expected, so it says nothing.
+				if(m.type === "error" && /already added\. Use a filter/.test(String(m.message || ""))
+					&& Object.keys(_refreshQuiet).some(l => _refreshQuiet[l] > Date.now() && String(m.message).includes(l))) continue
 				const text = tidyIds(m.message)
 				const passing = (m.type === "info" || m.type === "event" || m.type === "success" || !m.type) && (m.action || !aboutMe(text))
 				if(passing){

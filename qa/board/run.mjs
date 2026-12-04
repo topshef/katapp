@@ -1527,7 +1527,7 @@ console.log('ASSET-AUTO1: auto = the assets that moved in the last 14 days (six 
   ok(u.fee === '' && u.stake === '' && u.real === '0.0.5,0.0.6#2,HBAR', 'movement = tokens and NFT serials in or out, and HBAR beyond the fee and staking rewards', JSON.stringify(u))
   ok(u.cap === 'a,b,c,d,e,f' && u.heldOnly === 'b,h' && u.none === 'HBAR', 'auto = held assets, most active first, six at most; nothing moved → HBAR', JSON.stringify(u))
 
-  // 2. your own account's modal, on a real network: show all · none · auto
+  // 2. your own account's modal, on a real network: show all · none · auto · ↻ refresh
   const calls = await page.evaluate(async () => {
     gameMeta.network = 'testnet'
     const me = getAccounts().find(a => isMyAccount(a) && a.id.endsWith('0.0.1001'))
@@ -1545,10 +1545,50 @@ console.log('ASSET-AUTO1: auto = the assets that moved in the last 14 days (six 
     document.getElementById('boardPlayerModal')?.remove()
     return { btns, add: window.__qa.add.sort(), rm: window.__qa.rm.sort(), shown, onTable, cached: !!katomiaAssetAuto.cached('testnet', '0.0.1001') }
   })
-  ok(calls.btns.join('|') === 'show all|none|auto', 'your account\'s modal says "show all · none · auto"', JSON.stringify(calls.btns))
+  // B79-REFRESH1 added "↻ refresh" after auto (owner, Monty B79: refresh the cached balances)
+  ok(calls.btns.join('|') === 'show all|none|auto|↻ refresh', 'your account\'s modal says "show all · none · auto · ↻ refresh"', JSON.stringify(calls.btns))
   ok(calls.shown.join() === '0.0.555,0.0.789#12,HBAR' && calls.cached, 'auto shows exactly what moved (0.0.555 ×3, the NFT, HBAR) and caches the read', JSON.stringify(calls))
   ok(calls.add.every(id => ['0.0.555', '0.0.789#12', 'HBAR'].includes(id)) && calls.rm.every(id => !['0.0.555', '0.0.789#12', 'HBAR'].includes(id)) && calls.rm.length >= 1,
     'it adds what is missing from that set and takes the rest off the table', JSON.stringify(calls))
+
+  // 2b. B79-REFRESH1: ↻ refresh. First refresh: what moved in 14 days and is off the table comes
+  // on; the plain re-add (the backend's reconcile trigger) is sent; its "already added" error is
+  // quiet. Second refresh: only what is new since the first (a token that just arrived) comes on.
+  const rf = await page.evaluate(async () => {
+    const me = getAccounts().find(a => isMyAccount(a) && a.id.endsWith('0.0.1001'))
+    try { localStorage.removeItem('katomia.assetKnown.testnet.0.0.1001') } catch {}
+    window.__qa = { add: [], sent: [] }
+    window.addAssetsToTable = (id, ids) => window.__qa.add.push(ids.slice().sort().join())
+    window.connect = fn => fn()
+    const realSend = socket?.send?.bind(socket)
+    if(socket) socket.send = m => { window.__qa.sent.push(JSON.parse(m)) }
+    const click = async () => {
+      boardPlayerModal(me.playerId, me.id)
+      await new Promise(r => setTimeout(r, 400))
+      ;[...document.querySelectorAll('#boardPlayerModal .board-playercard-visbtns button')].find(b => b.textContent === '↻ refresh')?.click()
+      await new Promise(r => setTimeout(r, 1200))
+      document.getElementById('boardPlayerModal')?.remove()
+    }
+    await click()
+    const first = window.__qa.add.slice(), firstSent = window.__qa.sent.map(m => m.type + ':' + m.label)
+    window.__qa.add = []
+    const second = await (async () => { await click(); return window.__qa.add.slice() })()
+    window.__qa.add = []
+    if(socket && realSend) socket.send = realSend
+    return { first, firstSent, second, onTable: Object.keys(me.assets).sort() }
+  })
+  const firstWant = ['0.0.555', '0.0.789#12', 'HBAR'].filter(id => !rf.onTable.includes(id)).sort().join()
+  ok((firstWant ? rf.first[0] === firstWant : rf.first.length === 0) && rf.firstSent.includes('game_addAccount:0.0.1001'),
+    '↻ refresh: recently moved holdings off the table come on, and the account is re-added so the backend re-reads it', JSON.stringify(rf))
+  ok(rf.second.length === 0, '↻ refresh again with nothing new: nothing added (a hidden asset stays hidden)', JSON.stringify(rf))
+  held['0.0.11732726'] = 1   // B79: 1 COCONUT arrives from outside the circle
+  const rf3 = await page.evaluate(async () => {
+    const me = getAccounts().find(a => isMyAccount(a) && a.id.endsWith('0.0.1001'))
+    const r = await refreshAccountFromChain(me.id)
+    return r
+  })
+  delete held['0.0.11732726']
+  ok(rf3.ok && rf3.added.join() === '0.0.11732726', '↻ refresh after a token arrives: just that token comes onto the table', JSON.stringify(rf3))
 
   // 3. adding an account: first time → auto; again → as last time
   const add1 = await page.evaluate(async () => {
