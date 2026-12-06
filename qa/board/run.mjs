@@ -1736,6 +1736,32 @@ console.log('B82-PINKIND1: a saved ring place never pins a store chip; a real st
   ok(!errs.length, 'no page errors', errs.join(' | '))
 }
 
+// ── B82-PINKIND1 R2 (owner, Monty S13 2026-12-06: COCONUT "jumped inside" the ring on a brand-new
+// circle). A limited-edition chip (0-decimal token held ×2+, .asset.asset-le) was drawn away from
+// its physics body: katomia.css gave it position: relative + margin-left: 20px !important. Every
+// chip must be painted exactly where the board's physics holds it. The demo's GOLD ×3 is LE. ──
+console.log('B82-PINKIND1 R2: every chip, limited-edition ones included, is painted where the physics holds it')
+{
+  const { page, errs } = await open('')
+  const r = await page.evaluate(async () => {
+    await new Promise(res => setTimeout(res, 800))
+    const env = _boardSimEnv, rows = []
+    _boardSimBodies.forEach(b => {
+      if(!b.el || b.inner || b.x == null) return
+      const z = _boardSimZones.get(b.zoneKey), rc = b.el.getBoundingClientRect()
+      const want = { x: env.cx + b.x * z.cos - b.y * z.sin, y: env.cy + b.x * z.sin + b.y * z.cos }
+      rows.push({ id: b.ident.split('|').slice(2).join('|'), le: b.el.classList.contains('asset-le'), pos: getComputedStyle(b.el).position,
+        off: Math.round(Math.hypot(rc.left + rc.width / 2 - want.x, rc.top + rc.height / 2 - want.y)) })
+    })
+    return rows
+  })
+  const le = r.filter(x => x.le), bad = r.filter(x => x.off > 6 || x.pos !== 'absolute')
+  ok(le.length >= 1, 'the demo has a limited-edition chip to check (GOLD ×3)', JSON.stringify(r))
+  ok(!bad.length, 'no chip is drawn more than 6px from its place (LE chips were 20-100px off: COCONUT on the ring)', JSON.stringify(bad))
+  ok(!errs.length, 'no page errors', errs.join(' | '))
+  await page.close()
+}
+
 // ── TOAST-LOOK1 + HUB-COUNTFIT1 + CAROUSEL-GLASS1 + MENU-GROUPIDLE1 (owner 2026-11-07, UX pass) ──
 console.log('UX pass: toasts, the hub countdown, the carousel\'s glass bars, the menu folding after a while')
 {

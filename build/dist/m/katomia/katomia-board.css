@@ -943,6 +943,15 @@ body.kchat-snap-board .ring-footer, body.kchat-snap-messages .ring-footer{ backg
    left/top) sees nothing move. absolute is equally a positioned ancestor
    for the flag, so the ::before anchoring is unaffected. */
 .ring-organic > .board-pickchip{ position: absolute; }
+/* B82-PINKIND1 R2 (owner, Monty S13 2026-12-06: "something about the coconut one … just jumped
+   inside … I can't do that with the others"). The same scatter, from another two-class rule:
+   a limited-edition chip (.asset.asset-le, katomia.css: a 0-decimal token held ×2 or more —
+   COCONUT ×499, BANANA ×1999) gets position: relative and margin-left: 20px !important, so its
+   left/top became an offset from its FLOW position. The physics, the fence and every drop test
+   saw the chip where it should be while it was drawn up to ~100px away: over its neighbours,
+   on the ring, inside it. COCONUT drifted furthest because it comes later in the store's flow.
+   Three classes and !important, to outweigh both. (The carousel had its own fix, line ~2720.) */
+.ring-organic > .asset.asset-le{ position: absolute; margin: 0 !important; }
 :is([data-board-fam~="v14"], [data-board-fam~="susan5p"]) .board-pickchip::before{
   content: "";
   position: absolute;
