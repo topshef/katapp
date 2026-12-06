@@ -16,6 +16,11 @@
 //   list groups a collection into one row too
 //   6. desktop: hover lines, and the stack slides like any arranged chip (and stays folded)
 //   7. Add account: 2,000 serials list as one row per collection, opened in number order
+//   R4 (owner, Monty B105):
+//   8. the first opening after a page load animates (metadata first, no repaint mid-deal); the
+//      stack is drawn where the physics holds it and a small drag moves it that much, not a
+//      chip-height down; an open stack carries its serials; the links run under the chips; a
+//      serial's card links the collection and the serial separately
 //
 //   node qa/board/nftpile.mjs      (PW_CHROME=<chromium> if the installed Playwright's own is missing)
 import { chromium } from 'playwright'
@@ -284,6 +289,98 @@ console.log('7. Add account: 2,000 serials list as one row per collection, opene
     btn: document.getElementById('addAcctJoinLabel')?.textContent || '' }))
   ok(chose.sel === 100 && /100 of 100 chosen/.test(chose.head) && chose.rowsOn === 50, `the collection's eye chooses all 100 (${chose.sel}), and its open rows follow`, JSON.stringify(chose))
   ok(/100 assets/.test(chose.btn), `the button counts them: "${chose.btn}"`)
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
+}
+
+console.log('8. R4: first opening animates; drag lands true; an open stack carries its serials; lines under; serial links')
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  // a cold page on a real network: every serial's metadata comes from the backend, 250 ms later
+  await page.route('**/hapi.php?**', async route => {
+    const u = new URL(route.request().url())
+    if (u.searchParams.get('action') !== 'enrich') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"assets":{}}' })
+    const ser = (u.searchParams.get('productId') || '').split('-')[1] || '1'
+    await new Promise(r => setTimeout(r, 250))
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token_class: { name: 'Chickens', type: 'NON_FUNGIBLE_UNIQUE', decimals: 0 }, token_instance_name: 'Chicken #' + ser }) })
+  })
+  await page.goto(`${BASE}/board.html?demo=1`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove(); boardSetView('board') })
+  await page.waitForTimeout(800)
+  const tok = '0.0.4436000', sel = `.board-chip.board-fold[data-fold-token="${tok}"]`
+  await page.evaluate(async ({ ME, tok }) => {
+    for (const k of ['p1:0.0.1111', 'p3:0.0.3003', 'p4:0.0.4004']) delete state.accounts[k]
+    Object.values(state.accounts).forEach(x => x.basket = [])
+    gameMeta.network = 'testnet'
+    const a = state.accounts[ME]
+    for (let s = 1; s <= 100; s++) a.assets[`${tok}#${s}`] = 1
+    window.assetDisplayCache[`${tok}#1`] = { token_class: { name: 'Chickens', type: 'NON_FUNGIBLE_UNIQUE' }, token_instance_name: 'Chicken #1' }
+    await render(); await new Promise(r => setTimeout(r, 2500))
+  }, { ME, tok })
+  ok(await page.locator(sel).evaluate(el => getComputedStyle(el).position) === 'absolute', 'the stack is placed like every ring chip (absolute), not offset from its flow position')
+  // first opening: count the repaints while the serials deal out; the old way repainted under them
+  const first = await page.evaluate(async ({ sel, tok }) => {
+    window.__renders = 0; window.__rstacks = []; const r0 = renderBoard; window.renderBoard = renderBoard = function () { window.__renders++; window.__rstacks.push(new Error().stack.split('\n').slice(2, 7).map(x => x.trim().replace(/\(.*\/(.*?)\?v=\d+/, '($1')).join(' < ')); return r0.apply(this, arguments) }
+    document.querySelector(sel).click()
+    let grew = 0, at = 0
+    for (let f = 0; f < 90 && !grew; f++) {
+      await new Promise(r => requestAnimationFrame(r))
+      grew = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)].filter(k => getComputedStyle(k).transform !== 'none').length
+      if (grew) at = window.__renders
+    }
+    await new Promise(r => setTimeout(r, 450))
+    const named = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)].filter(k => /Chicken #/.test(k.dataset.assetName || '')).length
+    return { grew, rendersDuringDeal: window.__renders - at, named, stacks: window.__rstacks }
+  }, { sel, tok })
+  ok(first.grew === 8 && first.rendersDuringDeal === 0, `the first opening after a load deals out ${first.grew} serials with no repaint under them (${first.rendersDuringDeal})`, JSON.stringify(first))
+  ok(first.named === 8, `they come out already named (${first.named} of 8)`, JSON.stringify(first))
+  // the links run UNDER the chips
+  const b = await page.locator(sel).boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(200)
+  const under = await page.evaluate(sel => { const svg = document.getElementById('boardFoldLinks'), st = document.querySelector(sel)
+    return { inLayer: !!svg && svg.parentElement === st.parentElement, first: !!svg && st.parentElement.firstChild === svg, lines: svg ? svg.querySelectorAll('line').length : 0 } }, sel)
+  ok(under.inLayer && under.first && under.lines === 8, 'the dotted lines are drawn inside the chip layer, beneath every chip', JSON.stringify(under))
+  await page.mouse.move(5, 5)
+  // drag the OPEN stack: it moves by the drag, and its serials come with it
+  const before = await page.evaluate(tok => [..._boardSimBodies.values()].filter(x => x.el?.dataset.foldOf === tok).map(x => [x.x, x.y]), tok)
+  const s0 = await page.locator(sel).boundingBox()
+  // grab the stack where it shows (its serials sit over it, as asked in B105)
+  const grab = await page.evaluate(sel => { const st = document.querySelector(sel), r = st.getBoundingClientRect()
+    for (let fy = 0.1; fy < 1; fy += 0.1) for (let fx = 0.1; fx < 1; fx += 0.1) { const x = r.left + r.width * fx, y = r.top + r.height * fy
+      if (document.elementFromPoint(x, y)?.closest('.board-chip') === st) return [x, y] }
+    return null }, sel)
+  ok(!!grab, 'part of the open stack shows between its serials, to grab', JSON.stringify(s0))
+  const [gx, gy] = grab || [s0.x + s0.width / 2, s0.y + s0.height / 2]
+  const cx = s0.x + s0.width / 2, cy = s0.y + s0.height / 2
+  await page.mouse.move(gx, gy); await page.mouse.down()
+  // along the store band (towards the ring, its wall stops the stack, as it should)
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(gx - 6 * i, gy); await page.waitForTimeout(16) }
+  await page.mouse.up(); await page.waitForTimeout(700)
+  const s1 = await page.locator(sel).boundingBox()
+  const moved = [s1.x + s1.width / 2 - cx, s1.y + s1.height / 2 - cy]
+  ok(Math.abs(moved[0] + 60) < 14 && Math.abs(moved[1]) < 14, `a drag of (-60, 0) moves the stack (${moved.map(Math.round)}), no chip-height jump`, JSON.stringify(moved))
+  const after = await page.evaluate(tok => [..._boardSimBodies.values()].filter(x => x.el?.dataset.foldOf === tok).map(x => [x.x, x.y]), tok)
+  const shift = after.length === before.length ? after.map((p, i) => Math.hypot(p[0] - before[i][0], p[1] - before[i][1])) : []
+  ok(shift.length === 8 && shift.every(d => d > 30), `the open collection's serials moved with it (${shift.map(Math.round).join(', ')} px)`, JSON.stringify(shift))
+  // a tiny drag of a folded stack stays put
+  await page.evaluate(sel => document.querySelector(sel).click(), sel); await page.waitForTimeout(800)
+  const f0 = await page.locator(sel).boundingBox()
+  await page.mouse.move(f0.x + f0.width / 2, f0.y + f0.height / 2); await page.mouse.down()
+  await page.mouse.move(f0.x + f0.width / 2 + 4, f0.y + f0.height / 2 + 4); await page.mouse.move(f0.x + f0.width / 2 + 8, f0.y + f0.height / 2); await page.waitForTimeout(50)
+  await page.mouse.up(); await page.waitForTimeout(700)
+  const f1 = await page.locator(sel).boundingBox()
+  ok(Math.abs(f1.y - f0.y) < 10 && Math.abs(f1.x - f0.x) < 16, `a tiny drag leaves the stack where it was (moved ${Math.round(f1.x - f0.x)}, ${Math.round(f1.y - f0.y)}; was a chip-height down)`, JSON.stringify({ f0, f1 }))
+  // a serial's card: collection and serial, each its own link
+  const card = await page.evaluate(({ ME, tok }) => {
+    boardAssetDetail(tok + '#5', state.accounts[ME], 1)
+    const links = [...document.querySelectorAll('.board-assetdetail-rows a')].map(a => [a.closest('div')?.querySelector('b')?.textContent, a.textContent, a.getAttribute('href')])
+    return { name: document.querySelector('.board-assetdetail-rows')?.parentElement.querySelector('.asset-modal-name')?.textContent, links }
+  }, { ME, tok })
+  const colL = card.links.find(l => /Collection/.test(l[0])), serL = card.links.find(l => /Serial/.test(l[0]))
+  ok(colL && colL[2] === `https://hashscan.io/testnet/token/${tok}`, `Collection links the token: ${colL?.[2]}`, JSON.stringify(card))
+  ok(serL && serL[1] === '#5' && serL[2] === `https://hashscan.io/testnet/token/${tok}/5`, `Serial #5 links that one NFT: ${serL?.[2]}`, JSON.stringify(card))
+  ok(/#5/.test(card.name || ''), `the heading is the NFT's own: "${card.name}"`)
   ok(!errs.length, 'no page errors', JSON.stringify(errs))
   await page.close()
 }

@@ -3063,7 +3063,14 @@ body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f
    no picture yet, "Name ×100" as a text chip). An open one wears a ring so it reads as the
    handle that folds the serials back. "+12 more" / "+N more" are quiet dashed text chips: they
    are controls, not assets, so they must never look like something you could offer. */
-.board-chip.board-fold{ position: relative; cursor: pointer; }
+/* The badge needs a positioned chip. On the ring every chip is already absolute (.ring-organic >
+   *), so relative is set only OUTSIDE it, and never on the drag clone (.board-fly is fixed).
+   Was ".board-chip.board-fold{position:relative}" (Monty B105: "it jumped down the height of
+   itself"): two classes out-ranked the ring's one-class absolute, so a collection chip was drawn
+   offset from where the physics held it (PICKABLE SCATTER / B82-PINKIND1 again), and out-ranked
+   .board-fly, so a dragged stack's clone fell into the page flow and the drop landed low. */
+:not(.ring-organic) > .board-chip.board-fold:not(.board-fly){ position: relative; }
+.board-chip.board-fold{ cursor: pointer; }
 .board-chip.board-fold .board-fold-n{
   position: absolute; right: -6px; bottom: -6px;
   min-width: 18px; padding: 0 5px; border-radius: 9px;
@@ -3115,15 +3122,19 @@ body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f
   box-shadow: none !important;
   outline: 2px dashed var(--own, #7c4dff); outline-offset: 1px;
   background: rgba(255,255,255,.55) !important;
-  z-index: 3;   /* stays on top of the serials it dealt out, so the open state can be seen */
+  /* above the serials it dealt out, so it can always be tapped (pack up) or dragged (move the
+     lot): born on it, they can cover it completely. The dotted lines run under it and them. */
+  z-index: 3;
 }
 .board-chip.board-fold--stack.board-fold--open > :not(.board-fold-n){ opacity: .4; }
 .board-chip.board-fold--stack.board-fold--open .board-fold-n{ background: var(--own, #7c4dff); }
 .board-chip.board-fold--stack .board-fold-n{ font-variant-numeric: tabular-nums; }
 /* the faint lines that tie an open collection's serials to their stack (hover) */
+/* R4 (Monty B105: "the dotted line should go underneath the chips, not on top to the middle"):
+   drawn inside the chips' own layer as its FIRST child, so every chip paints over it */
 #boardFoldLinks{
-  position: fixed; inset: 0; width: 100vw; height: 100vh;
-  pointer-events: none; z-index: 40; overflow: visible;
+  position: absolute; left: 0; top: 0; width: 1px; height: 1px;
+  pointer-events: none; overflow: visible; z-index: 0;
 }
 #boardFoldLinks line{
   stroke: var(--own, #7c4dff); stroke-width: 1.5; stroke-opacity: .45;

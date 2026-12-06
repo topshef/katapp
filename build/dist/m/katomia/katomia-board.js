@@ -9368,7 +9368,13 @@ function boardStoreFoldChip(account, p){
     // "I can't move the group around though … we should be able to move the collection around
     // independently": the same fenced arrange drag as any chip you can't offer. Its place is
     // kept like any arranged chip's (its sim identity is tokenId#*, stable across paints).
-    boardTouchDrag(el, { arrangeOnly: true })
+    // R4 (Monty B105: "if I move the collection, we should move the whole lot"): an OPEN stack
+    // carries its dealt-out serials with it, by the distance it was moved (boardFoldCarry)
+    let carryFrom = null
+    boardTouchDrag(el, { arrangeOnly: true }, {
+      onStart: () => { const b = boardBodyOf(el); carryFrom = b ? { ident: b.ident, x: b.x, y: b.y } : null },
+      onEnd: () => { const f = carryFrom; carryFrom = null; if(p.open && f) setTimeout(() => boardFoldCarry(account.id, p.tokenId, f), 0) }
+    })
     boardFoldHover(el, account.id, p.tokenId)
     boardTip(el, p.open ? `${name}: ${p.ids.length} serials. Tap to fold them back into one chip`
                         : `${name}: ${p.ids.length} serials of ${p.tokenId}. Tap to show them`)
@@ -9381,9 +9387,12 @@ function boardStoreFoldChip(account, p){
       // folding: the serials fly back into the stack first ("they can jump back in"); opening:
       // they unroll out of it (the sim spawns them on the stack, see boardSimApply)
       if(p.open) boardFoldInto(account.id, p.tokenId, () => render())
-      else boardFoldOut(account.id, p.tokenId, () => render())
-      // serials in a folded collection are not enriched until shown (enrichAccountAssets)
-      if(!p.open && typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
+      // R4 (Monty B105: "the first time it didn't animate"): the first opening after a page load
+      // found the serials without names or pictures, and the enrichment that followed repainted
+      // the board mid-animation, so they snapped. Their metadata is fetched FIRST (bounded wait),
+      // then they deal out already dressed, and nothing repaints under the animation.
+      else boardPrefetchMeta(p.ids.slice(0, BOARD_GROUP_PAGE), 900)
+        .then(() => boardFoldOut(account.id, p.tokenId, () => render()))
     }
   } else {
     const text = p.kind === "more" ? (p.list ? `+${p.left} in list` : `+${Math.min(BOARD_GROUP_PAGE, p.left)} more`) : `+${p.left} more`
@@ -9394,9 +9403,11 @@ function boardStoreFoldChip(account, p){
     el.onclick = e => {
       e.stopPropagation()
       if(p.kind === "more" && !p.list){
-        _boardGroupOpen.set(key, (_boardGroupOpen.get(key) || 0) + BOARD_GROUP_PAGE)
-        boardFoldOut(account.id, p.tokenId, () => render())
-        if(typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
+        const was = _boardGroupOpen.get(key) || 0
+        _boardGroupOpen.set(key, was + BOARD_GROUP_PAGE)
+        const ids = Object.keys(account.assets || {}).filter(id => String(id).startsWith(p.tokenId + "#"))
+          .sort((a, b) => boardSerialNum(a) - boardSerialNum(b)).slice(was, was + BOARD_GROUP_PAGE)
+        boardPrefetchMeta(ids, 900).then(() => boardFoldOut(account.id, p.tokenId, () => render()))
       } else if(typeof boardPlayerModal === "function"){
         boardPlayerModal(account.playerId, account.id)
         // "+N in list": open the card on THIS collection, not at the top of the list
@@ -9457,6 +9468,10 @@ async function boardFoldOut(accountId, tokenId, paint){
   if(!stack) return
   const s = stack.getBoundingClientRect()
   const fresh = [...document.querySelectorAll(kidsSel)].filter(k => k.dataset.assetId === tokenId + "#more" || !before.has(k.dataset.assetId))
+  // R4 (Monty B105, "the first time it didn't animate"): a repaint rebuilds the chips, and one
+  // landing inside the deal (FELT-PLACE2's settle recheck did, on a fresh page; a broadcast can)
+  // snapped them into place. Hold repaints until the cards are down; one catches up after.
+  boardBurst(420 + Math.min(fresh.length, 8) * 25)
   fresh.forEach((k, i) => {
     const r = k.getBoundingClientRect()
     k.style.transition = "none"
@@ -9469,6 +9484,51 @@ async function boardFoldOut(accountId, tokenId, paint){
     k.style.opacity = ""
     setTimeout(() => { if(k.style.transform === "") k.style.transition = "" }, 380 + delay)
   })
+}
+
+// R4: names and pictures for serials about to be shown, fetched before they deal out (see the
+// stack's onclick). Waits at most `ms`: a slow mirror delays the unroll a little, never blocks it.
+function boardPrefetchMeta(ids, ms){
+  const net = gameMeta?.network
+  if(!net || typeof enrichAsset !== "function" || typeof getAssetMeta !== "function") return Promise.resolve()
+  window.assetDisplayCache ||= {}
+  const want = ids.filter(id => !getAssetMeta(id))
+  if(!want.length) return Promise.resolve()
+  const all = Promise.all(want.map(id => enrichAsset(net, id, 1)
+    .then(en => { window.assetDisplayCache[id] = en.meta }).catch(() => {})))
+  return Promise.race([all, new Promise(r => setTimeout(r, ms))])
+}
+
+function boardBodyOf(el){
+  for(const b of _boardSimBodies.values()) if(b.el === el) return b
+  return null
+}
+
+// R4: an open collection's stack was moved by hand: move its serials (and "+8 more") by the
+// same distance, in the zone's own frame, and let them glide there rather than jump. Their new
+// spots are not pinned: the stack's is (it was arranged), the serials just follow it once.
+function boardFoldCarry(accountId, tokenId, from){
+  const stack = _boardSimBodies.get(from.ident)
+  if(!stack || stack.x == null) return
+  const dx = stack.x - from.x, dy = stack.y - from.y
+  if(Math.hypot(dx, dy) < 1) return
+  const kids = [..._boardSimBodies.values()].filter(b => b.zoneKey === stack.zoneKey && b.el &&
+    (b.el.dataset.foldOf === tokenId || b.el.dataset.assetId === tokenId + "#more"))
+  if(!kids.length) return
+  const before = new Map(kids.map(b => [b, b.el.getBoundingClientRect()]))
+  boardBurst(400)   // the glide below must not be repainted under (see boardFoldOut)
+  kids.forEach(b => { b.x += dx; b.y += dy; b.stick = false })
+  boardSimPaint()
+  kids.forEach(b => {
+    const r0 = before.get(b), r1 = b.el.getBoundingClientRect()
+    b.el.style.transition = "none"
+    b.el.style.transform = `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px)`
+    void b.el.offsetWidth
+    b.el.style.transition = "transform .3s cubic-bezier(.2,.8,.3,1)"
+    b.el.style.transform = ""
+    setTimeout(() => { if(b.el.style.transform === "") b.el.style.transition = "" }, 350)
+  })
+  if(!_boardSimRaf) _boardSimRaf = requestAnimationFrame(boardSimFrame)
 }
 
 // B95-NFTPILE1 R2 (owner, Monty B99): "when you hover on one of them … it links them all up …
@@ -9484,14 +9544,18 @@ function boardFoldLinks(q){
     svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
     svg.id = "boardFoldLinks"
     svg.setAttribute("aria-hidden", "true")
-    document.body.appendChild(svg)
   }
   const draw = () => {
     const own = `[data-owner-account="${CSS.escape(q.accountId)}"]`
     const stack = document.querySelector(`.board-chip.board-fold[data-fold-token="${CSS.escape(q.tokenId)}"]${own}`)
     const kids = [...document.querySelectorAll(`.board-chip[data-fold-of="${CSS.escape(q.tokenId)}"]${own}`)]
-    if(!stack || !kids.length || !document.body.contains(svg)){ svg.remove(); return }
-    const c = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    if(!stack || !kids.length){ svg.remove(); return }
+    // R4: UNDER the chips: the first child of the layer the stack sits in, in that layer's
+    // coordinates (the layer is positioned: its chips are placed by left/top inside it)
+    const layer = stack.parentElement
+    if(svg.parentNode !== layer || layer.firstChild !== svg) layer.insertBefore(svg, layer.firstChild)
+    const o = layer.getBoundingClientRect()
+    const c = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left + layer.scrollLeft, r.top + r.height / 2 - o.top + layer.scrollTop] }
     const [sx, sy] = c(stack)
     svg.innerHTML = kids.map(k => { const [x, y] = c(k); return `<line x1="${sx}" y1="${sy}" x2="${x}" y2="${y}"/>` }).join("")
     svg.style.setProperty("--own", stack.style.getPropertyValue("--own") || "#7c4dff")
@@ -9735,12 +9799,32 @@ function boardAssetDetail(assetId, account, amount, offer){
     rows.appendChild(r)
   }
   const net = gameMeta?.network || ""
-  if(String(assetId).toUpperCase() !== "HBAR" && (net === "testnet" || net === "mainnet")){
+  const onChain = net === "testnet" || net === "mainnet"
+  const link = (href, text) => {
     const a = document.createElement("a")
-    a.href = `https://hashscan.io/${net}/token/${String(assetId).split("#")[0]}`
+    a.href = href
     a.target = "_blank"; a.rel = "noopener noreferrer"
-    a.textContent = String(assetId).replace("#", " #")
-    addRow("Token", a)
+    a.textContent = text
+    return a
+  }
+  if(String(assetId).includes("#") && onChain){
+    // B95-NFTPILE1 R4 (owner, Monty B105: "is this link specifically serial 5? … No, that's just
+    // the token itself … you hover on the token, you get the token, you hover on the serial, you
+    // get the serial … I'm not sure if name here relates to the NFT or the collection … make that
+    // all consistent"). An NFT gets two rows, each saying what it is and linking to exactly that:
+    // the collection (name + token id → the token on HashScan) and the serial (→ that one NFT).
+    // The heading above is the NFT's own name with its serial.
+    const [tok, ser] = String(assetId).split("#")
+    const meta = typeof getAssetMeta === "function" ? getAssetMeta(assetId) : null
+    const colName = meta?.token_class?.name
+    if(!name.textContent.includes("#" + ser)) name.textContent += " #" + ser
+    const col = document.createElement("span")
+    if(colName){ col.appendChild(document.createTextNode(colName + " · ")) }
+    col.appendChild(link(`https://hashscan.io/${net}/token/${tok}`, tok))
+    addRow("Collection", col)
+    addRow("Serial", link(`https://hashscan.io/${net}/token/${tok}/${ser}`, "#" + ser))
+  } else if(String(assetId).toUpperCase() !== "HBAR" && onChain){
+    addRow("Token", link(`https://hashscan.io/${net}/token/${String(assetId).split("#")[0]}`, String(assetId)))
   } else {
     addRow("Token", String(assetId))
   }
