@@ -28,7 +28,8 @@ const {
 	pickAssetLabel,
 	resolveTxView,
 	buildTransferViews,
-	computeSignerPreview
+	computeSignerPreview,
+	buildLookButton
 } = await import(`./view.js?v=${V}`)
 
 const {
@@ -980,9 +981,13 @@ async function renderTxView(txState) {
   // The standalone /m/sign page has no profile panel to set nerd from, so the inline
   // fallback keeps its toggle.
   const headActions = container.closest?.('.kpm-card')?.querySelector('.kpm-head-actions')
+  // LOOK1 (S13-SIGNMODAL1, owner 6 Dec 2026): the Look button (presets or your own settings,
+  // remembered on this device) sits just left of the ✕ in the modal, or beside the nerd toggle
+  // on the inline /m/sign page.
   if(headActions){
     headActions.insertBefore(buildOpenInNewTab(txState), headActions.firstChild)
-  } else txState.view.el.appendChild(buildNerdToggle(txState))
+    headActions.insertBefore(buildLookButton(), headActions.querySelector('.kpm-close'))
+  } else txState.view.el.append(buildNerdToggle(txState), buildLookButton())
 
   // signing panel: a clean method picker (WhatsApp · Wallet · KSIG). Choosing a
   // method reveals its short description + controls/QR/iframe in the pane below.

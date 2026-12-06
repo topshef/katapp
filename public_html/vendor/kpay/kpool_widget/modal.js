@@ -86,14 +86,23 @@ function injectModalCSS() {
 		}
 		.kpm-diag { font-size: 12px; opacity: .75; }
 		.kpm-diag:hover { background: rgba(0,0,0,.08); opacity: 1; }
-		/* SIGN-HEADERSNAG1 R2 (user 2026-08-05): hover = the ✕ ITSELF tints red,
-		   nothing else — the hover circle read as "weird" (and sat off-centre). */
+		/* SIGN-HEADERSNAG1 R2 (user 2026-08-05) made hover tint the ✕ red with no circle, because
+		   the circle "sat off-centre". LOOK1 / S13-SIGNMODAL1 (owner, Monty S13 21:49, 6 Dec 2026):
+		   "the little hover X is not in the centre … it should be a circle … and red is a bit
+		   harsh". The off-centre was never the circle: the ✕ was a text character (&times;), which
+		   sits on the font's baseline, not the box's middle. It is now drawn as two lines in SVG,
+		   centred exactly, inside a 32px circle that fills softly in the header's own colour on
+		   hover. Red is kept for things that destroy something. The selectors carry
+		   .kpm-head-actions so the host page's global button:hover (katomia.css, #f3f3f3, the
+		   white square seen in S13) cannot win. */
 		.kpm-head-actions > * { display: inline-flex; align-items: center; justify-content: center; height: 28px; }
-		.kpm-close {
-			width: 28px; height: 28px; padding: 0; font-size: 22px;
-			color: #6b7280; transition: color .12s;
+		.kpm-head-actions .kpm-close {
+			width: 32px; height: 32px; padding: 0; border-radius: 50%;
+			color: inherit; opacity: .7; background: transparent; transition: background .12s, opacity .12s;
 		}
-		.kpm-close:hover { color: #dc2626; }
+		.kpm-head-actions .kpm-close svg { display: block; }
+		.kpm-head-actions .kpm-close:hover, .kpm-head-actions .kpm-close:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 13%, transparent); }
+		.kpm-head-actions .kpm-close:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 
 		/* Nerd toggle relocated into the header (ORDERS-UI1) — the widget styles it
 		   position:absolute for its inline top-right corner; neutralise that here so
@@ -244,7 +253,7 @@ export function buildModal({ onClose } = {}) {
 	closeBtn.className = 'kpm-close'
 	closeBtn.type = 'button'
 	closeBtn.setAttribute('aria-label', 'Close')
-	closeBtn.innerHTML = '&times;'
+	closeBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'   // LOOK1: drawn, so it is centred
 	closeBtn.addEventListener('click', () => close())
 
 	const flashEl = document.createElement('div')

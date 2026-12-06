@@ -34,6 +34,8 @@
 // side, orange is a warning. The lines say WHERE something went, not WHAT it was; the chips at
 // each end already say what. So they are all the same muted blue, chosen to carry no meaning.
 
+import { lineMode } from './look.js'
+
 // ── MOTION timings — these ARE the production values (the animation runs at this speed, which
 // the user signed off as right). For slow-mo DEBUGGING only, temporarily raise TIME_SCALE; 1 = normal. ──
 const TIME_SCALE = 1
@@ -90,7 +92,7 @@ function trailMark(back, x, y, hue = TRAIL_HUE) {
 // sampled at the EASED curve parameter with LINEAR playback, so the WHOLE glide accelerates to
 // the middle and decelerates to land. A dense, even (DOT_SPACING px) coloured trail is laid on
 // the trail layer by sampling the ghost each frame and interpolating between frames.
-function travel(front, back, base, chip, A, B, ctrl, hue, onDone) {
+function travel(front, back, base, chip, A, B, ctrl, hue, onDone, trail = true) {
 	return new Promise(res => {
 		const ghost = chip.cloneNode(true)
 		ghost.className = 'txcard-chip txflow-ghost'
@@ -113,6 +115,7 @@ function travel(front, back, base, chip, A, B, ctrl, hue, onDone) {
 		// current ghost centre (so density stays even however fast the eased motion is going).
 		let last = null, raf = 0
 		const tick = () => {
+			if (!trail) return   // LOOK1 'arc': the ghost flies, the drawn arc (travelLine) is the record
 			const r = ghost.getBoundingClientRect()
 			const cur = { x: r.left + r.width / 2 - base.left, y: r.top + r.height / 2 - base.top }
 			if (!last) { trailMark(back, cur.x, cur.y, hue); last = cur }
@@ -164,17 +167,92 @@ async function animateAsset(front, back, base, send, receive, hue) {
 	// one continuous ghost per max(sources, dests), round-robined so every source AND every
 	// destination is touched; each glides its own S→D curve through the shared centroid.
 	const k = Math.max(send.length, receive.length)
+	const mode = lineMode()   // LOOK1: chev | arc | still | crayon (the legacy dotted line)
 	const legs = Array.from({ length: k }, (_, j) => {
 		const S = src[j % src.length], D = dst[j % dst.length]
-		const M = throughPoint(S, D, G)
+		const M0 = throughPoint(S, D, G)
+		const M = mode === 'crayon' ? M0 : throwPoint(S, D, M0)
 		return { j, S, D, M, ctrl: { x: 2 * M.x - (S.x + D.x) / 2, y: 2 * M.y - (S.y + D.y) / 2 } }
 	})
 	// the puff sits where the curves actually cross the pool moment — the centroid of their
 	// through-points — not at G, which the curves no longer necessarily visit
 	if (send.length > 1 || receive.length > 1)
 		setTimeout(() => frizz(front, centroid(legs.map(l => l.M)), send.length + receive.length), TRAVEL_MS * 0.5)
-	await Promise.all(legs.map(({ j, S, D, ctrl }) =>
-		travel(front, back, base, send[j % send.length], S, D, ctrl, hue, () => land(receive[j % receive.length]))))
+	await Promise.all(legs.map(({ j, S, D, ctrl }) => mode === 'crayon'
+		? travel(front, back, base, send[j % send.length], S, D, ctrl, hue, () => land(receive[j % receive.length]))
+		: travelLine(front, back, base, send[j % send.length], receive[j % receive.length], S, D, ctrl, mode, () => land(receive[j % receive.length]))))
+}
+
+// LOOK1 / S13-SIGNMODAL1 (owner, Monty S13 18:16, 6 Dec 2026): "maybe it needs to be more of
+// a curve … like an arc, as if it's been thrown … chevrons flying through the air towards the
+// destination … even a single one could have a bit of a curve in it". A 1→1 transfer's
+// through-point is its own midpoint, so the curve was a straight line. throwPoint lifts the
+// through-point UP the screen (the side of S→D whose normal points up), by about a quarter of
+// the distance, kept between 16 and 70px so a short hop still arcs and a long one doesn't loop.
+// Applied on top of throughPoint's pool bow, so a many-to-many flow still reads as one movement.
+export function throwPoint(S, D, M) {
+	const vx = D.x - S.x, vy = D.y - S.y, len = Math.hypot(vx, vy)
+	if (len < 1) return M
+	let nx = -vy / len, ny = vx / len
+	if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny }
+	const lift = Math.max(16, Math.min(70, len * 0.24))
+	return { x: M.x + nx * lift, y: M.y + ny * lift }
+}
+
+const SVGNS = 'http://www.w3.org/2000/svg'
+const svgEl = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e }
+
+// LOOK1: one leg drawn as a solid arc on the trail layer (below the chips, like the dots were),
+// clipped to run from the edge of the source chip to the edge of the destination, ending in a
+// chevron that stays as the arrowhead. 'chev' sends four chevrons along it, staggered, while the
+// arc draws in; 'arc' flies the ghost chip along it as the dotted line did; 'still' draws the end
+// state at once (reduced motion, Auditor, Calm). Same cloudy blue as the dots (TRAILHUE1).
+function travelLine(front, back, base, chip, dest, A, B, ctrl, mode, onDone) {
+	return new Promise(res => {
+		const col = `hsl(${TRAIL_HUE} 46% 58%)`
+		const svg = svgEl('svg', { class: 'txflow-svg' })
+		back.appendChild(svg)
+		const path = svgEl('path', { d: `M${A.x},${A.y} Q${ctrl.x},${ctrl.y} ${B.x},${B.y}`, fill: 'none', stroke: col,
+			'stroke-width': mode === 'chev' ? 1.7 : 2.2, 'stroke-linecap': 'round', opacity: mode === 'chev' ? .55 : .75 })
+		svg.appendChild(path)
+		const L = path.getTotalLength()
+		const box = el => { const r = el.getBoundingClientRect(); return { l: r.left - base.left - 3, t: r.top - base.top - 3, r: r.right - base.left + 3, b: r.bottom - base.top + 3 } }
+		const inside = (p, q) => p.x > q.l && p.x < q.r && p.y > q.t && p.y < q.b
+		const rs = box(chip), rd = box(dest)
+		let s = 0; while (s < L && inside(path.getPointAtLength(s), rs)) s += 2
+		let e = L; while (e > s && inside(path.getPointAtLength(e), rd)) e -= 2
+		const span = Math.max(0, e - s)
+		const at = u => {
+			const a = path.getPointAtLength(u), f = path.getPointAtLength(Math.min(L, u + 1)), b = path.getPointAtLength(Math.max(0, u - 1))
+			return `translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${(Math.atan2(f.y - b.y, f.x - b.x) * 180 / Math.PI).toFixed(1)})`
+		}
+		const chevron = w => svgEl('path', { d: 'M-6,-5.5 L0,0 L-6,5.5', fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+		const head = chevron(2.2)
+		head.setAttribute('transform', at(e)); head.setAttribute('opacity', '0')
+		svg.appendChild(head)
+		const show = n => path.setAttribute('stroke-dasharray', `0 ${s.toFixed(1)} ${n.toFixed(1)} ${(L + 10).toFixed(1)}`)
+		const finish = () => { show(span); head.setAttribute('opacity', '.9'); try { onDone?.() } finally { res() } }
+		if (mode === 'still' || span < 4) return finish()
+		show(0)
+		if (mode === 'arc') travel(front, back, base, chip, A, B, ctrl, TRAIL_HUE, null, false)
+		const chevs = mode === 'chev' ? [0, 1, 2, 3].map(() => { const c = chevron(2.6); c.setAttribute('opacity', '0'); svg.appendChild(c); return c }) : []
+		const T = mode === 'chev' ? 820 * TIME_SCALE : TRAVEL_MS, GAP = 95 * TIME_SCALE
+		const total = T + (chevs.length ? (chevs.length - 1) * GAP : 0)
+		const t0 = performance.now()
+		const tick = now => {
+			const t = now - t0
+			show(span * easeInOut(Math.min(1, Math.max(0, t / T))))
+			chevs.forEach((c, j) => {
+				const k = (t - j * GAP) / T
+				if (k <= 0 || k >= 1) { c.setAttribute('opacity', '0'); return }
+				c.setAttribute('transform', at(s + span * easeInOut(k)))
+				c.setAttribute('opacity', String(Math.min(1, k * 6, (1 - k) * 5)))
+			})
+			if (t < total) requestAnimationFrame(tick)
+			else { chevs.forEach(c => c.remove()); finish() }
+		}
+		requestAnimationFrame(tick)
+	})
 }
 
 // TRAILUTURN1: the point one curve passes through at its midpoint. G is the shared pool
