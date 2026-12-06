@@ -26,6 +26,10 @@ $T = katomiaTerms();
 <!-- ENTRY-FADES1 (user 2026-07-30): quiet cross-fade page transition. Must be in
      <head> — it arms the fade-in before first paint. -->
 <script src="<?= kasset('kfade.js') ?>"></script>
+<!-- S13-NEWCIRCLE1 part 2: &embed=1 is this form inside the create box (katomia-createmodal.js)
+     — no banner, menu or footer, and success takes the whole window to the board. Set before
+     first paint so the banner never flashes inside the box. -->
+<script>if(new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("k-embed")</script>
 <link rel="stylesheet" href="<?= kasset('katomia.css') ?>">
 <!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
      generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
@@ -177,6 +181,11 @@ h3{
 .form.skin-basic .field-visibility{ order:3; }
 .form.skin-basic .create-btn{ order:4; align-self:flex-start; }
 .form.skin-basic .status{ order:5; }
+/* S13-NEWCIRCLE1 part 2: inside the create box */
+html.k-embed .app-banner, html.k-embed #appMenu, html.k-embed .site-footer, html.k-embed #notifications{ display:none !important; }
+html.k-embed body{ margin:0; padding:0; background:#fff; }
+html.k-embed .form{ margin:0; max-width:none; border-radius:0; padding:22px 22px 18px; }
+html.k-embed .page-title{ margin-top:0; padding-right:36px; }
 /* S13-NEWCIRCLE1: the quick path shows only the "Creating your circle…" line */
 .form.is-quick > :not(.status){ display:none !important; }
 .form.is-quick .status{ font-size:18px; color:#555; padding:24px 0; }
@@ -524,6 +533,7 @@ function updateExplain(){
       }
       const qs = new URLSearchParams({ visibility: "private", name: gameName.value || "", network: getRadio("network") })
       a.href = "create?" + qs
+      a.target = "_top"   // S13-NEWCIRCLE1 part 2: from the create box, the full form opens as the page
       a.textContent = "Private needs a joining rule — set one on the full form →"
     } else if(a) a.remove()
   }
@@ -703,7 +713,10 @@ status.textContent = `${KTERMS.One} created. Redirecting...`
 // board.php can toast the share-this-link hint. Snag fix (user 2026-08-19): the
 // FULL form used to land on the legacy game.php view — both skins go to the board now.
 window.__kCreated = true   // S13-NEWCIRCLE1: the quick path checks this
-window.location.href = "./board/" + id + "?created=1"
+// S13-NEWCIRCLE1 part 2: from inside the create box, the WHOLE window goes to the board
+const boardUrl = new URL("./board/" + id + "?created=1", location.href).href
+if(window.top !== window && document.documentElement.classList.contains("k-embed")) window.top.location.href = boardUrl
+else window.location.href = boardUrl
 
 }
 catch(err){
@@ -834,6 +847,7 @@ drawThemeWheel()
 </script>
 
 <script>
+	if(!document.documentElement.classList.contains("k-embed"))   // S13-NEWCIRCLE1 part 2: no footer in the box
 	fetch("./footer.html")
 		.then(r => r.text())
 		.then(html => {

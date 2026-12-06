@@ -1041,6 +1041,8 @@ window.katomiaNet = (() => {
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
 <script src="kfeedbits.js?v=1796409596" defer></script>
+<!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
+<script src="katomia-createmodal.js?v=1796562018" defer></script>
 <script src="kchanges-log.js?v=1796409596" defer></script>
 <script src="kchanges.js?v=1796409596" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
@@ -1467,7 +1469,7 @@ window.katomiaNet = (() => {
        It points at /{many} (proposal-mode only, card view), NOT the full markets grid;
        the grid stays behind the nerd-only link below. -->
   <div class="landing-actions">
-    <a class="landing-create kbtn kbtn-green" href="/create?skin=basic">➕ Create your own circle</a>
+    <a class="landing-create kbtn kbtn-green" data-create-modal href="/create?skin=basic">➕ Create your own circle</a>
     <!-- The PATH is fixed infrastructure (/circles); only the LABEL is the parameter.
          Renaming the term must not 404 a URL people have bookmarked or shared. If a
          rename ever needs a matching URL too, that's one extra alias line in .htaccess. -->

@@ -165,7 +165,7 @@ body{ background-color: rgb(24, 26, 28); color: rgb(202, 202, 202); }
   </div>
 
   <div class="circles-actions">
-    <a class="kbtn kbtn-green" href="<?= $katomiaBase ?>/create?skin=basic">➕ Create your own <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?></a>
+    <a class="kbtn kbtn-green" data-create-modal href="<?= $katomiaBase ?>/create?skin=basic">➕ Create your own <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?></a>
     <!-- Nerd-only escape hatch to the unfiltered grid, mirroring the welcome page. -->
     <a class="circles-morelink" href="<?= $katomiaBase ?>/markets">See all markets →</a>
   </div>

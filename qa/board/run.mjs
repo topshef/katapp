@@ -2020,6 +2020,34 @@ console.log('25. S13-NEWCIRCLE1: ☰ ➕ New circle makes a circle in one tap on
   await page.close()
 }
 
+console.log('26. S13-NEWCIRCLE1 part 2: Home\'s "Create your own circle" opens the short form in a box over the page; Create takes the whole window to the new board')
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  let sent = null
+  await page.route('**/hapi/katomia/create', route => { sent = route.request().postDataJSON(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, gameId: 'NEWM1' }) }) })
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove() })
+  await page.locator('a[data-create-modal]').first().click()
+  const frameEl = page.locator('.kcm-scrim iframe')
+  await frameEl.waitFor({ timeout: 5000 })
+  await page.waitForTimeout(1500)
+  const f = page.frameLocator('.kcm-scrim iframe')
+  const inBox = await (await frameEl.elementHandle()).contentFrame().then(fr => fr.evaluate(() => ({ embed: document.documentElement.classList.contains('k-embed'), banner: !!document.querySelector('.app-banner')?.offsetParent, btn: !!document.getElementById('createBtn')?.offsetParent, path: location.pathname })))
+  const home = await page.evaluate(() => location.pathname)
+  ok(home === '/' && inBox.embed && !inBox.banner && inBox.btn, 'the form opens in a box over Home — no second banner, Home still underneath', JSON.stringify({ home, inBox }))
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+  ok(!(await page.locator('.kcm-scrim').count()) && (await page.evaluate(() => location.pathname)) === '/', 'Escape closes it and you are still on Home')
+  await page.locator('a[data-create-modal]').first().click()
+  await frameEl.waitFor({ timeout: 5000 }); await page.waitForTimeout(1500)
+  await f.locator('#gameName').fill('box test')
+  await f.locator('#createBtn').click()
+  await page.waitForURL(/\/board\/NEWM1/, { timeout: 8000 }).catch(() => {})
+  ok(sent && sent.profile?.name === 'box test' && sent.visibility === 'unlisted' && /\/board\/NEWM1/.test(page.url()), 'Create makes it and the whole window lands on the new board', JSON.stringify({ url: page.url(), name: sent?.profile?.name }))
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${total - failed}/${total} passed` + (failed ? ` — ${failed} FAILED` : ' — both board shapes hold'))
 process.exit(failed ? 1 : 0)

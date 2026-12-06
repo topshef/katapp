@@ -311,7 +311,7 @@ body.lskin-bubble .landing-connect-btn{ color: rgb(151, 192, 233); }
        It points at /{many} (proposal-mode only, card view), NOT the full markets grid;
        the grid stays behind the nerd-only link below. -->
   <div class="landing-actions">
-    <a class="landing-create kbtn kbtn-green" href="<?= $katomiaBase ?>/create?skin=basic">➕ Create your own <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?></a>
+    <a class="landing-create kbtn kbtn-green" data-create-modal href="<?= $katomiaBase ?>/create?skin=basic">➕ Create your own <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?></a>
     <!-- The PATH is fixed infrastructure (/circles); only the LABEL is the parameter.
          Renaming the term must not 404 a URL people have bookmarked or shared. If a
          rename ever needs a matching URL too, that's one extra alias line in .htaccess. -->

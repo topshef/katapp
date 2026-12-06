@@ -1119,6 +1119,8 @@ window.katomiaNet = (() => {
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
 <script src="<?= function_exists('kasset') ? kasset('kfeedbits.js') : 'kfeedbits.js' ?>" defer></script>
+<!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
+<script src="<?= function_exists('kasset') ? kasset('katomia-createmodal.js') : 'katomia-createmodal.js' ?>" defer></script>
 <script src="<?= function_exists('kasset') ? kasset('kchanges-log.js') : 'kchanges-log.js' ?>" defer></script>
 <script src="<?= function_exists('kasset') ? kasset('kchanges.js') : 'kchanges.js' ?>" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
