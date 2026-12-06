@@ -228,6 +228,11 @@ window.addEventListener("load", () => {
     // share-this affordance is wanted later.
     window.katomiaChat?.system?.("Share this link for others to join",
       { link, linkText: link.replace(/^https?:\/\//, "") })
+    // B101-FORMS1 #6 (owner, Monty B101 13:48: going to Host options to edit after ➕ New circle
+    // is "a little bit of a disconnect"): say where the name and settings live, with the link.
+    const hostHref = location.pathname.replace(/\/board\/.*$/, "") + "/host?game=" + encodeURIComponent(location.pathname.split("/").pop())
+    window.katomiaChat?.system?.("Name it or change its settings in 🎪 Host options",
+      { link: hostHref, linkText: "Host options →" })
   }
 })
 </script>

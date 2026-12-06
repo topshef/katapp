@@ -50,7 +50,7 @@ if (process.argv.includes('--serve')) {
   for (const [p, needle] of [
     ['/',                         'Katomia'],
     ['/create',                   'Create your own circle'],
-    ['/create?skin=basic',        'class="form skin-basic"'],
+    ['/create?skin=basic',        'class="form kf skin-basic"'],
     ['/circles',                  'Katomia'],
     ['/host',                     'Katomia'],
     ['/learn',                    'Katomia'],

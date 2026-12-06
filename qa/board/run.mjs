@@ -2082,6 +2082,39 @@ console.log('26. S13-NEWCIRCLE1 part 2: Home\'s "Create your own circle" opens t
   await page.close()
 }
 
+console.log('27. B101-FORMS1: both create forms start on Testnet, Unlisted, delay 0 and 45 s to sign; the short form opens network-first; the switcher offers a way back')
+{
+  for (const [label, url] of [['short', '/create?skin=basic'], ['full', '/create']]) {
+    const page = await browser.newPage({ viewport: { width: 900, height: 900 } })
+    const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+    let sent = null
+    await page.route('**/hapi/katomia/create', route => { sent = route.request().postDataJSON(); route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, gameId: 'DEF1' }) }) })
+    await page.goto(BASE + url, { waitUntil: 'networkidle' })
+    const first = await page.evaluate(() => [...document.querySelectorAll('.kf-sec .kf-field')].filter(f => f.offsetParent).map(f => f.querySelector('.kf-label')?.textContent.trim().split(' ')[0]).slice(0, 4))
+    await page.click('#createBtn')
+    await page.waitForURL(/\/board\/DEF1/, { timeout: 8000 }).catch(() => {})
+    ok(sent && sent.network === 'testnet' && sent.visibility === 'unlisted' && sent.config.txDelaySeconds === 0 && sent.config.validDurationSeconds === 45,
+      `${label} form: Testnet, Unlisted, delay 0, 45 s`, JSON.stringify(sent && { n: sent.network, v: sent.visibility, d: sent.config.txDelaySeconds, s: sent.config.validDurationSeconds }))
+    ok(first.join('|') === 'Network|Name|Visibility|Theme', `${label} form opens Network, Name, Visibility, Theme`, JSON.stringify(first))
+    ok(!errs.length, `${label} form: no page errors`, JSON.stringify(errs))
+    await page.close()
+  }
+  // #8: the switcher's first row goes back to the circle you were at before this one
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  await page.route('**/hapi/katomia/games', route => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ games: [{ id: 'DEMO', network: 'playnet' }, { id: 'PREV1', network: 'playnet', profile: { name: 'the last one' } }, { id: 'OTHER', network: 'playnet' }] }) }))
+  await page.goto(`${BASE}/board/DEMO?demo=1`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove()
+    localStorage.setItem('katomiaRecent', JSON.stringify([{ id: 'DEMO', at: Date.now() }, { id: 'PREV1', at: Date.now() - 60000 }, { id: 'OTHER', at: Date.now() - 120000 }])) })
+  await page.waitForTimeout(800)
+  await page.evaluate(() => window.katomiaSwitcher.open()); await page.waitForTimeout(800)
+  const sw = await page.evaluate(() => { const s = document.getElementById('knavSheet'); return { first: s?.querySelector('.knav-h')?.textContent, row: s?.querySelector('.knav-row')?.dataset.id, net: window.katomiaCircleNet?.() } })
+  ok(sw.first === 'Back' && sw.row === 'PREV1', 'the switcher opens with "Back" to the circle you were at before', JSON.stringify(sw))
+  ok(!errs.length, 'switcher: no page errors', JSON.stringify(errs))
+  await page.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${total - failed}/${total} passed` + (failed ? ` — ${failed} FAILED` : ' — both board shapes hold'))
 process.exit(failed ? 1 : 0)

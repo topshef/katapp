@@ -11,184 +11,57 @@
      — no banner, menu or footer, and success takes the whole window to the board. Set before
      first paint so the banner never flashes inside the box. -->
 <script>if(new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("k-embed")</script>
-<link rel="stylesheet" href="katomia.css?v=1796575646">
+<link rel="stylesheet" href="katomia.css?v=1796570310">
 <!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
      generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1796409596">
+<link rel="stylesheet" href="katomia-dark.css?v=1796590218">
+<!-- B101-FORMS1: the one Katomia form style (create, Host options) -->
+<link rel="stylesheet" href="katomia-forms.css?v=1796590739">
 <link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796409596"><title>Create your own circle — Katomia</title>
 
 <style>
-/* see above imported css todo organiase*/
-
-* {
-  -webkit-tap-highlight-color: transparent;
-}
-
-
-body{
-  zzfont-family:sans-serif;
-  background:#f5f5f5;
-}
-
-h2{
-  margin-top:0;
-}
-
-.form{
-  max-width:640px;
-  margin:auto;
-  background:white;
-  padding:26px;
-  border-radius:8px;
-}
-
-.field{
-  margin-bottom:22px;
-}
-
-/* ENTRY-CREATEPOLISH1 (user 2026-07-29): labels massively muted — the VALUES carry
-   the meaning ("Hedera Testnet" says network); the label is just a whisper of
-   structure. Option/radio labels below stay full-size. */
-.field > label, .form > label{
-  display:block;
-  font-size:11px;
-  font-weight:600;
-  text-transform:uppercase;
-  letter-spacing:.07em;
-  color:#a8a294;
-  margin-bottom:8px;
-}
-.field > label .explain{ text-transform:none; letter-spacing:0; }
-
-/* ENTRY-CREATEPOLISH1: friendlier inputs — rounded, translucent glass border,
-   no more square #ccc boxes. (The old input[type=text] rule never matched: these
-   inputs carry no type attribute.) */
-.form input:not([type=radio]):not([type=checkbox]){
-  width:100%;
-  padding:10px 12px;
-  font-size:14px;
-  border:1px solid rgba(0,0,0,.12);
-  border-radius:10px;
-  background:rgba(255,255,255,.65);
-  box-sizing:border-box;
-  outline:none;
-  transition:border-color .15s ease;
-}
-.form input:not([type=radio]):not([type=checkbox]):focus{ border-color:rgba(47,111,237,.45); }
-
-/* UI-SELECTROUND1 (feedback 3172c7ca): the selects ride the new katomia.css baseline
-   (rounded, chevron); here they just fill the row like the text inputs do. */
-.form select{ width:100%; box-sizing:border-box; }
+/* B101-FORMS1 (owner, Monty B101 6 Dec 2026, green-lit the same day): the form itself is drawn by
+   the shared katomia-forms.css (.kf-*): one surface, sections told apart by a rule or a tint,
+   dark sentence-case labels, help under the field, one blue primary button. This block keeps
+   only what is particular to this page. The old .field/.option/.explain rules, the tracked
+   capital labels and the basic skin's flex re-ordering are gone: the markup is now in the
+   order both skins show it (network, name, visibility, theme), so nothing needs re-ordering. */
+*{ -webkit-tap-highlight-color: transparent; }
+body{ background:#f5f6f8; }
+.form{ max-width:640px; margin:24px auto; }
 
 /* BOARD-PLAYERCOLOR1 addendum: theme pie wheel to the right of the dropdown. */
 .theme-row{ display:flex; align-items:center; gap:14px; }
 .theme-row select{ flex:1; min-width:0; }
-#themeWheel{ width:52px; height:52px; flex:none; margin:-8px -4px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.15)); transition:transform .25s ease; }
+#themeWheel{ width:44px; height:44px; flex:none; filter:drop-shadow(0 1px 2px rgba(0,0,0,.15)); transition:transform .25s ease; }
 #themeWheel.spin{ transform:rotate(40deg); }
 
-.options{
-  display:flex;
-  flex-wrap:wrap;
-  gap:18px;
-}
+/* ENTRY-CREATEBASIC1: the basic skin shows only Basics; Playnet is a full-form choice. */
+.form.skin-basic .adv-only{ display:none !important; }
+.form.skin-basic .net-playnet{ display:none; }
+#visibilityFullFormLink{ font-size:13px; }
 
-.option{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  cursor:pointer;
-  font-size:14px;
-}
+/* B101: the template link is an extra, not a step: under Create, grey, underlined on hover */
+#templateLink{ color:#7a7a7a; font-weight:500; }
 
-.option input{
-  margin:0;
-  cursor:pointer;
-}
-
-.explain{
-  margin-top:6px;
-  font-size:12px;
-  color:#666;
-}
-
-.advanced{
-  margin-top:28px;
-}
-
-h3{
-  margin-bottom:14px;
-  font-size:16px;
-}
-
-/* ENTRY-KBTN1: solid green fill retired — the button rides the shared .kbtn glassy
-   library (katomia.css); only layout stays here. */
-.create-btn{ margin-top:10px; }
-
-.status{
-  margin-top:14px;
-  font-size:13px;
-  color:#555;
-}
-
-@media(max-width:600px){
-
-  .options{
-    flex-direction:column;
-    gap:8px;
-  }
-
-}
-
-
-.page-title{
-  margin:0 0 24px 0;
-
-  font-size:22px;
-  font-weight:600;
-  color:#666;
-}
-
-
-/* ENTRY-CREATEBASIC1: the basic skin hides every .adv-only field and reorders the
-   rest network-first (be explicit about the network before anything else — user
-   2026-07-29). Flex order beats moving markup: the full form keeps its layout. */
-.form.skin-basic{ display:flex; flex-direction:column; }
-.form.skin-basic .adv-only{ display:none; }
-.form.skin-basic .page-title{ order:0; }
-.form.skin-basic .field-network{ order:1; }
-.form.skin-basic .field-name{ order:2; }
-.form.skin-basic .field-visibility{ order:3; }
-.form.skin-basic .create-btn{ order:4; align-self:flex-start; }
-.form.skin-basic .status{ order:5; }
-/* B101 (owner, 6 Dec 2026: "put that copy link down below … get rid of the underline … that's very
-   nineteen-nineties … just make it a hover effect"): the template link sits under Create (it is
-   an extra, not a step), plain text that only underlines on hover. The full form had it at the
-   bottom already; the basic skin's flex order had lifted it under the title. */
-.form.skin-basic .template-row{ order:6; }
-.template-row{ margin-top:14px; }
-#templateLink{ color:#7a7a7a; text-decoration:none; font-size:13px; }
-#templateLink:hover, #templateLink:focus-visible{ color:#2f6fed; text-decoration:underline; text-underline-offset:3px; }
 /* S13-NEWCIRCLE1 part 2: inside the create box */
 html.k-embed .app-banner, html.k-embed #appMenu, html.k-embed .site-footer, html.k-embed #notifications{ display:none !important; }
 html.k-embed body{ margin:0; padding:0; background:#fff; }
-html.k-embed .form{ margin:0; max-width:none; border-radius:0; padding:22px 22px 18px; }
-html.k-embed .page-title{ margin-top:0; padding-right:36px; }
+html.k-embed .form{ margin:0; max-width:none; border-radius:0; box-shadow:none; }
+html.k-embed .kf-title{ padding-right:36px; }
 /* S13-NEWCIRCLE1: the quick path shows only the "Creating your circle…" line */
-.form.is-quick > :not(.status){ display:none !important; }
-.form.is-quick .status{ font-size:18px; color:#555; padding:24px 0; }
-.form.skin-basic .net-playnet{ display:none; }
-
+.form.is-quick > :not(.kf-actions){ display:none !important; }
+.form.is-quick .kf-actions{ border-top:0; }
+.form.is-quick .kf-actions > :not(.status){ display:none !important; }
+.form.is-quick .status{ font-size:18px; padding:16px 0; }
 </style>
 <!-- DARK-PAGES1 generated by build/dark-css.mjs from the <style> above — do not edit; re-run it -->
 <style>
 @media (prefers-color-scheme: dark){
-body{ background-color: rgb(23, 23, 23); }
-.form{ background-color: rgb(30, 30, 30); }
-.form input:not([type="radio"]):not([type="checkbox"]){ border-top-color: rgba(255, 255, 255, 0.108); border-right-color: rgba(255, 255, 255, 0.108); border-bottom-color: rgba(255, 255, 255, 0.108); border-left-color: rgba(255, 255, 255, 0.108); background-color: rgba(31, 31, 31, 0.715); }
-.explain{ color: rgb(179, 179, 179); }
-.status{ color: rgb(186, 186, 186); }
-.page-title{ color: rgb(179, 179, 179); }
+body{ background-color: rgb(23, 24, 25); }
+#templateLink{ color: rgb(171, 171, 171); }
+html.k-embed body{ background-color: rgb(30, 30, 30); }
 }
 </style>
 <!-- /DARK-PAGES1 generated -->
@@ -1003,7 +876,7 @@ window.katomiaNet = (() => {
      the notes' popovers), so a page that already loads it is unaffected. -->
 <script src="kfeedbits.js?v=1796409596" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796575646" defer></script>
+<script src="katomia-createmodal.js?v=1796570310" defer></script>
 <script src="kchanges-log.js?v=1796409596" defer></script>
 <script src="kchanges.js?v=1796409596" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
@@ -1375,221 +1248,168 @@ window.katomiaNet = (() => {
   </div>
 </div>
 
-<div class="form skin-basic">
+<div class="form kf skin-basic">
 
-  <h3 class="page-title">Create your own circle</h3>
+  <div class="kf-head"><h3 class="kf-title page-title">Create your own circle</h3></div>
 
-  <!-- FORM-ORDER1 (user 2026-08-19): the full form opens in the SAME order the basic
-       skin renders (theme, network, name, visibility) so the two forms feel like one
-       form at two depths; the advanced fields follow. Swap/Lock rule moved down to sit
-       just above Breakout — both are "how deals settle" knobs. The basic skin's CSS
-       flex order still governs its own layout, unchanged. -->
+  <!-- B101-FORMS1: both skins open on the same four fields in this order: network first (the
+       choice that matters most: ENTRY-CREATEBASIC1's own rule, "be explicit about the network
+       before anything else"), then name, visibility, and theme last (decoration). The full form
+       adds three sections after them. -->
+  <div class="kf-sec">
+    <p class="kf-sechead adv-only">Basics</p>
 
-  <!-- BOARD-PLAYERCOLOR1 (user 2026-08-03): the first personalisation knob — a THEME
-       for the circle. Today it only drives the player-colour pack (backend PALETTES,
-       config.palette), but the label says "theme" on purpose: the plan is for it to
-       grow into a broader mood (felt, chrome) for the game. Default = the status-safe
-       Option A palette. -->
-  <div class="field">
-    <label>🎨 Theme</label>
-    <!-- B101 (owner, 6 Dec 2026): keep "Theme" and this line as they are — today it IS only the
+    <div class="kf-field field-network">
+      <span class="kf-label" id="netLabel">Network</span>
+      <div class="kf-seg" role="radiogroup" aria-labelledby="netLabel">
+        <label class="net-playnet"><input type="radio" name="network" value="playnet"> Playnet</label>
+        <label><input type="radio" name="network" value="testnet" checked> Testnet</label>
+        <label><input type="radio" name="network" value="mainnet"> Mainnet</label>
+      </div>
+      <p class="kf-help" id="networkExplain"></p>
+    </div>
+
+    <div class="kf-field field-name">
+      <label class="kf-label" for="gameName">Name <span class="kf-opt">(optional)</span></label>
+      <input id="gameName" placeholder="ABC demo">
+    </div>
+
+    <div class="kf-field field-visibility">
+      <span class="kf-label" id="visLabel">Visibility</span>
+      <div class="kf-seg" role="radiogroup" aria-labelledby="visLabel">
+        <label><input type="radio" name="visibility" value="public"> Public</label>
+        <label><input type="radio" name="visibility" value="unlisted" checked> Unlisted</label>
+        <label><input type="radio" name="visibility" value="private"> Private</label>
+      </div>
+      <p class="kf-help" id="visibilityExplain"></p>
+    </div>
+
+    <!-- BOARD-PLAYERCOLOR1 (user 2026-08-03): the first personalisation knob, a THEME for the
+         circle. Today it only drives the player-colour pack (backend PALETTES, config.palette).
+         B101 (owner, 6 Dec 2026): keep "Theme" and its line as they are: today it IS only the
          colours players are dealt, but the theme may grow into the circle's whole look (fonts,
-         felt, chrome), so the word stays "theme" rather than "colours". -->
-    <p class="explain">Sets the colours players are dealt. More theming to come.</p>
-    <!-- BOARD-PLAYERCOLOR1 addendum (feedback 3172c7ca, 2026-08-17): "illustrate that
-         theme dynamically on the page … a small wheel sitting to the right of the drop
-         down … a pie chart with seven colors according to the theme selected". The
-         wheel deliberately rides a bit proud of the row (overlap is fine per the
-         feedback — "it can overlap the other things on the page … it's like just an
-         effect"). -->
-    <div class="theme-row">
-      <select id="gameTheme">
-        <option value="" selected>🌌 Nebula (default)</option>
-        <option value="classic">🎩 Classic — soft, subdued</option>
-        <option value="botanical">🌿 Botanical — natural, muted</option>
-        <option value="gemstone">💎 Gemstone — rich, jewel tones</option>
-        <option value="harvest">🌾 Harvest — countryside warmth</option>
-      </select>
-      <svg id="themeWheel" viewBox="-1 -1 2 2" aria-hidden="true"></svg>
+         felt, chrome), so the word stays "theme" rather than "colours". The wheel beside the
+         list previews the pack (feedback 3172c7ca). -->
+    <div class="kf-field">
+      <label class="kf-label" for="gameTheme">Theme</label>
+      <div class="theme-row">
+        <select id="gameTheme">
+          <option value="" selected>🌌 Nebula (default)</option>
+          <option value="classic">🎩 Classic — soft, subdued</option>
+          <option value="botanical">🌿 Botanical — natural, muted</option>
+          <option value="gemstone">💎 Gemstone — rich, jewel tones</option>
+          <option value="harvest">🌾 Harvest — countryside warmth</option>
+        </select>
+        <svg id="themeWheel" viewBox="-1 -1 2 2" aria-hidden="true"></svg>
+      </div>
+      <p class="kf-help">Sets the colours players are dealt. More theming to come.</p>
     </div>
   </div>
 
-  <div class="field field-network">
-    <label>Network</label>
-
-    <div class="options">
-      <label class="option net-playnet"><input type="radio" name="network" value="playnet" checked> Playnet</label>
-      <label class="option"><input type="radio" name="network" value="testnet">         Hedera Testnet</label>
-      <label class="option"><input type="radio" name="network" value="mainnet">         Hedera Mainnet</label>
+  <!-- ── full form only from here (.adv-only) ── -->
+  <div class="kf-sec adv-only">
+    <p class="kf-sechead">Who can join</p>
+    <!-- GAME-JOINRULE1 + copy pass (user 2026-08-19): token gating is live; internal task ids and
+         the group:/accountIdRange() forms stay out of the copy, though both still parse. -->
+    <div class="kf-field">
+      <label class="kf-label" for="joinRule">Allowed accounts or tokens <span class="kf-opt">(optional)</span></label>
+      <input id="joinRule" value="" placeholder="e.g. 0.0.123, 0.0.456">
+      <p class="kf-help">Leave blank to let anyone join. Or list Hedera account IDs and token IDs, separated
+        by commas. A token ID lets in anyone holding that token, so an NFT collection or community token
+        works as a pass. Players prove it by connecting their wallet. Humans only? Use a token that is
+        only issued to verified people.</p>
     </div>
-
-    <div class="explain" id="networkExplain"></div>
-  </div>
-
-  <div class="field field-name">
-    <label>Circle name <span class="explain">(optional)</span></label>
-    <input id="gameName" placeholder="ABC demo">
-
-  </div>
-
-  <div class="field field-visibility">
-    <label>Visibility</label>
-
-    <div class="options">
-      <label class="option"><input type="radio" name="visibility" value="public" checked> Public   </label>
-      <label class="option"><input type="radio" name="visibility" value="unlisted"      > Unlisted </label>
-      <label class="option"><input type="radio" name="visibility" value="private"       > Private  </label>
+    <!-- CHAT-WELCOME1 (feedback 9a79276d): blank = the platform greeting, sent to the joining player only -->
+    <div class="kf-field">
+      <label class="kf-label" for="welcomeMessage">Welcome message <span class="kf-opt">(optional)</span></label>
+      <input id="welcomeMessage" placeholder="Welcome to my circle — say hello!">
+      <p class="kf-help">Each player sees it once, from you, when they join. Leave blank for Katomia's greeting.</p>
     </div>
-
-    <div class="explain" id="visibilityExplain"></div>
   </div>
 
-  <div class="field adv-only">
-    <label>Trading mode</label>
-
-    <div class="options">
-      <label class="option"><input type="radio" name="tradingMode" value="proposal" checked> Proposal</label>
-      <label class="option"><input type="radio" name="tradingMode" value="orderBook"> Order Book</label>
-      <label class="option"><input type="radio" name="tradingMode" value="debug"> Debug</label>
+  <div class="kf-sec kf-sec--tint adv-only">
+    <p class="kf-sechead">How deals settle</p>
+    <div class="kf-field">
+      <span class="kf-label" id="modeLabel">Trading mode</span>
+      <div class="kf-seg" role="radiogroup" aria-labelledby="modeLabel">
+        <label><input type="radio" name="tradingMode" value="proposal" checked> Proposal</label>
+        <label><input type="radio" name="tradingMode" value="orderBook"> Order book</label>
+        <label><input type="radio" name="tradingMode" value="debug"> Debug</label>
+      </div>
+      <p class="kf-help" id="tradingModeExplain"></p>
     </div>
-
-    <div class="explain" id="tradingModeExplain"></div>
-  </div>
-
-  <div class="field adv-only">
-    <label>🔁/🔒 Swap/Lock Rule</label>
-    <p class="explain">Initiate swaps once agreed between...</p>
-
-    <div class="options">
-      <label class="option"><input type="radio" name="lockRule" value="all">             All players</label>
-      <label class="option"><input type="radio" name="lockRule" value="active">          Active players</label>
-      <label class="option"><input type="radio" name="lockRule" value="cluster" checked> Any connected cluster</label>
+    <div class="kf-field">
+      <span class="kf-label" id="lockLabel">Who must lock before a deal settles</span>
+      <div class="kf-seg" role="radiogroup" aria-labelledby="lockLabel">
+        <label><input type="radio" name="lockRule" value="all"> Everyone</label>
+        <label><input type="radio" name="lockRule" value="active"> Active players</label>
+        <label><input type="radio" name="lockRule" value="cluster" checked> Each group</label>
+      </div>
+      <p class="kf-help" id="lockExplain"></p>
     </div>
-
-    <div class="explain" id="lockExplain"></div>
-  </div>
-
-  <!-- KAT-BREAKOUT1 P0 (spec §2): full form only — the basic skin applies the Auto
-       rule silently (public/unlisted → on lock, private → off). Encoded as a VALUE,
-       not a boolean, for future modes. -->
-  <div class="field adv-only">
-    <label>🚪 Breakout</label>
-    <p class="explain">When a group locks a deal, it moves to its own side circle to settle — this
-       circle stays open for everyone else.</p>
-    <select id="gameBreakout">
-      <option value="" selected>Auto — on lock for public &amp; unlisted circles</option>
-      <option value="on-lock">On lock — deals settle in a side circle</option>
-      <option value="off">Off — deals settle here (circle is busy while signing)</option>
-    </select>
-  </div>
-	
-
-	<div class="field adv-only">
-		<label>🔐 Access control</label>
-		<!-- Copy pass (user 2026-08-19): token gating is live (backend b4ddbe6) so say so;
-		     internal task ids and the group:/accountIdRange() forms are OUT of the user-facing
-		     copy ("too obscure") — both still parse below, they're just not advertised.
-		     The human-proof paragraph is the user's own framing for the anti-bot story. -->
-		<div class="explain">
-			Leave blank to allow anyone. Or restrict who can take part with a comma-separated
-			list of Hedera account IDs and/or token IDs (<code>0.0.123, 0.0.456</code>).
-			A <b>token ID</b> admits anyone holding at least one of that token — so an NFT
-			collection or community token works as a membership pass. Matching any one entry
-			is enough; players prove ownership by connecting and authenticating their account.
-		</div>
-		<input id="joinRule" value="" placeholder="e.g. 0.0.123, 0.0.456 — account and/or token IDs">
-		<div class="explain">
-			💡 Humans only? Gate on a token that is only ever issued to verified people —
-			any third-party proof-of-personhood token works as the pass.
-		</div>
-
-	</div>
-
-	<div class="field adv-only">
-		<div class="explain">
-			Admin ID (optional)
-		</div>
-		<input id="admin" placeholder="Hedera account / public key">
-		<div class="explain">
-			Hedera account or public key. Leave blank to prevent any later edit or deletion.
-		</div>
-
-	</div>
-
-	<!-- CHAT-WELCOME1 (user feedback 9a79276d, 2026-08-08): "when a player joins a circle
-	     they might not know what to do ... the Welcome message might be a part of the game
-	     configuration". adv-only, like every other organizer knob — the basic skin stays
-	     fixed to happy-path defaults by design (ENTRY-CREATEBASIC1). Blank = the platform
-	     default; the greeting is addressed to the joining player only, not broadcast. -->
-	<div class="field adv-only">
-		<div class="explain">
-			Welcome message (optional)
-		</div>
-		<input id="welcomeMessage" placeholder="Welcome to my circle — say hello!">
-		<div class="explain">
-			Shown once to each player as they join, from Katomia, visible only to them.
-			Leave blank for the default greeting.
-		</div>
-	</div>
-
-	<!-- GAME-ORPHAN1 / KAT-IDLE1 (user 2026-08-07): the eviction timeout was a backend
-	     constant with a per-game override nobody could reach — "if that's something the
-	     game organizer can adjust then we probably want to include that in the create
-	     game form... the longer version, not the noddy short one... maybe just a dropdown
-	     with some common values rather than any amount." Hence: adv-only, a fixed value
-	     list, 1 hour preselected to match the backend default. Fractional hours are fine —
-	     katomia.js does hours * 3600 * 1000, and 0 disables the sweep entirely. -->
-	<div class="field adv-only">
-		<label>🍂 Remove inactive players after</label>
-		<p class="explain">
-			A player who has done nothing for this long has their accounts, assets and
-			offers swept off the board. Players with an open connection never count as
-			inactive, and a circle is skipped entirely while a transaction is mid-signing.
-		</p>
-		<select id="idleAccountHours">
-			<option value="0.25">15 minutes</option>
-			<option value="0.5">30 minutes</option>
-			<option value="1" selected>1 hour (default)</option>
-			<option value="3">3 hours</option>
-			<option value="12">12 hours</option>
-			<option value="24">24 hours</option>
-			<option value="168">1 week</option>
-			<option value="0">Never — leave them on the board</option>
-		</select>
-	</div>
-
-  <label class="adv-only">Transaction settings</label>
-  <div class="field adv-only">
-    <div class="explain">
-      Delay transaction start (seconds)
+    <!-- KAT-BREAKOUT1 P0 (spec §2): full form only; the basic skin applies the Auto rule
+         (public/unlisted → on lock, private → off). A VALUE, not a boolean, for future modes. -->
+    <div class="kf-2col">
+      <div class="kf-field">
+        <label class="kf-label" for="gameBreakout">Breakout</label>
+        <select id="gameBreakout">
+          <option value="" selected>Auto (public &amp; unlisted)</option>
+          <option value="on-lock">On lock: settle in a side circle</option>
+          <option value="off">Off: settle here</option>
+        </select>
+      </div>
+      <!-- GAME-ORPHAN1 / KAT-IDLE1: a fixed value list, 1 hour to match the backend default;
+           fractional hours are fine (hours * 3600 * 1000) and 0 disables the sweep. -->
+      <div class="kf-field">
+        <label class="kf-label" for="idleAccountHours">Remove idle players after</label>
+        <select id="idleAccountHours">
+          <option value="0.25">15 minutes</option>
+          <option value="0.5">30 minutes</option>
+          <option value="1" selected>1 hour</option>
+          <option value="3">3 hours</option>
+          <option value="12">12 hours</option>
+          <option value="24">24 hours</option>
+          <option value="168">1 week</option>
+          <option value="0">Never</option>
+        </select>
+      </div>
     </div>
-
-    <input id="txDelaySeconds" value="60">
+    <p class="kf-help" style="margin:-8px 0 14px">Breakout moves a locked deal to its own side circle to settle, so this one stays open
+      for everyone else. Idle players' accounts, assets and offers leave the board; anyone still connected
+      never counts as idle.</p>
   </div>
 
-  <div class="field adv-only">
-    <div class="explain">
-      Valid duration (seconds) — the window, starting at the transaction's
-      timestamp, within which a consensus node will still accept it once
-      submitted. Nothing is "on-chain" before submission; this just sets how
-      late a signed transaction can still be sent in. Hedera's own default
-      is 120s; shorter is handy for fast tests and for signers who don't
-      want to hang around. <b>Hedera accepts 15&ndash;180s</b> — values
-      outside that are rejected by the network itself
-      (INVALID_TRANSACTION_DURATION), so out-of-range input is clamped.
+  <details class="kf-adv adv-only">
+    <summary>Advanced <span class="kf-quiet">admin key, start delay, time to sign</span></summary>
+    <div class="kf-sec">
+      <div class="kf-field">
+        <label class="kf-label" for="admin">Admin key</label>
+        <input id="admin" placeholder="Hedera account or public key">
+        <p class="kf-help">Filled in with your key, so you can edit or delete this circle later in Host
+          options. Clear it and nobody can.</p>
+      </div>
+      <!-- B101-FORMS1 defaults (owner, 6 Dec 2026): "delay transaction start 0, 45 seconds for valid
+           duration … just make that the default" on both forms ("let's align them"). 45 s rather than
+           Hedera's 120: if a transaction expires, the retry comes sooner. -->
+      <div class="kf-2col">
+        <div class="kf-field">
+          <label class="kf-label" for="txDelaySeconds">Start delay (seconds)</label>
+          <input id="txDelaySeconds" type="number" min="0" value="0">
+          <p class="kf-help">0 starts the transaction straight away.</p>
+        </div>
+        <div class="kf-field">
+          <label class="kf-label" for="validDurationSeconds">Time to sign (seconds)</label>
+          <input id="validDurationSeconds" type="number" min="15" max="180" value="45">
+          <p class="kf-help">How long a signed transaction can still be sent. Hedera allows 15–180.</p>
+        </div>
+      </div>
     </div>
+  </details>
 
-    <input id="validDurationSeconds" type="number" min="15" max="180" value="40">
+  <div class="kf-actions">
+    <button class="kf-primary create-btn" id="createBtn" type="button">Create circle</button>
+    <div class="status kf-status" id="status" aria-live="polite"></div>
   </div>
-
-
-<button class="create-btn kbtn kbtn-green" id="createBtn">Create circle</button>
-
-<!-- CREATE-DEEPLINK1: save this exact setup as a prefilled URL — a form template. -->
-<div class="explain template-row"><a href="#" id="templateLink"
-   title="Copies a URL that reopens this form with everything prefilled — save it as a template for future circles.">🔗 Copy this setup as a template link</a></div>
-
-<div class="status" id="status"></div>
 <script>
 // S13-NEWCIRCLE1: in the browser, not PHP — the page is rendered once at build time, so only
 // the browser sees ?quick=1. Runs before first paint: the form never flashes.
@@ -1598,6 +1418,11 @@ if(new URLSearchParams(location.search).get("quick") === "1"){
   document.getElementById("status").textContent = "Creating your circle…"
 }
 </script>
+
+  <!-- CREATE-DEEPLINK1: save this exact setup as a prefilled URL — a form template.
+       B101: under Create, plain grey text that underlines on hover (owner: no underline, "make it a hover effect"). -->
+  <div class="kf-foot template-row"><a href="#" id="templateLink" class="kf-link"
+     title="Copies a URL that reopens this form with everything prefilled — save it as a template for future circles.">🔗 Copy this setup as a template link</a></div>
 
 </div>
 
@@ -1613,36 +1438,31 @@ const SKIN_BASIC = true;   // explicit ; — PHP's ?> swallows the newline
 if(SKIN_BASIC){
   document.querySelector('input[name=network][value=testnet]').checked = true      // playnet hidden; testnet is the safe explicit start
   document.querySelector('input[name=visibility][value=unlisted]').checked = true  // YouTube-familiar default: shareable link, not listed
-  txDelaySeconds.value = "0"
-  validDurationSeconds.value = "60"
+  // B101-FORMS1: delay 0 and 45 s to sign are now the markup's own defaults on both forms
 }
 
+// B101-FORMS1 (#7 in the review): plain words, one sentence each, no ".." or engineering terms.
 const explain = {
-
-	network:{
-		playnet:"For fun.. no network connections.. swaps execute immediately as players agree",
-		testnet:"For learning.. pretend 'monopoly' assets but using real wallet tools - players must sign to complete swaps.",
-		mainnet:"For real.. Hedera mainnet where real transactions and fees apply."
-	},
-
-	visibility:{
-		public:`Public ${KTERMS.many} appear in listings.`,
-		unlisted:`Unlisted ${KTERMS.many} are hidden from listings but accessible via shared link.`,
-		private:`Private ${KTERMS.many} require specific join rules or permissions.`
-	},
-
-  tradingMode:{
-    proposal:"Negotiated intent. Use baskets and explicit lock.",
-    orderBook:"Pre-authorized intent. Orders match and auto-lock.",
-    debug:"OrderBook + expose intermediate stages for development."
+  network:{
+    playnet:"Play money, no network: swaps happen as soon as everyone agrees.",
+    testnet:"Test assets on Hedera testnet: real wallets and signing, nothing of value.",
+    mainnet:"Real assets on Hedera mainnet: real transactions and real fees."
   },
-
-	lock:{
-		all:`Every player in the entire ${KTERMS.one} must agree for a swap to proceed. eg for private ${KTERMS.many} when all parties are expected to participate`,
-		active:"All active players must agree for a swap to proceed. Disconnected clusters can be executed atomically. eg Alice to pay Bob if Carol pays Dave",
-		cluster:"Any connected group of accounts can swap independently.",
-	}
-
+  visibility:{
+    public:`Listed for anyone to find and join.`,
+    unlisted:`Not listed. Anyone with the link can join.`,
+    private:`Only the accounts or token holders you allow can join.`
+  },
+  tradingMode:{
+    proposal:"Players make offers and lock deals by hand.",
+    orderBook:"Players place orders that match and lock automatically.",
+    debug:"Order book that shows each step, for development."
+  },
+  lock:{
+    all:`Every player in the ${KTERMS.one} must lock before anything settles. Suits private ${KTERMS.many} where everyone takes part.`,
+    active:"Every active player must lock. Separate groups then settle together in one transaction (Alice pays Bob if Carol pays Dave).",
+    cluster:"Any connected group of accounts can lock and settle on its own."
+  }
 }
 
 function getRadio(name){
@@ -1748,8 +1568,9 @@ function buildTemplateLink(){
   if(sel("idleAccountHours", "1")) p.set("idle", sel("idleAccountHours", "1"))
   if(joinRule.value.trim()) p.set("access", joinRule.value.trim())
   if(document.getElementById("welcomeMessage")?.value.trim()) p.set("welcome", document.getElementById("welcomeMessage").value.trim())
-  if(txDelaySeconds.value !== "" && txDelaySeconds.value !== "60") p.set("delay", txDelaySeconds.value)
-  if(validDurationSeconds.value !== "" && validDurationSeconds.value !== "40") p.set("valid", validDurationSeconds.value)
+  // B101-FORMS1: the defaults are now delay 0 and 45 s (both forms)
+  if(txDelaySeconds.value !== "" && txDelaySeconds.value !== "0") p.set("delay", txDelaySeconds.value)
+  if(validDurationSeconds.value !== "" && validDurationSeconds.value !== "45") p.set("valid", validDurationSeconds.value)
   if(SKIN_BASIC) p.set("skin", "basic")
   return location.origin + location.pathname + "?" + p.toString()
 }
@@ -1799,15 +1620,15 @@ const payload = {
     
   config: {
     tradingMode:getRadio("tradingMode"),
-    txDelaySeconds: txDelaySeconds.value === "" ? 60 : Number(txDelaySeconds.value),
+    txDelaySeconds: txDelaySeconds.value === "" ? 0 : Number(txDelaySeconds.value),   // B101-FORMS1: 0 = start at once
     // KATOMIA-VALIDDUR1 (user 2026-07-15): threads through katomia.js →
     // deal.js's setTransactionValidDuration(); backend default 40s if
     // omitted, matching this field's own default. Clamped to Hedera's legal
     // 15..180s — a 5s test game reached a node and was precheck-rejected
     // (INVALID_TRANSACTION_DURATION); backend clamps too, this just keeps
     // the game config honest about what will actually be built.
-    validDurationSeconds: validDurationSeconds.value === "" ? 40
-      : Math.max(15, Math.min(180, Number(validDurationSeconds.value) || 40)),
+    validDurationSeconds: validDurationSeconds.value === "" ? 45   // B101-FORMS1: 45 s on both forms
+      : Math.max(15, Math.min(180, Number(validDurationSeconds.value) || 45)),
     // GAME-ORPHAN1: idle-eviction timeout in hours; 0 = never. Always sent (including
     // the basic skin, which leaves the select at its 1h default) so the game config
     // states the rule outright rather than relying on the backend's `?? 1` fallback.

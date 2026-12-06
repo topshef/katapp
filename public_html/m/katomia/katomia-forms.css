@@ -1,0 +1,108 @@
+/* katomia-forms.css — B101-FORMS1 (owner, Monty B101 6 Dec 2026: "just do a design pass on all the
+ * data entry stuff … Host Options and New Circle"; "a form with a border, and then another border
+ * around that border, and there's no colour contrast … you just see lines and text"; the small
+ * tracked capitals read as "very nineteen-nineties"). Green-lit with the review
+ * https://claude.ai/artifact/LuCbgjVwZAQuTHjfMZiV5t the same day.
+ *
+ * ONE form style for every Katomia data-entry page (create, short create in its box, Host options):
+ *   · one surface, no outer border: sections are told apart by one rule and a tint, not boxes
+ *   · labels are dark sentence case at 14px, help is grey UNDER the field
+ *   · inputs keep their edge (that is what says "type here"); nothing else has one
+ *   · one solid blue primary button; secondary actions are quiet text links
+ * Dark mode is written here (tokens below), not generated: build/dark-css.mjs only twins page
+ * <style> blocks and katomia.css, and these rules use variables it would not map anyway.
+ * Every rule is under .kf so the global button/input rules in katomia.css never leak in or out.
+ */
+.kf{
+  --kf-surface:#ffffff; --kf-tint:#f5f6f8; --kf-rule:#e6e8ec; --kf-ink:#1d2330; --kf-mute:#667085;
+  --kf-edge:#c9cfd8; --kf-blue:#2457d6; --kf-blue-hover:#1c47b4; --kf-on-blue:#ffffff;
+  --kf-ok:#1d8a44; --kf-bad:#b3261e; --kf-chip:#ffffff;
+  background:var(--kf-surface); color:var(--kf-ink); border-radius:14px;
+  box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+  overflow:hidden; font-size:15px; line-height:1.5;
+}
+@media (prefers-color-scheme: dark){
+  .kf{
+    --kf-surface:#1b1f24; --kf-tint:#22272e; --kf-rule:#2e343c; --kf-ink:#e8ecf1; --kf-mute:#9aa3ae;
+    --kf-edge:#434b56; --kf-blue:#3b6ef0; --kf-blue-hover:#5a86f5; --kf-on-blue:#ffffff;
+    --kf-ok:#5cc489; --kf-bad:#ff8a80; --kf-chip:#1b1f24;
+    box-shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+.kf-head{ padding:20px 22px 6px; }
+.kf-title{ font-size:22px; font-weight:700; letter-spacing:-.01em; line-height:1.2; margin:0; color:var(--kf-ink); }
+.kf-sub{ color:var(--kf-mute); font-size:14px; margin:4px 0 0; }
+.kf-sec{ padding:16px 22px 4px; border-top:1px solid var(--kf-rule); }
+.kf-head + .kf-sec{ border-top:0; }
+.kf-sec--tint{ background:var(--kf-tint); }
+.kf-sechead{ font-size:13px; font-weight:700; color:var(--kf-mute); margin:0 0 12px; }
+.kf-field{ margin-bottom:16px; }
+.kf-label{ display:block; font-size:14px; font-weight:700; color:var(--kf-ink); margin:0 0 6px; }
+.kf-label .kf-opt{ font-weight:400; color:var(--kf-mute); }
+.kf-help{ font-size:13px; color:var(--kf-mute); margin:6px 0 0; line-height:1.45; }
+.kf-help code{ font-size:12px; }
+
+.kf input[type=text], .kf input[type=number], .kf input:not([type]), .kf select, .kf textarea{
+  width:100%; box-sizing:border-box; font:inherit; font-size:16px; line-height:1.3;
+  padding:9px 11px; border:1px solid var(--kf-edge); border-radius:8px;
+  background:var(--kf-surface); color:var(--kf-ink); box-shadow:none;
+}
+/* focus keeps the edge and turns it blue, plus a soft ring (a transparent border vanished when the
+   window wasn't focused, e.g. the create box just opened) */
+.kf input:focus, .kf select:focus, .kf textarea:focus{ outline:none; border-color:var(--kf-blue); box-shadow:0 0 0 3px rgba(36,87,214,.18); }
+.kf ::placeholder{ color:var(--kf-mute); opacity:.8; }
+.kf-row{ display:flex; gap:10px; align-items:center; }
+.kf-row > :first-child{ flex:1; min-width:0; }
+.kf-2col{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 14px; }
+@media (max-width:560px){ .kf-2col{ grid-template-columns:minmax(0,1fr); } }
+
+/* Segmented choice: real radio inputs (ids, names and :checked stay as the scripts read them),
+   drawn as one row of pills. The input is visually hidden but keeps focus and keyboard. */
+.kf-seg{ display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; border:0; }
+.kf-seg label{ position:relative; display:inline-flex; align-items:center; gap:4px; cursor:pointer;
+  font-size:14px; font-weight:600; padding:7px 13px; border-radius:999px; background:var(--kf-tint);
+  color:var(--kf-ink); border:1px solid transparent; user-select:none; }
+.kf-sec--tint .kf-seg label{ background:var(--kf-surface); border-color:var(--kf-rule); }
+.kf-seg input{ position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
+.kf-seg label:has(input:checked){ background:var(--kf-ink); color:var(--kf-surface); border-color:var(--kf-ink); }
+.kf-seg label:has(input:focus-visible){ outline:2px solid var(--kf-blue); outline-offset:2px; }
+.kf-seg label:hover{ border-color:var(--kf-edge); }
+
+/* actions: one primary, quiet links beside it */
+.kf-actions{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:16px 22px; border-top:1px solid var(--kf-rule); }
+.kf .kf-primary{ display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:15px; font-weight:700;
+  padding:10px 20px; border-radius:8px; border:0; background:var(--kf-blue); color:var(--kf-on-blue);
+  cursor:pointer; box-shadow:none; }
+.kf .kf-primary:hover{ background:var(--kf-blue-hover); border:0; }
+.kf .kf-primary[disabled]{ opacity:.55; cursor:default; }
+.kf-link{ color:var(--kf-blue); text-decoration:none; font-size:14px; font-weight:600; background:none; border:0; padding:0; cursor:pointer; font-family:inherit; }
+.kf-link:hover, .kf-link:focus-visible{ text-decoration:underline; text-underline-offset:3px; background:none; }
+.kf-quiet{ font-size:13px; color:var(--kf-mute); }
+.kf-status{ font-size:14px; color:var(--kf-mute); }
+.kf-status.ok{ color:var(--kf-ok); }
+.kf-status.bad{ color:var(--kf-bad); }
+.kf-foot{ padding:0 22px 16px; font-size:13px; color:var(--kf-mute); }
+.kf-foot .kf-link{ font-size:13px; }
+.kf-danger{ color:var(--kf-bad) !important; }
+
+/* small fact chips (settings fixed for a circle's life) */
+.kf-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.kf-chip{ font-size:13px; font-weight:600; background:var(--kf-chip); border:1px solid var(--kf-rule); border-radius:6px; padding:2px 8px; color:var(--kf-ink); }
+
+/* folded advanced section */
+.kf-adv{ border-top:1px solid var(--kf-rule); }
+.kf-adv > summary{ list-style:none; cursor:pointer; padding:14px 22px; font-size:14px; font-weight:700; color:var(--kf-ink); display:flex; align-items:center; gap:8px; }
+.kf-adv > summary::-webkit-details-marker{ display:none; }
+.kf-adv > summary::before{ content:""; width:7px; height:7px; border-right:2px solid var(--kf-mute); border-bottom:2px solid var(--kf-mute); transform:rotate(-45deg); transition:transform .15s; margin-right:2px; }
+.kf-adv[open] > summary::before{ transform:rotate(45deg); }
+.kf-adv > summary .kf-quiet{ font-weight:400; }
+.kf-adv > .kf-sec{ border-top:0; padding-top:0; }
+
+/* pills that pick one of several records (Host: which circle) */
+.kf-pills{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 22px 12px; }
+.kf .kf-pills button{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:0; font:inherit; font-size:14px; font-weight:700;
+  padding:6px 13px; border-radius:10px; border:1px solid var(--kf-rule); background:var(--kf-surface); color:var(--kf-ink); cursor:pointer; line-height:1.25; box-shadow:none; }
+.kf .kf-pills button small{ font-size:11px; font-weight:600; color:var(--kf-mute); letter-spacing:.02em; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+.kf .kf-pills button:hover{ border-color:var(--kf-edge); background:var(--kf-surface); }
+.kf .kf-pills button[aria-pressed=true]{ background:var(--kf-ink); color:var(--kf-surface); border-color:var(--kf-ink); }
+.kf .kf-pills button[aria-pressed=true] small{ color:inherit; opacity:.75; }

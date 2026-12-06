@@ -132,6 +132,11 @@
     }
     const { signing, ordered, recent, byId, watchingHere } = rows(games)
     let h = ""
+    // B101-FORMS1 #8 (owner, Monty B101 13:47: "I jumped to another one. How do I get back to the
+    // last one?"): the circle you were at just before this one, first, as a way straight back.
+    // Visits are newest first (katomia-places.js); same network only, and only while it exists.
+    const prev = ((window.katomiaRecent && window.katomiaRecent.list()) || []).find(r => r && r.id !== here() && byId.has(r.id))
+    if(prev) h += `<div class="knav-h">Back</div>` + rowHtml(byId.get(prev.id), { line: "← the one you were just at" })
     if(watchingHere){
       const a = watchingHere.activity || {}
       h += `<div class="knav-h">Here</div>` + rowHtml(watchingHere, { line: "you're watching" + (a.playing ? " · " + a.playing + " playing" : "") })
