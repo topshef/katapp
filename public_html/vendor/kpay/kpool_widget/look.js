@@ -9,8 +9,10 @@
 // Everything here is cosmetic. Three settings, each a data-* attribute on <body> so the CSS in
 // view.js (LOOK1) and the trail in txflow.js can follow them live, without a re-render:
 //   data-kp-line    chev | arc | still | crayon   how a transfer travels from before to after
-//   data-kp-halves  neutral | trader | legacy     how the before and after halves are coloured
-//   data-kp-ground  open | tray | glass | tinge   what sits behind the account cards
+//   data-kp-halves  neutral | sandsky | columns | accent | texture | trader | legacy
+//                                                 how the before and after halves are drawn
+//   data-kp-ground  open | glass | tinge          what sits behind the account cards
+//                   (LOOK3: the grey tray is gone, owner 6 Dec 2026: "too fussy")
 // plus data-kp-contrast="hi" for the Calm preset. Body-scoped for the same reason nerd mode is.
 //
 // Saved per browser in localStorage (kpool.look.v1): { preset } or { preset:'custom', line,
@@ -21,23 +23,23 @@ import { tip } from './utils.js'
 const KEY = 'kpool.look.v1'
 
 export const PRESETS = [
-	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'tray' },
-	// LOOK2 (owner, 6 Dec 2026, phone screenshots on lab1): the grey tray "introduced another border
-	// ring … around the before, after and the account cards … that kind of nested bordering … looks
-	// cluttered". Clean is Everyday with the cards straight on the window, as Legacy has them, to
-	// compare side by side; whichever wins becomes the default and the other can go.
-	{ id: 'clean', name: 'Clean', note: 'Everyday without the tray', line: 'chev', halves: 'neutral', ground: 'open' },
-	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'tray' },
-	{ id: 'auditor', name: 'Auditor', note: 'No motion', line: 'still', halves: 'neutral', ground: 'tray' },
-	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'tray', contrast: 'hi' },
+	// LOOK3 (owner, 6 Dec 2026): Clean "is better … get rid of the tray on all of them … clean can
+	// become the new default". So Everyday IS Clean now (cards straight on the window) and the
+	// Clean preset is gone; a saved 'clean' or 'tray' falls back to these defaults in read().
+	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'open' },
+	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'open' },
+	{ id: 'auditor', name: 'Auditor', note: 'No motion', line: 'still', halves: 'neutral', ground: 'open' },
+	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'open', contrast: 'hi' },
 	{ id: 'legacy', name: 'Legacy', note: 'Red and green halves, as before', line: 'crayon', halves: 'legacy', ground: 'tinge' },
 	{ id: 'lab-glass', name: 'Lab: glassy sheen', note: 'Experimental', line: 'chev', halves: 'neutral', ground: 'glass', nerd: true },
 ]
 
 export const SETTINGS = [
 	{ key: 'line', name: 'The line', opts: [['chev', 'Arc with chevrons'], ['arc', 'Arc'], ['still', 'Still arc (no motion)'], ['crayon', 'Dotted line (legacy)']] },
-	{ key: 'halves', name: 'Before and after', opts: [['neutral', 'Neutral, − and +'], ['trader', 'Trader colours'], ['legacy', 'Red and green (legacy)']] },
-	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['tray', 'Grey tray'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
+	// LOOK3 (owner, 6 Dec 2026): ways to tie each card's halves to the BEFORE / AFTER legend
+	// without a frame ("different shades of grey … a bit dull"), to try out; see view.js LOOK3.
+	{ key: 'halves', name: 'Before and after', opts: [['neutral', 'Grey shades, − and +'], ['sandsky', 'Sand and sky (trial)'], ['columns', 'Two columns (trial)'], ['accent', 'Coloured edges (trial)'], ['texture', 'Grey texture (trial)'], ['trader', 'Trader colours'], ['legacy', 'Red and green (legacy)']] },
+	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
 ]
 
 const DEFAULT = PRESETS[0]

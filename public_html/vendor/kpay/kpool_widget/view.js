@@ -2987,7 +2987,7 @@ export function injectTxReadCSS() {
 			.txread-bytes-verify[data-status="match"] { color:#5fd08a; }
 		}
 
-		/* ── LOOK1 (S13-SIGNMODAL1, owner 6 Dec 2026) ─────────────────────────────────────
+		/* ── LOOK1 / LOOK3 (S13-SIGNMODAL1, owner 6 Dec 2026) ─────────────────────────────
 		   The look the reader picks in the Look panel (look.js), as attributes on <body>:
 		   data-kp-halves, data-kp-ground, data-kp-contrast (data-kp-line is read by txflow.js).
 		   Legacy (red and green halves, light tinge) is everything ABOVE this block, untouched;
@@ -2995,45 +2995,79 @@ export function injectTxReadCSS() {
 
 		   Halves. Owner, Monty S13 19:37: "green for success, but also green for before and after
 		   … a trading terminology. I'm not sure it carries forward well here." And red was doubled
-		   up too: the before half and the not-enough-balance ring. Neutral halves keep colour for
-		   status only; a − and + on each chip carries direction. Owner, chat: the card HEADER is
+		   up too: the before half and the not-enough-balance ring. So the new looks keep colour for
+		   status only, and a − and + on each chip carries direction. Owner, chat: the card HEADER is
 		   "consistent in its colour all the way across, because the header is not a before and
-		   after statement"; so the header is one band and the two halves under it get a light
-		   neutral tinge each (before warm grey, after cool grey), linking each side to the legend. */
+		   after statement", so it is one band, and only the halves under it are styled.
+
+		   LOOK3 (owner, 6 Dec 2026, after trying Clean): "find another way to connect the
+		   before-after tabs to the cards. The tray was trying to … Legacy does it with the colours
+		   and the stripes … ours is just different shades of grey, a bit dull." So every non-legacy
+		   variant is a set of variables, and the legend halves and the card halves take the SAME
+		   ones, which is what ties them together:
+		     --kp-bf / --kp-af            background of the before / after half (legend and cards)
+		     --kp-bf-ink / --kp-af-ink    the BEFORE / AFTER legend lettering
+		     --kp-bf-edge / --kp-af-edge  a 3px bar: under each legend half, along the top of each card half
+		   Variants (Look panel, "Before and after"):
+		     neutral   grey shades (the default so far)
+		     sandsky   warm sand before, sky blue after, with Legacy's opposite-leaning texture.
+		               Sky for "after" agrees with the blue line that lands there; neither hue is a
+		               status colour here (green, red, amber are).
+		     columns   the two tints run as two continuous columns from the legend down behind every
+		               card, gaps included, so each half visibly belongs to its column. No frame.
+		     accent    grey halves, each with a sand or sky bar that matches the bar under its legend half
+		     texture   grey halves with Legacy's texture in grey: the link by shape alone
+		     trader    grey shades, with red amounts going out and green coming in */
 		.txcard-dir { display:none; font-variant-numeric:tabular-nums; margin-right:-2px; }
 		body:not([data-kp-halves="legacy"]) .txcard-dir { display:inline; }
-		body[data-kp-halves="neutral"] .txcard-head, body[data-kp-halves="trader"] .txcard-head { background:#eef0f3; border-bottom-color:#e2e5e9; }
-		body[data-kp-halves="neutral"] .txcard-send, body[data-kp-halves="trader"] .txcard-send,
-		body[data-kp-halves="neutral"] .txpreview-before, body[data-kp-halves="trader"] .txpreview-before,
-		body[data-kp-halves="neutral"] .txpreview-before:hover, body[data-kp-halves="trader"] .txpreview-before:hover,
-		body[data-kp-halves="neutral"] .txpreview-before:focus, body[data-kp-halves="trader"] .txpreview-before:focus,
-		body[data-kp-halves="neutral"] .txpreview-before.txpreview-half--tapped, body[data-kp-halves="trader"] .txpreview-before.txpreview-half--tapped { background:#fbfaf9; }
-		body[data-kp-halves="neutral"] .txcard-receive, body[data-kp-halves="trader"] .txcard-receive,
-		body[data-kp-halves="neutral"] .txpreview-after, body[data-kp-halves="trader"] .txpreview-after,
-		body[data-kp-halves="neutral"] .txpreview-after:hover, body[data-kp-halves="trader"] .txpreview-after:hover,
-		body[data-kp-halves="neutral"] .txpreview-after:focus, body[data-kp-halves="trader"] .txpreview-after:focus,
-		body[data-kp-halves="neutral"] .txpreview-after.txpreview-half--tapped, body[data-kp-halves="trader"] .txpreview-after.txpreview-half--tapped { background:#f3f6fa; }
-		body[data-kp-halves="neutral"] .txcard-receive, body[data-kp-halves="trader"] .txcard-receive { border-left:1px solid #e6e9ee; }
-		body[data-kp-halves="neutral"] .txpreview-half, body[data-kp-halves="trader"] .txpreview-half { color:#5f6b7a; font-size:14px; letter-spacing:.14em; padding:11px 10px; }
-		body[data-kp-halves="neutral"] .txpreview-before::after, body[data-kp-halves="trader"] .txpreview-before::after { content:"  →"; letter-spacing:0; }
-		/* Trader: the same, with the amount itself red going out and green coming in. Ghost chips
-		   (not yet arrived, or already left) stay grey: the colour is for the movement, not the record. */
+
+		body:not([data-kp-halves="legacy"]) { --kp-head:#eef0f3; --kp-head-line:#e2e5e9; --kp-split:#e6e9ee;
+			--kp-bf:#fbfaf9; --kp-af:#f3f6fa; --kp-bf-ink:#5f6b7a; --kp-af-ink:#5f6b7a; --kp-bf-edge:transparent; --kp-af-edge:transparent;
+			--kp-col-bf:transparent; --kp-col-af:transparent; }
+		body[data-kp-halves="sandsky"] { --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0;
+			--kp-bf:repeating-linear-gradient(45deg, rgba(150,110,60,.075) 0 3px, transparent 3px 6px), #faf3e8;
+			--kp-af:repeating-linear-gradient(135deg, rgba(50,110,180,.075) 0 3px, transparent 3px 6px), #ecf3fb; }
+		body[data-kp-halves="columns"] { --kp-bf:transparent; --kp-af:transparent; --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0;
+			--kp-col-bf:#f7f0e6; --kp-col-af:#e9f1fa; --kp-split:transparent; }
+		body[data-kp-halves="accent"] { --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0; --kp-bf-edge:#d2b48c; --kp-af-edge:#7ea7d8; }
+		body[data-kp-halves="texture"] {
+			--kp-bf:repeating-linear-gradient(45deg, rgba(60,70,90,.065) 0 3px, transparent 3px 6px), #fbfaf9;
+			--kp-af:repeating-linear-gradient(135deg, rgba(60,70,90,.065) 0 3px, transparent 3px 6px), #f3f6fa; }
+
+		body:not([data-kp-halves="legacy"]) .txcard-head { background:var(--kp-head); border-bottom-color:var(--kp-head-line); }
+		body:not([data-kp-halves="legacy"]) .txcard-send,
+		body:not([data-kp-halves="legacy"]) .txpreview-before,
+		body:not([data-kp-halves="legacy"]) .txpreview-before:hover,
+		body:not([data-kp-halves="legacy"]) .txpreview-before:focus,
+		body:not([data-kp-halves="legacy"]) .txpreview-before:active,
+		body:not([data-kp-halves="legacy"]) .txpreview-before.txpreview-half--tapped { background:var(--kp-bf); }
+		body:not([data-kp-halves="legacy"]) .txcard-receive,
+		body:not([data-kp-halves="legacy"]) .txpreview-after,
+		body:not([data-kp-halves="legacy"]) .txpreview-after:hover,
+		body:not([data-kp-halves="legacy"]) .txpreview-after:focus,
+		body:not([data-kp-halves="legacy"]) .txpreview-after:active,
+		body:not([data-kp-halves="legacy"]) .txpreview-after.txpreview-half--tapped { background:var(--kp-af); }
+		body:not([data-kp-halves="legacy"]) .txcard-receive { border-left:1px solid var(--kp-split); }
+		body:not([data-kp-halves="legacy"]) .txcard-send { box-shadow:inset 0 3px 0 var(--kp-bf-edge); }
+		body:not([data-kp-halves="legacy"]) .txcard-receive { box-shadow:inset 0 3px 0 var(--kp-af-edge); }
+		body:not([data-kp-halves="legacy"]) .txpreview-before { color:var(--kp-bf-ink); box-shadow:inset 0 -3px 0 var(--kp-bf-edge); }
+		body:not([data-kp-halves="legacy"]) .txpreview-after { color:var(--kp-af-ink); box-shadow:inset 0 -3px 0 var(--kp-af-edge); }
+		body:not([data-kp-halves="legacy"]) .txpreview-half { font-size:14px; letter-spacing:.14em; padding:11px 10px; }
+		body:not([data-kp-halves="legacy"]) .txpreview-before::after { content:"  →"; letter-spacing:0; }
+		/* columns: the tint lives on the cards' container, and the cards let it through below
+		   their header band; one hard split at 50%, which is where every card's halves divide */
+		body[data-kp-halves="columns"] .txcards { background:linear-gradient(90deg, var(--kp-col-bf) 50%, var(--kp-col-af) 50%); border-radius:10px; }
+		body[data-kp-halves="columns"] .txcard, body[data-kp-halves="columns"] .txcards-preview { background:transparent; }
+		/* Trader: the amount itself red going out and green coming in. Ghost chips (not yet
+		   arrived, or already left) stay grey: the colour is for the movement, not the record. */
 		body[data-kp-halves="trader"] .txcard-send .txcard-chip:not(.txcard-chip-ghost):not(.txcard-chip--fee) { color:#b42318; }
 		body[data-kp-halves="trader"] .txcard-receive .txcard-chip:not(.txcard-chip-ghost) { color:#18794e; }
 
-		/* Ground. Owner, S13 20:43: "a bit of a tinge in the background so these accounts show up
-		   … I'm not sure that's enough … maybe glassy stripes". Grey tray: the cards sit on a
-		   mid-grey panel with a soft edge, so an UNSIGNED card (hairline border, no ring) stands
-		   out as clearly as a signed one. The :not() keeps every status ring (sign pending, ready,
-		   balance short, and the settled inks) in charge of its own border and glow. */
-		body[data-kp-ground="tray"] .txcards { padding:12px; border-radius:14px; }
-		body[data-kp-ground="tray"] .txcards { background:#e8ebef; }
-		body[data-kp-ground="tray"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#cfd5dd; box-shadow:0 1px 0 rgba(16,24,40,.08); }   /* no blur: a blurred shadow would read as a status glow */
-		body[data-kp-ground="tray"] .txcards-preview { border-color:#cfd5dd; }
-		/* LOOK2 open (owner, 6 Dec 2026): no tray, so no second frame around the legend and the
-		   cards: they sit straight on the window as in Legacy. The cards' own edge is a step darker
-		   than Legacy's (#d3d8df, not #e4e4e7) so an unsigned card still reads, which is what the
-		   tray was for. Status rings keep their own border (the :not()s). */
+		/* Ground. LOOK3 (owner, 6 Dec 2026): "get rid of the tray on all of them. The tray is too
+		   fussy." It put a second frame round the legend and the cards. The default ground is now
+		   open: the cards sit straight on the window, as in Legacy, with their own edge a step
+		   darker than Legacy's (#d3d8df, not #e4e4e7) so an UNSIGNED card still reads, which is
+		   what the tray was for. The :not()s leave every status ring in charge of its own border. */
 		body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#d3d8df; }
 		body[data-kp-ground="open"] .txcards-preview { border-color:#d3d8df; }
 		/* LOOK2 glassy sheen (nerd-only lab look). Owner: "that wasn't meant to be stripes … just
@@ -3052,7 +3086,7 @@ export function injectTxReadCSS() {
 		body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.95); box-shadow:0 2px 10px rgba(40,60,90,.10); }
 		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send { background:rgba(255,255,255,.35); }
 		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-receive, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-receive { background:rgba(236,242,250,.45); }
-		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-head, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-head { background:rgba(255,255,255,.55); }
+		body[data-kp-ground="glass"]:not([data-kp-halves="legacy"]) .txcard-head { background:rgba(255,255,255,.55); }
 
 		/* Calm: stronger edges and darker quiet text, for people who find the hairlines faint. */
 		body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border:2px solid #9aa3af; }
@@ -3060,34 +3094,29 @@ export function injectTxReadCSS() {
 
 		/* HEADHOVER1 kept: the header band still lightens on hover in the new looks */
 		@media (hover: hover) {
-			body[data-kp-halves="neutral"] .txcard-head--toggle:hover, body[data-kp-halves="trader"] .txcard-head--toggle:hover { background:#e5e8ec; }
+			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#e5e8ec; }
 		}
 		/* the drawn arc (txflow.js travelLine) on the trail layer */
 		.txflow-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
 
 		/* Dark. Owner, S13 20:19: "we need a dark mode version … I haven't reviewed it". Reviewed:
 		   the stripes read twice as loud on dark, the red half went brown and the BEFORE label
-		   nearly vanished. The new looks are flat: no stripes, the tray one step darker than the
-		   page, cards one step lighter, labels in plain grey. Legacy keeps DARK-SIGN1 above. */
+		   nearly vanished. The new looks are calmer: the same variables, darker, the textures fainter.
+		   Legacy keeps DARK-SIGN1 above. Same order as light: defaults first, then each variant. */
 		@media (prefers-color-scheme: dark) {
-			body[data-kp-halves="neutral"] .txcard-head, body[data-kp-halves="trader"] .txcard-head { background:#2a2f37; border-bottom-color:rgba(255,255,255,.07); }
-			body[data-kp-halves="neutral"] .txcard-send, body[data-kp-halves="trader"] .txcard-send,
-			body[data-kp-halves="neutral"] .txpreview-before, body[data-kp-halves="trader"] .txpreview-before,
-			body[data-kp-halves="neutral"] .txpreview-before:hover, body[data-kp-halves="trader"] .txpreview-before:hover,
-			body[data-kp-halves="neutral"] .txpreview-before:focus, body[data-kp-halves="trader"] .txpreview-before:focus,
-			body[data-kp-halves="neutral"] .txpreview-before.txpreview-half--tapped, body[data-kp-halves="trader"] .txpreview-before.txpreview-half--tapped { background:#1f2329; }
-			body[data-kp-halves="neutral"] .txcard-receive, body[data-kp-halves="trader"] .txcard-receive,
-			body[data-kp-halves="neutral"] .txpreview-after, body[data-kp-halves="trader"] .txpreview-after,
-			body[data-kp-halves="neutral"] .txpreview-after:hover, body[data-kp-halves="trader"] .txpreview-after:hover,
-			body[data-kp-halves="neutral"] .txpreview-after:focus, body[data-kp-halves="trader"] .txpreview-after:focus,
-			body[data-kp-halves="neutral"] .txpreview-after.txpreview-half--tapped, body[data-kp-halves="trader"] .txpreview-after.txpreview-half--tapped { background:#20262e; }
-			body[data-kp-halves="neutral"] .txcard-receive, body[data-kp-halves="trader"] .txcard-receive { border-left-color:rgba(255,255,255,.07); }
-			body[data-kp-halves="neutral"] .txpreview-half, body[data-kp-halves="trader"] .txpreview-half { color:#a3adbb; }
+			body:not([data-kp-halves="legacy"]) { --kp-head:#2a2f37; --kp-head-line:rgba(255,255,255,.07); --kp-split:rgba(255,255,255,.07);
+				--kp-bf:#1f2329; --kp-af:#20262e; --kp-bf-ink:#a3adbb; --kp-af-ink:#a3adbb; }
+			body[data-kp-halves="sandsky"] { --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6;
+				--kp-bf:repeating-linear-gradient(45deg, rgba(230,190,130,.06) 0 3px, transparent 3px 6px), #29241d;
+				--kp-af:repeating-linear-gradient(135deg, rgba(130,175,235,.07) 0 3px, transparent 3px 6px), #1a2431; }
+			body[data-kp-halves="columns"] { --kp-bf:transparent; --kp-af:transparent; --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6;
+				--kp-col-bf:#27221c; --kp-col-af:#1a2330; --kp-split:transparent; }
+			body[data-kp-halves="accent"] { --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6; --kp-bf-edge:#a8875f; --kp-af-edge:#5f8cc4; }
+			body[data-kp-halves="texture"] {
+				--kp-bf:repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 3px, transparent 3px 6px), #1f2329;
+				--kp-af:repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 3px, transparent 3px 6px), #20262e; }
 			body[data-kp-halves="trader"] .txcard-send .txcard-chip:not(.txcard-chip-ghost):not(.txcard-chip--fee) { color:#ff8a80; }
 			body[data-kp-halves="trader"] .txcard-receive .txcard-chip:not(.txcard-chip-ghost) { color:#6ee7a0; }
-			body[data-kp-ground="tray"] .txcards { background:#121418; }
-			body[data-kp-ground="tray"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; box-shadow:none; }
-			body[data-kp-ground="tray"] .txcards-preview { border-color:#353c47; }
 			body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; }
 			body[data-kp-ground="open"] .txcards-preview { border-color:#353c47; }
 			body[data-kp-ground="glass"] .kpm-card,
@@ -3101,10 +3130,10 @@ export function injectTxReadCSS() {
 			body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.09); }
 			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send,
 			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-receive, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-receive { background:rgba(255,255,255,.03); }
-			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-head, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-head { background:rgba(255,255,255,.05); }
+			body[data-kp-ground="glass"]:not([data-kp-halves="legacy"]) .txcard-head { background:rgba(255,255,255,.05); }
 			body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#7b8594; }
 			body[data-kp-contrast="hi"] .txcard-acct, body[data-kp-contrast="hi"] .txcard-sign, body[data-kp-contrast="hi"] .txcard-chip-ghost { color:#dbe2ec; }
-			body[data-kp-halves="neutral"] .txcard-head--toggle:hover, body[data-kp-halves="trader"] .txcard-head--toggle:hover { background:#323842; }
+			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#323842; }
 		}
 
 

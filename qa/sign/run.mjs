@@ -276,10 +276,10 @@ console.log('8. window shut with nothing on chain')
 // view.js. Dark enough to read as off, light enough that red is still red.
 const DARK    = { green: 'rgb(60, 163, 61)', amber: 'rgb(199, 131, 19)', red: 'rgb(197, 38, 43)' }
 const LIVE    = { amber: 'rgb(245, 166, 35)', red: 'rgb(229, 72, 77)' }
-// .txcard's own border — a card with no ring at all. LOOK1 (S13-SIGNMODAL1, 6 Dec 2026): the
-// default look (Everyday) sits cards on a grey tray with a slightly darker neutral edge,
-// #cfd5dd; the legacy look keeps #e4e4e7. These runs use the default look.
-const NEUTRAL = 'rgb(207, 213, 221)'
+// .txcard's own border — a card with no ring at all. LOOK3 (S13-SIGNMODAL1, 6 Dec 2026): the
+// default look (Everyday) puts cards straight on the window with a slightly darker neutral edge,
+// #d3d8df; the legacy look keeps #e4e4e7. These runs use the default look.
+const NEUTRAL = 'rgb(211, 216, 223)'
 // This fixture's signer rings AMBER (signatures outstanding) on a clean precheck and RED on a
 // shortfall; the receiver has no obligation and never rings. That is enough to pin both rules,
 // and the amber case is the sharper one — the same card must go dark-AMBER when the window
