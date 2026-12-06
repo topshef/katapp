@@ -11,6 +11,11 @@
 //   3. a store with hundreds of separate assets paints at most BOARD_STORE_CAP chips + "+N more"
 //   4. the player card lists a collection as one row; opened, its serials run #1, #2, #3 … #10
 //   5. "none" on 2,000 shown assets takes them all off and repaints the board a handful of times
+//   R2 (owner, Monty B99): the collection is a stack of cards; its serials unroll out of it and
+//   fly back in; hovering links them with faint lines; the stack can be moved; the Add account
+//   list groups a collection into one row too
+//   6. desktop: hover lines, and the stack slides like any arranged chip (and stays folded)
+//   7. Add account: 2,000 serials list as one row per collection, opened in number order
 //
 //   node qa/board/nftpile.mjs      (PW_CHROME=<chromium> if the installed Playwright's own is missing)
 import { chromium } from 'playwright'
@@ -78,7 +83,22 @@ console.log('1. 2,000 serials on my store: one chip per collection, painted fast
   console.log('2. A collection chip opens to its serials in number order, 8 at a time, and folds back')
   const tok = folds[0].slice(0, -2)
   const sel = `.board-chip.board-fold[data-fold-token="${tok}"]`
-  await page.locator(sel).dispatchEvent('click'); await page.waitForTimeout(300)
+  const look = await page.locator(sel).evaluate(el => ({ stack: el.classList.contains('board-fold--stack'), badge: el.querySelector('.board-fold-n')?.textContent,
+    face: [...el.childNodes].filter(n => !n.classList?.contains('board-fold-n')).map(n => n.textContent).join('') }))
+  ok(look.stack && look.badge === '100' && !/×/.test(look.face), `drawn as a stack of cards with "100" on its badge, no "×100" on its face ("${look.face}")`, JSON.stringify(look))
+  // the unroll: on the first frame the serials sit on the stack; then the sim carries them out
+  const unroll = await page.evaluate(async ({ sel, tok }) => {
+    const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    const spread = () => { const st = document.querySelector(sel); if (!st) return null; const [sx, sy] = centre(st)
+      const ks = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)]; return ks.length ? Math.round(ks.reduce((t, k) => { const [x, y] = centre(k); return t + Math.hypot(x - sx, y - sy) }, 0) / ks.length) : null }
+    document.querySelector(sel).click()
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const first = spread()
+    await new Promise(r => setTimeout(r, 1500))
+    return { first, later: spread() }
+  }, { sel, tok })
+  const spawned = await page.evaluate(tok => [..._boardSimBodies.values()].filter(b => b.unroll && b.el?.dataset.foldOf === tok).length, tok)
+  ok(spawned === 8, `the 8 serials are born on the stack and carried out by the sim (${spawned}; on a packed phone wedge ${unroll.first}px → ${unroll.later}px)`, JSON.stringify(unroll))
   let shown = (await storeChips(page, ME)).filter(id => id.startsWith(tok + '#') && !id.endsWith('#*') && !id.endsWith('#more'))
   ok(JSON.stringify(shown) === JSON.stringify(Array.from({ length: 8 }, (_, i) => `${tok}#${i + 1}`)),
     'first 8 serials, #1 … #8 in number order (not #1, #10, #100, #11)', JSON.stringify(shown))
@@ -95,7 +115,10 @@ console.log('1. 2,000 serials on my store: one chip per collection, painted fast
   const card = await page.evaluate(tok => { const g = document.querySelector(`#boardPlayerModal .board-playercard-group[data-token-id="${tok}"]`); return !!g && !g.querySelector('.board-playercard-groupbody').hidden }, tok)
   ok(card, 'the card opened with that collection open')
   await page.evaluate(() => document.getElementById('boardPlayerModal')?.remove())
-  await page.locator(sel).dispatchEvent('click'); await page.waitForTimeout(300)
+  const flying = await page.evaluate(async sel => { document.querySelector(sel).click(); await new Promise(r => setTimeout(r, 60))
+    return [...document.querySelectorAll('.board-chip[data-fold-of]')].filter(k => k.style.opacity === '0' && /translate/.test(k.style.transform)).length }, sel)
+  ok(flying === 12, `folding: the ${flying} open serials fly back into the stack before the repaint`, flying)
+  await page.waitForTimeout(500)
   shown = (await storeChips(page, ME)).filter(id => id.startsWith(tok + '#') && /#\d+$/.test(id))
   ok(shown.length === 0, 'tapping the collection chip again folds them back', shown.length)
   const deferred = await page.evaluate(({ ME, tok }) => {
@@ -142,7 +165,7 @@ console.log('4. The player card: one row per collection; opened, serials in numb
   ok(openMs < 3000, `the card opens in ${openMs} ms`, openMs)
   ok(r.groups === COLS, `${r.groups} collection rows`, r.groups)
   ok(r.visibleSerials === 0, 'collections start closed: no serial rows on screen', r.visibleSerials)
-  ok(/×100/.test(r.head) && /100 of 100 shown/.test(r.head), `a collection row says what it holds: "${r.head}"`)
+  ok(/· 100 NFTs/.test(r.head) && /100 of 100 shown/.test(r.head), `a collection row says what it holds: "${r.head}"`)
   await page.locator('#boardPlayerModal .board-playercard-grouplabel').first().click(); await page.waitForTimeout(200)
   const rows = await page.evaluate(() => {
     const g = document.querySelector('#boardPlayerModal .board-playercard-group')
@@ -168,6 +191,89 @@ console.log('4. The player card: one row per collection; opened, serials in numb
   ok(after.left === 0, 'every serial came off the table', after.left)
   ok(after.renders <= 10, `the board repainted ${after.renders} times for 2,000 removals (was once per removal)`, after.renders)
   ok(/0 of 100 shown/.test(after.head), `the collection row follows: "${after.head}"`)
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
+}
+
+console.log('6. Desktop: hovering a collection links its serials; the stack slides like an arranged chip')
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  await page.goto(`${BASE}/board.html?demo=1`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove(); boardSetView('board') })
+  await page.waitForTimeout(800)
+  await page.evaluate(({ ME }) => { const a = state.accounts[ME]; for (let c = 0; c < 3; c++) for (let s = 1; s <= 100; s++) a.assets[`0.0.${4436000 + c}#${s}`] = 1 }, { ME })
+  await page.evaluate(() => render()); await page.waitForTimeout(2500)
+  const tok = '0.0.4436000', sel = `.board-chip.board-fold[data-fold-token="${tok}"]`
+  const where = await page.locator(sel).boundingBox()
+  ok(where && where.x + where.width < 1400 && where.y + where.height < 900, 'the stack is on screen', JSON.stringify(where))
+  const unroll = await page.evaluate(async ({ sel, tok }) => {
+    const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    const spread = () => { const [sx, sy] = centre(document.querySelector(sel))
+      const ks = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)]; return ks.length ? Math.round(ks.reduce((t, k) => { const [x, y] = centre(k); return t + Math.hypot(x - sx, y - sy) }, 0) / ks.length) : null }
+    document.querySelector(sel).click()
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const first = spread()
+    await new Promise(r => setTimeout(r, 2500))
+    return { first, later: spread() }
+  }, { sel, tok })
+  // how far they spread depends on the room in the store band (a crowd may overlap, by design:
+  // BOARD-CROWDFAIR1), so the check is that they are BORN on the stack, i.e. unroll from it
+  const born = await page.evaluate(tok => [..._boardSimBodies.values()].filter(b => b.unroll && b.el?.dataset.foldOf === tok).length, tok)
+  ok(born === 8 && unroll.first != null, `the serials unroll out of the stack (${born} born on it; ${unroll.first}px → ${unroll.later}px from it)`, JSON.stringify(unroll))
+  const at = async el => { const b = await page.locator(el).first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2) }
+  await at(sel); await page.waitForTimeout(200)
+  const lines = await page.evaluate(() => document.querySelectorAll('#boardFoldLinks line').length)
+  ok(lines === 8, `hovering the stack draws a faint line to each of its ${lines} open serials`, lines)
+  await page.mouse.move(5, 5); await page.waitForTimeout(150)
+  ok(!(await page.locator('#boardFoldLinks').count()), 'the lines go when the pointer leaves')
+  await at(`.board-chip[data-fold-of="${tok}"]`); await page.waitForTimeout(200)
+  ok(await page.evaluate(() => document.querySelectorAll('#boardFoldLinks line').length) === 8, 'hovering one of the serials links the whole collection too')
+  await page.mouse.move(5, 5)
+  // fold, then slide the stack by mouse: it moves, and the drag is not taken as a tap
+  await page.evaluate(sel => document.querySelector(sel).click(), sel); await page.waitForTimeout(800)
+  const b0 = await page.locator(sel).boundingBox()
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(b0.x + b0.width / 2 - 8 * i, b0.y + b0.height / 2 - 4 * i); await page.waitForTimeout(16) }
+  await page.mouse.up(); await page.waitForTimeout(800)
+  const b1 = await page.locator(sel).boundingBox()
+  const open = await page.locator(sel).evaluate(el => el.classList.contains('board-fold--open'))
+  ok(Math.hypot(b1.x - b0.x, b1.y - b0.y) > 20, `the stack slid ${Math.round(Math.hypot(b1.x - b0.x, b1.y - b0.y))}px with the mouse`, JSON.stringify({ b0, b1 }))
+  ok(!open, 'and the drag did not open it')
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
+}
+
+console.log('7. Add account: 2,000 serials list as one row per collection, opened in number order')
+{
+  const { page, errs } = await open()
+  const t0 = Date.now()
+  const r = await page.evaluate(({ COLS, PER }) => {
+    const assets = { HBAR: 100000000 }
+    for (let c = 0; c < COLS; c++) for (let s = 1; s <= PER; s++) assets[`0.0.${4436000 + c}#${s}`] = 1
+    openAddAccountModal()
+    addAcctList = Object.keys(assets).sort()   // string order, as a wallet hands them over
+    addAcctSel = new Set()
+    renderAddAcctAssets(assets)
+    updateAddAcctJoinCount()
+    const box = document.getElementById('addAcctAssets')
+    return { groups: box.querySelectorAll('.addacct-group').length, rows: box.querySelectorAll('.addacct-row[data-asset-id]').length,
+      head: box.querySelector('.addacct-grouphead')?.textContent || '' }
+  }, { COLS, PER })
+  ok(Date.now() - t0 < 3000, `the list draws in ${Date.now() - t0} ms`)
+  ok(r.groups === COLS && r.rows === 1, `${r.groups} collection rows and ${r.rows} single row (HBAR), not 2,001 rows`, JSON.stringify(r))
+  ok(/· 100 NFTs/.test(r.head) && /0 of 100 chosen/.test(r.head), `a collection row: "${r.head}"`)
+  await page.evaluate(() => document.querySelector('#addAcctAssets .addacct-grouphead .addacct-rowname').click()); await page.waitForTimeout(200)
+  const opened = await page.evaluate(() => { const g = document.querySelector('#addAcctAssets .addacct-group')
+    return { serials: [...g.querySelectorAll('.addacct-row[data-asset-id]')].map(x => x.dataset.assetId.split('#')[1]), more: g.querySelector('.addacct-groupmore')?.textContent || '' } })
+  ok(opened.serials.length === 50 && opened.serials.slice(0, 3).join() === '1,2,3' && opened.serials[28] === '29' && opened.serials[29] === '30', 'opened: 50 serials, #1 #2 #3 … #29 #30', opened.serials.slice(0, 4).join() + ' … ' + opened.serials.slice(27, 31).join())
+  ok(/more \(50 left\)/.test(opened.more), `"${opened.more}"`)
+  await page.evaluate(() => document.querySelector('#addAcctAssets .addacct-grouphead .kvis').click()); await page.waitForTimeout(150)
+  const chose = await page.evaluate(() => ({ sel: addAcctSel.size, head: document.querySelector('#addAcctAssets .addacct-grouphead')?.textContent || '',
+    rowsOn: [...document.querySelectorAll('#addAcctAssets .addacct-group .addacct-row[data-asset-id]')].filter(x => !x.classList.contains('addacct-row--off')).length,
+    btn: document.getElementById('addAcctJoinLabel')?.textContent || '' }))
+  ok(chose.sel === 100 && /100 of 100 chosen/.test(chose.head) && chose.rowsOn === 50, `the collection's eye chooses all 100 (${chose.sel}), and its open rows follow`, JSON.stringify(chose))
+  ok(/100 assets/.test(chose.btn), `the button counts them: "${chose.btn}"`)
   ok(!errs.length, 'no page errors', JSON.stringify(errs))
   await page.close()
 }

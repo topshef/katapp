@@ -3093,3 +3093,29 @@ body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f
 @media (prefers-color-scheme: dark){
   .board-playercard-grouphead:hover{ background: rgba(255,255,255,.07); }
 }
+
+/* ── B95-NFTPILE1 R2 (owner, Monty B99): a collection is a STACK OF CARDS ─────────────────
+   "Look at this icon here. Collections. That's the kind of thing I think we should do like a
+   stack of cards … don't copy that exactly." Two cards peek out behind the chip, up and to the
+   right, each a white sliver edged in the owner's colour, so a collection reads as many things
+   before you read its badge. Open, the stack keeps one card behind it and wears its ring. */
+.board-chip.board-fold--stack{
+  box-shadow:
+    3px -3px 0 -1px #fff, 3px -3px 0 0 var(--own, #7c4dff),
+    6px -6px 0 -1px #fff, 6px -6px 0 0 var(--own, #7c4dff) !important;
+  /* no margin: chips on the ring are placed by left/top, and a margin would draw the stack
+     away from where the physics holds it (B82-PINKIND1's bug) — the shadows overhang instead */
+}
+.board-chip.board-fold--stack.board-fold--open{
+  box-shadow: 3px -3px 0 -1px #fff, 3px -3px 0 0 var(--own, #7c4dff) !important;
+}
+.board-chip.board-fold--stack .board-fold-n{ font-variant-numeric: tabular-nums; }
+/* the faint lines that tie an open collection's serials to their stack (hover) */
+#boardFoldLinks{
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 40; overflow: visible;
+}
+#boardFoldLinks line{
+  stroke: var(--own, #7c4dff); stroke-width: 1.5; stroke-opacity: .45;
+  stroke-dasharray: 3 4; stroke-linecap: round;
+}

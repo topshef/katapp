@@ -237,6 +237,15 @@ async function chooseAddAcct(raw, src){
 // Labels upgrade in place as the shared enrichment cache fills (symbol for FTs,
 // collection #serial for NFTs); the token id is the instant fallback so the list
 // never waits on the mirror.
+// B95-NFTPILE1 R2 (owner, Monty B99, adding 0.0.10987): the list printed 2,000+ serials flat,
+// fetched every one's name the moment it opened, and sorted "monitor 010 #13" of fifty
+// collections together. Now, as on the player card: a collection with ADDACCT_GROUP_MIN serials
+// or more is ONE row (picture, "Name · 100 NFTs", "37 of 100 chosen", one eye for the lot);
+// tap it to list its serials in number order, ADDACCT_PAGE at a time. A row fetches its name
+// when it comes into view, so a closed collection costs one request (its first serial, for the
+// picture). Choosing still works on the same addAcctSel set, so the join is unchanged.
+const ADDACCT_GROUP_MIN = 3
+const ADDACCT_PAGE = 50
 function renderAddAcctAssets(assets){
   const box = document.getElementById("addAcctAssets")
   box.innerHTML = ""
@@ -244,11 +253,42 @@ function renderAddAcctAssets(assets){
   const net = addAcctNet()
 
   // Alphabetical by what the reader actually sees. Ids sort by issue order, which
-  // is meaningless to anyone scanning for a token by name.
+  // is meaningless to anyone scanning for a token by name. Numbers as numbers (#3 before #29).
   const display = id => (typeof getAssetDisplay === "function") ? getAssetDisplay(id, assets[id]) : String(id)
-  const sorted = [...addAcctList].sort((a, b) => display(a).localeCompare(display(b), undefined, { sensitivity: "base" }))
+  const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
+  const serialNo = id => Number(String(id).split("#")[1])
+  const io = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => {
+    if(!e.isIntersecting) return
+    io.unobserve(e.target)
+    e.target._enrichSoon?.()
+  })) : null
+  const enrichLater = (el, id, then) => {
+    if(!net || typeof enrichAsset !== "function" || typeof getAssetMeta !== "function" || getAssetMeta(id)) return
+    el._enrichSoon = () => {
+      if(el._enriching) return
+      el._enriching = true
+      enrichAsset(net, id, assets[id]).then(e => {
+        window.assetDisplayCache ||= {}
+        window.assetDisplayCache[id] = e.meta
+        then(e.meta)
+      }).catch(() => {})
+    }
+    if(io) io.observe(el); else el._enrichSoon()
+  }
+  const thumbEl = id => {
+    const thumb = (typeof getAssetMeta === "function" && typeof getAssetThumb === "function")
+      ? getAssetThumb(getAssetMeta(id)) : null
+    if(!thumb) return null
+    const img = document.createElement("img")
+    img.className = "addacct-thumb"
+    img.src = (typeof getFastThumb === "function") ? getFastThumb(thumb, img) : thumb
+    img.decoding = "async"
+    img.alt = ""
+    img.onerror = () => img.remove()
+    return img
+  }
 
-  sorted.forEach(id => {
+  const makeRow = id => {
     const row = document.createElement("div")
     row.className = "addacct-row"
     row.dataset.assetId = id
@@ -257,21 +297,13 @@ function renderAddAcctAssets(assets){
     row.appendChild(katomiaVisToggle(addAcctSel.has(id), on => {
       on ? addAcctSel.add(id) : addAcctSel.delete(id)
       row.classList.toggle("addacct-row--off", !on)
+      row.closest(".addacct-group")?._paint?.()
       updateAddAcctJoinCount()
       addAcctShowHow(null)   // ASSET-AUTO1: a hand-made choice is neither "auto" nor "last time"
     }))
 
-    const thumb = (typeof getAssetMeta === "function" && typeof getAssetThumb === "function")
-      ? getAssetThumb(getAssetMeta(id)) : null
-    if(thumb){
-      const img = document.createElement("img")
-      img.className = "addacct-thumb"
-      img.src = (typeof getFastThumb === "function") ? getFastThumb(thumb, img) : thumb
-      img.decoding = "async"
-      img.alt = ""
-      img.onerror = () => img.remove()
-      row.appendChild(img)
-    }
+    const img = thumbEl(id)
+    if(img) row.appendChild(img)
 
     const labelEl = document.createElement("span")
     labelEl.className = "addacct-rowname"
@@ -281,30 +313,107 @@ function renderAddAcctAssets(assets){
     // NFT serials: two of the same collection are otherwise indistinguishable in a
     // list (same reasoning as PLAYER-MODAL3 on the player modal's rows). Skipped when
     // the name IS the id — an un-enriched NFT would otherwise print it twice.
-    if(String(id).includes("#") && !labelEl.textContent.startsWith(String(id).split("#")[0])){
+    const idTrailer = () => {
+      if(row.querySelector(".addacct-rowid")) return
+      if(!String(id).includes("#") || labelEl.textContent.startsWith(String(id).split("#")[0])) return
       const [tok, ser] = String(id).split("#")
       const idl = document.createElement("span")
       idl.className = "addacct-rowid"
       idl.textContent = tok + " #" + ser
       row.appendChild(idl)
     }
+    idTrailer()
 
     // The whole row is the hit target, not just the 16px eye.
     row.onclick = () => row.querySelector(".kvis")?.click()
-    box.appendChild(row)
 
     // async symbol/name — same cache the game fills, so repeat visits are instant
-    if(net && typeof enrichAsset === "function" && typeof getAssetMeta === "function" && !getAssetMeta(id)){
-      enrichAsset(net, id, assets[id]).then(e => {
-        window.assetDisplayCache ||= {}
-        window.assetDisplayCache[id] = e.meta
-        labelEl.textContent = display(id)
-        row.dataset.assetName = e.meta?.token_class?.name || ""
-      }).catch(() => {})
-    } else if(typeof getAssetMeta === "function" && getAssetMeta(id)){
-      row.dataset.assetName = getAssetMeta(id)?.token_class?.name || ""
+    if(typeof getAssetMeta === "function" && getAssetMeta(id)) row.dataset.assetName = getAssetMeta(id)?.token_class?.name || ""
+    enrichLater(row, id, meta => {
+      labelEl.textContent = display(id)
+      row.dataset.assetName = meta?.token_class?.name || ""
+      if(!row.querySelector(".addacct-thumb")){ const im = thumbEl(id); if(im) row.insertBefore(im, labelEl) }
+      idTrailer()
+    })
+    return row
+  }
+
+  const makeGroup = (tokenId, ids) => {
+    const g = document.createElement("div")
+    g.className = "addacct-group"
+    g.dataset.tokenId = tokenId
+    const head = document.createElement("div")
+    head.className = "addacct-row addacct-grouphead"
+    const body = document.createElement("div")
+    body.className = "addacct-groupbody"
+    body.hidden = true
+    const more = document.createElement("button")
+    more.type = "button"
+    more.className = "addacct-link addacct-groupmore"
+    let built = 0
+    const buildMore = () => {
+      ids.slice(built, built + ADDACCT_PAGE).forEach(id => body.insertBefore(makeRow(id), more))
+      built = Math.min(ids.length, built + ADDACCT_PAGE)
+      g._paint()
     }
+    more.onclick = e => { e.stopPropagation(); buildMore() }
+    body.appendChild(more)
+    const eye = katomiaVisToggle(false, on => {
+      ids.forEach(id => on ? addAcctSel.add(id) : addAcctSel.delete(id))
+      addAcctPaintSel()
+      addAcctShowHow(null)
+    })
+    head.appendChild(eye)
+    const thumbSlot = document.createElement("span")
+    thumbSlot.className = "addacct-groupthumb"
+    head.appendChild(thumbSlot)
+    const labelEl = document.createElement("span")
+    labelEl.className = "addacct-rowname"
+    head.appendChild(labelEl)
+    const sub = document.createElement("span")
+    sub.className = "addacct-rowid"
+    head.appendChild(sub)
+    head.onclick = e => {
+      if(e.target.closest(".kvis")) return
+      body.hidden = !body.hidden
+      if(!body.hidden && !built) buildMore()
+      g._paint()
+    }
+    g.append(head, body)
+    g._name = () => (typeof getAssetMeta === "function" && getAssetMeta(ids[0])?.token_class?.name) || tokenId
+    g._paint = () => {
+      const on = ids.filter(id => addAcctSel.has(id)).length
+      labelEl.textContent = (body.hidden ? "▸ " : "▾ ") + g._name() + " · " + ids.length + " NFTs"
+      sub.textContent = on + " of " + ids.length + " chosen"
+      head.classList.toggle("addacct-row--off", !on)
+      eye._kvisPaint?.(on > 0)
+      if(!thumbSlot.firstChild){ const im = thumbEl(ids[0]); if(im) thumbSlot.appendChild(im) }
+      more.hidden = built >= ids.length
+      more.textContent = `more (${ids.length - built} left)`
+    }
+    enrichLater(head, ids[0], () => g._paint())   // one serial's metadata names and pictures the lot
+    g._paint()
+    return g
+  }
+
+  const byTok = new Map()
+  addAcctList.forEach(id => {
+    if(!String(id).includes("#")) return
+    const t = String(id).split("#")[0]
+    if(!byTok.has(t)) byTok.set(t, [])
+    byTok.get(t).push(id)
   })
+  const items = []
+  const grouped = new Set()
+  byTok.forEach((ids, t) => {
+    if(ids.length < ADDACCT_GROUP_MIN) return
+    ids.sort((a, b) => serialNo(a) - serialNo(b))
+    ids.forEach(id => grouped.add(id))
+    items.push({ group: t, ids, name: (typeof getAssetMeta === "function" && getAssetMeta(ids[0])?.token_class?.name) || t })
+  })
+  addAcctList.forEach(id => { if(!grouped.has(id)) items.push({ id, name: display(id) }) })
+  items.sort((a, b) => cmp(a.name, b.name))
+  items.forEach(it => box.appendChild(it.group ? makeGroup(it.group, it.ids) : makeRow(it.id)))
 }
 
 // ADDACCT-LIST1: the button says what it is about to do, and the number moves as you
@@ -339,7 +448,8 @@ function addAcctSelectAll(on){
   addAcctShowHow(null)
 }
 function addAcctPaintSel(){
-  document.querySelectorAll("#addAcctAssets .addacct-row").forEach(r => {
+  document.querySelectorAll("#addAcctAssets .addacct-group").forEach(g => g._paint?.())   // B95-NFTPILE1 R2
+  document.querySelectorAll("#addAcctAssets .addacct-row[data-asset-id]").forEach(r => {
     const on = addAcctSel.has(r.dataset.assetId)
     r.classList.toggle("addacct-row--off", !on)
     r.querySelector(".kvis")?._kvisPaint?.(on)

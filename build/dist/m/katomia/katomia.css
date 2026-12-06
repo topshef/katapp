@@ -3710,6 +3710,12 @@ body[data-trading-mode="orderBook"] .ktabs.mode-order{ display:none; }
 .addacct-row--off .addacct-rowname{ text-decoration:line-through; text-decoration-color:rgba(0,0,0,.3); }
 .addacct-thumb{ width:22px; height:22px; border-radius:4px; object-fit:cover; flex:0 0 auto; }
 .addacct-rowname{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* B95-NFTPILE1 R2: a collection is one row over its serials (closed until tapped) */
+.addacct-grouphead .addacct-rowname{ font-weight:600; }
+.addacct-groupthumb{ display:inline-flex; flex:0 0 auto; }
+.addacct-groupbody{ display:flex; flex-direction:column; padding-left:18px; }
+.addacct-groupbody[hidden], .addacct-groupmore[hidden]{ display:none; }
+.addacct-groupmore{ align-self:flex-start; margin:4px 6px; }
 .addacct-rowid{ font-size:11px; color:#8a8f98; flex:0 0 auto; }
 .addacct-assets{ max-height:46vh; overflow-y:auto; }
 .addacct-actions{ display:flex; gap:8px; align-items:center; justify-content:center; }

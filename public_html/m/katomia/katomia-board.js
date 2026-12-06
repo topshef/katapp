@@ -4435,6 +4435,18 @@ function boardOrganicApply(cx, cy, W, H, oval){
       // glide-from special case)
       const gPrev = _boardChipPrevPos.get(b.ident.replace(/\|s#(\d+)$/, "|g#$1"))
       if(gPrev && gPrev.lx != null){ b.x = gPrev.lx; b.y = gPrev.ly; return }
+      // B95-NFTPILE1 R2 (owner, Monty B99: "the way in which they jump in and out is kind of a
+      // bit confusing … that stack kind of unrolling and animating to position"): a serial
+      // opened out of its collection starts ON the stack and the sim carries it to its place.
+      // b.unroll keeps it out of the off-screen wave pre-settle below, so the move is seen.
+      if(b.el.dataset.foldOf){
+        const stack = _boardSimBodies.get(b.zoneKey + "|" + b.el.dataset.foldOf + "#*|s#1")
+        if(stack && stack.x != null){
+          const j = boardHash01(b.ident) - 0.5
+          b.x = stack.x + j * 6; b.y = stack.y + j * 6; b.unroll = true
+          return
+        }
+      }
       // shelves: straight to the shelf target (no origin story to animate)
       if(b.tx != null){ b.x = b.tx; b.y = b.ty; return }
       // organic: hash-jittered spot in the anchor disk — the collision pass
@@ -4458,7 +4470,7 @@ function boardOrganicApply(cx, cy, W, H, oval){
       // now buys UNgoverned pre-settle ticks so it unwinds before first paint;
       // 1-2 fresh chips keep the old 3 ticks (a single arrival's push stays
       // visible motion, per the physics model's "every push is visible").
-      const wave = fresh.filter(b => !b.inner).length
+      const wave = fresh.filter(b => !b.inner && !b.unroll).length
       // >6: only a real wave unwinds off-screen (paint-once-settled); small
       // bursts (a donor's 3 offers landing in one broadcast) glide governed
       if(wave > 6){
@@ -9316,7 +9328,7 @@ function boardStorePlan(account, mine, reservedByAccount){
     if(!shown){ rest.push({ kind: "group", tokenId: t, ids: grp, open: false }); return }
     // an OPEN collection is what the viewer just asked to see, so the cap never cuts it
     pinned.push({ kind: "group", tokenId: t, ids: grp, open: true })
-    grp.slice(0, shown).forEach(s => pinned.push({ kind: "asset", assetId: s, amount: account.assets[s] }))
+    grp.slice(0, shown).forEach(s => pinned.push({ kind: "asset", assetId: s, amount: account.assets[s], of: t }))
     if(shown < grp.length) pinned.push({ kind: "more", tokenId: t, left: grp.length - shown, list: shown >= BOARD_GROUP_MAXOPEN })
   })
   const room = Math.max(4, boardStoreCap() - pinned.length)
@@ -9338,18 +9350,25 @@ function boardStoreFoldChip(account, p){
     const name = meta?.token_class?.name || p.tokenId
     // the collection's picture is its first serial's (serials of one collection usually
     // share their metadata; on 0.0.10987 every collection does)
-    el = makeAssetEl({ text: `${name} ×${p.ids.length}`, assetId: first,
+    // B95-NFTPILE1 R2 (owner, Monty B99): "×100 … I don't even know what that is anymore". The
+    // name alone on the face, and the count on the stack's corner badge: "×100" read as an
+    // amount of one token. The chip is drawn as a STACK OF CARDS (CSS .board-fold--stack: "like
+    // a stack of cards … don't copy [HashPack's icon] exactly, but the idea … that it's a stack").
+    el = makeAssetEl({ text: name, assetId: first,
       ownerAccountId: account.id, ownerPlayerId: account.playerId, clickable: true })
     el.dataset.assetId = p.tokenId + "#*"   // its own sim identity, never the first serial's
     el.dataset.foldToken = p.tokenId
-    el.classList.add("board-fold")
+    el.classList.add("board-fold", "board-fold--stack")
     if(p.open) el.classList.add("board-fold--open")
-    if(el.classList.contains("thumb-only")){
-      const n = document.createElement("span")
-      n.className = "board-fold-n"
-      n.textContent = "×" + p.ids.length
-      el.appendChild(n)
-    }
+    const n = document.createElement("span")
+    n.className = "board-fold-n"
+    n.textContent = p.ids.length
+    el.appendChild(n)
+    // "I can't move the group around though … we should be able to move the collection around
+    // independently": the same fenced arrange drag as any chip you can't offer. Its place is
+    // kept like any arranged chip's (its sim identity is tokenId#*, stable across paints).
+    boardTouchDrag(el, { arrangeOnly: true })
+    boardFoldHover(el, account.id, p.tokenId)
     boardTip(el, p.open ? `${name}: ${p.ids.length} serials. Tap to fold them back into one chip`
                         : `${name}: ${p.ids.length} serials of ${p.tokenId}. Tap to show them`)
     el.onclick = e => {
@@ -9358,7 +9377,10 @@ function boardStoreFoldChip(account, p){
       ;[..._boardGroupOpen.keys()].forEach(k => { if(k.startsWith(account.id + "|")) _boardGroupOpen.delete(k) })
       if(!p.open) _boardGroupOpen.set(key, BOARD_GROUP_PAGE)
       boardDiag("board:fold", { token: p.tokenId, open: !p.open, n: p.ids.length })
-      render()
+      // folding: the serials fly back into the stack first ("they can jump back in"); opening:
+      // they unroll out of it (the sim spawns them on the stack, see boardSimApply)
+      if(p.open) boardFoldInto(account.id, p.tokenId, () => render())
+      else render()
       // serials in a folded collection are not enriched until shown (enrichAccountAssets)
       if(!p.open && typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
     }
@@ -9391,6 +9413,62 @@ function boardStoreFoldChip(account, p){
   ringTint(el, account.playerId)
   if((ring13() || susan4() || carousel()) && account.mode === "lock") el.classList.add("board-lockdim")
   return el
+}
+
+// B95-NFTPILE1 R2 — folding back: each open serial (and its "+8 more") flies into the stack and
+// fades, then the board repaints folded. Transform only: the sim paints left/top, so the two
+// never fight. Skipped for reduced motion.
+function boardFoldInto(accountId, tokenId, done){
+  const own = `[data-owner-account="${CSS.escape(accountId)}"]`
+  const stack = document.querySelector(`.board-chip.board-fold[data-fold-token="${CSS.escape(tokenId)}"]${own}`)
+  const kids = [...document.querySelectorAll(`.board-chip[data-fold-of="${CSS.escape(tokenId)}"]${own}, .board-chip.board-fold--more[data-asset-id="${CSS.escape(tokenId)}#more"]${own}`)]
+  let reduce = false
+  try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches } catch {}
+  boardFoldLinks(null)
+  if(!stack || !kids.length || reduce){ done(); return }
+  const s = stack.getBoundingClientRect()
+  kids.forEach(k => {
+    const r = k.getBoundingClientRect()
+    k.style.pointerEvents = "none"
+    k.style.transition = "transform .24s ease-in, opacity .24s ease-in"
+    k.style.transform = `translate(${s.left + s.width / 2 - (r.left + r.width / 2)}px, ${s.top + s.height / 2 - (r.top + r.height / 2)}px) scale(.35)`
+    k.style.opacity = "0"
+  })
+  setTimeout(done, 250)
+}
+
+// B95-NFTPILE1 R2 (owner, Monty B99): "when you hover on one of them … it links them all up …
+// a faint line connecting them all together". Hover the stack or any of its open serials and
+// faint lines run from the stack to each. Hover devices only (a tap on touch opens/folds). One
+// overlay SVG, redrawn each frame while hovered because the sim may still be moving the chips.
+let _boardFoldLinkRaf = 0
+function boardFoldLinks(q){
+  cancelAnimationFrame(_boardFoldLinkRaf)
+  let svg = document.getElementById("boardFoldLinks")
+  if(!q){ svg?.remove(); return }
+  if(!svg){
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    svg.id = "boardFoldLinks"
+    svg.setAttribute("aria-hidden", "true")
+    document.body.appendChild(svg)
+  }
+  const draw = () => {
+    const own = `[data-owner-account="${CSS.escape(q.accountId)}"]`
+    const stack = document.querySelector(`.board-chip.board-fold[data-fold-token="${CSS.escape(q.tokenId)}"]${own}`)
+    const kids = [...document.querySelectorAll(`.board-chip[data-fold-of="${CSS.escape(q.tokenId)}"]${own}`)]
+    if(!stack || !kids.length || !document.body.contains(svg)){ svg.remove(); return }
+    const c = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    const [sx, sy] = c(stack)
+    svg.innerHTML = kids.map(k => { const [x, y] = c(k); return `<line x1="${sx}" y1="${sy}" x2="${x}" y2="${y}"/>` }).join("")
+    svg.style.setProperty("--own", stack.style.getPropertyValue("--own") || "#7c4dff")
+    _boardFoldLinkRaf = requestAnimationFrame(draw)
+  }
+  draw()
+}
+function boardFoldHover(el, accountId, tokenId){
+  if(!boardCanHover()) return
+  el.addEventListener("mouseenter", () => boardFoldLinks({ accountId, tokenId }))
+  el.addEventListener("mouseleave", () => boardFoldLinks(null))
 }
 
 // enrichAccountAssets asks this before fetching one asset's metadata. A serial folded away in
@@ -9563,6 +9641,11 @@ function boardStoreChips(account, container, reservedByAccount){
     // Class + tooltip only: nothing here may change the chip's height (bandFull).
     if(slice.priced && window.KTICKETS && typeof tktMarkStoreChip === "function")
       tktMarkStoreChip(el, account, assetId)
+    // B95-NFTPILE1 R2: a serial unrolled from its collection's stack
+    if(p.of){
+      el.dataset.foldOf = p.of
+      boardFoldHover(el, account.id, p.of)
+    }
     container.appendChild(el)
     })
   })
@@ -10149,7 +10232,8 @@ function boardAssetGroupEl(list, tokenId){
     // collection whose serials share their metadata, as 0.0.10987's all do)
     const meta = first && typeof getAssetMeta === "function" ? getAssetMeta(first.dataset.assetId) : null
     const name = meta?.token_class?.name || tokenId
-    label.textContent = (body.hidden ? "▸ " : "▾ ") + name + " ×" + rs.length
+    // "Name · 100 NFTs", not "Name ×100": a count of things, not an amount of one (Monty B99)
+    label.textContent = (body.hidden ? "▸ " : "▾ ") + name + " · " + rs.length + " NFTs"
     const sub = document.createElement("span")
     sub.className = "board-playercard-assetid"
     sub.textContent = list._self ? `${on} of ${rs.length} shown` : tokenId
