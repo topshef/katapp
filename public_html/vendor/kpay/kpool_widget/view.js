@@ -535,6 +535,25 @@ const SIGN_REASON = {
 		})
 		container.addEventListener('mouseleave', clearAssetHl)
 
+		// LOOK4 (owner, Monty B104): pointing at BEFORE or AFTER, or at either half of any card,
+		// marks that side on the container, and the CSS lights that half of every card and of the
+		// legend together (Look panel: "Pointing at before or after"; 'Nothing' draws no change).
+		// Touch has no hover, so a tap on a legend half shows it for a moment instead.
+		const sideOf = el => el?.closest?.('.txpreview-before, .txcard-send') ? 'before'
+			: el?.closest?.('.txpreview-after, .txcard-receive') ? 'after' : null
+		const setSide = side => { if (side) container.dataset.kpHover = side; else delete container.dataset.kpHover }
+		let tapSide = 0
+		container.addEventListener('pointerover', e => {
+			if (e.pointerType === 'touch') return
+			const side = sideOf(e.target)
+			if (side !== (container.dataset.kpHover || null)) setSide(side)
+		})
+		container.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') setSide(null) })
+		container.addEventListener('pointerdown', e => {
+			if (e.pointerType !== 'touch' || !e.target.closest?.('.txpreview-half')) return
+			setSide(sideOf(e.target)); clearTimeout(tapSide); tapSide = setTimeout(() => setSide(null), 900)
+		})
+
 		// SIGNSCROLL1 (feedback 7aed40c0, 2026-09-05): "when the user expands a card, allow
 		// the full card to scroll into view cleanly." A card near the bottom of the modal
 		// grows downwards into space the viewport doesn't have, so the detail you just asked
@@ -3009,27 +3028,17 @@ export function injectTxReadCSS() {
 		     --kp-bf-ink / --kp-af-ink    the BEFORE / AFTER legend lettering
 		     --kp-bf-edge / --kp-af-edge  a 3px bar: under each legend half, along the top of each card half
 		   Variants (Look panel, "Before and after"):
-		     neutral   grey shades (the default so far)
-		     sandsky   warm sand before, sky blue after, with Legacy's opposite-leaning texture.
-		               Sky for "after" agrees with the blue line that lands there; neither hue is a
-		               status colour here (green, red, amber are).
-		     columns   the two tints run as two continuous columns from the legend down behind every
-		               card, gaps included, so each half visibly belongs to its column. No frame.
-		     accent    grey halves, each with a sand or sky bar that matches the bar under its legend half
+		     neutral   grey shades (the default)
 		     texture   grey halves with Legacy's texture in grey: the link by shape alone
-		     trader    grey shades, with red amounts going out and green coming in */
+		     trader    grey shades, with red amounts going out and green coming in
+		   LOOK3 also tried sand and sky, two columns and coloured edges; owner, Monty B104: ruled
+		   out ("quite muddy"), so gone. Their variables (--kp-*-edge, --kp-col-*) went with them.
+		   LOOK4 (below) links the halves to the legend by pointing instead. */
 		.txcard-dir { display:none; font-variant-numeric:tabular-nums; margin-right:-2px; }
 		body:not([data-kp-halves="legacy"]) .txcard-dir { display:inline; }
 
 		body:not([data-kp-halves="legacy"]) { --kp-head:#eef0f3; --kp-head-line:#e2e5e9; --kp-split:#e6e9ee;
-			--kp-bf:#fbfaf9; --kp-af:#f3f6fa; --kp-bf-ink:#5f6b7a; --kp-af-ink:#5f6b7a; --kp-bf-edge:transparent; --kp-af-edge:transparent;
-			--kp-col-bf:transparent; --kp-col-af:transparent; }
-		body[data-kp-halves="sandsky"] { --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0;
-			--kp-bf:repeating-linear-gradient(45deg, rgba(150,110,60,.075) 0 3px, transparent 3px 6px), #faf3e8;
-			--kp-af:repeating-linear-gradient(135deg, rgba(50,110,180,.075) 0 3px, transparent 3px 6px), #ecf3fb; }
-		body[data-kp-halves="columns"] { --kp-bf:transparent; --kp-af:transparent; --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0;
-			--kp-col-bf:#f7f0e6; --kp-col-af:#e9f1fa; --kp-split:transparent; }
-		body[data-kp-halves="accent"] { --kp-bf-ink:#8a6a43; --kp-af-ink:#2d64a0; --kp-bf-edge:#d2b48c; --kp-af-edge:#7ea7d8; }
+			--kp-bf:#fbfaf9; --kp-af:#f3f6fa; --kp-bf-ink:#5f6b7a; --kp-af-ink:#5f6b7a; }
 		body[data-kp-halves="texture"] {
 			--kp-bf:repeating-linear-gradient(45deg, rgba(60,70,90,.065) 0 3px, transparent 3px 6px), #fbfaf9;
 			--kp-af:repeating-linear-gradient(135deg, rgba(60,70,90,.065) 0 3px, transparent 3px 6px), #f3f6fa; }
@@ -3048,16 +3057,10 @@ export function injectTxReadCSS() {
 		body:not([data-kp-halves="legacy"]) .txpreview-after:active,
 		body:not([data-kp-halves="legacy"]) .txpreview-after.txpreview-half--tapped { background:var(--kp-af); }
 		body:not([data-kp-halves="legacy"]) .txcard-receive { border-left:1px solid var(--kp-split); }
-		body:not([data-kp-halves="legacy"]) .txcard-send { box-shadow:inset 0 3px 0 var(--kp-bf-edge); }
-		body:not([data-kp-halves="legacy"]) .txcard-receive { box-shadow:inset 0 3px 0 var(--kp-af-edge); }
-		body:not([data-kp-halves="legacy"]) .txpreview-before { color:var(--kp-bf-ink); box-shadow:inset 0 -3px 0 var(--kp-bf-edge); }
-		body:not([data-kp-halves="legacy"]) .txpreview-after { color:var(--kp-af-ink); box-shadow:inset 0 -3px 0 var(--kp-af-edge); }
+		body:not([data-kp-halves="legacy"]) .txpreview-before { color:var(--kp-bf-ink); }
+		body:not([data-kp-halves="legacy"]) .txpreview-after { color:var(--kp-af-ink); }
 		body:not([data-kp-halves="legacy"]) .txpreview-half { font-size:14px; letter-spacing:.14em; padding:11px 10px; }
 		body:not([data-kp-halves="legacy"]) .txpreview-before::after { content:"  →"; letter-spacing:0; }
-		/* columns: the tint lives on the cards' container, and the cards let it through below
-		   their header band; one hard split at 50%, which is where every card's halves divide */
-		body[data-kp-halves="columns"] .txcards { background:linear-gradient(90deg, var(--kp-col-bf) 50%, var(--kp-col-af) 50%); border-radius:10px; }
-		body[data-kp-halves="columns"] .txcard, body[data-kp-halves="columns"] .txcards-preview { background:transparent; }
 		/* Trader: the amount itself red going out and green coming in. Ghost chips (not yet
 		   arrived, or already left) stay grey: the colour is for the movement, not the record. */
 		body[data-kp-halves="trader"] .txcard-send .txcard-chip:not(.txcard-chip-ghost):not(.txcard-chip--fee) { color:#b42318; }
@@ -3092,6 +3095,37 @@ export function injectTxReadCSS() {
 		body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border:2px solid #9aa3af; }
 		body[data-kp-contrast="hi"] .txcard-acct, body[data-kp-contrast="hi"] .txcard-sign, body[data-kp-contrast="hi"] .txcard-chip-ghost { color:#374151; }
 
+		/* LOOK4 (owner, Monty B104, 6 Dec 2026): point at BEFORE or AFTER (or at either half of any
+		   card) and that half of EVERY card, and of the legend, changes together, so the columns read
+		   as connected without a frame: "you hover here, you get more pinstripe … and they all become
+		   like that". view.js sets .txcards[data-kp-hover="before"|"after"]; a tap on a phone sets it
+		   for a moment. Not a border, because the card border is the signing status. Each half gets
+		   an overlay (::before) that fades in. On the cards it sits below the chips (z 2) and the
+		   trail (z 1), so the drawn lines still pass over it; on the legend it sits under the label.
+		     pinstripe  fine stripes in that half's own lean (before 45°, after 135°)
+		     wash       a soft inner shade
+		     dim        no overlay: the OTHER side fades back instead
+		     outline    a dashed line just inside the half, unlike the solid signing ring */
+		body:not([data-kp-link="none"]) .txcard-col { position:relative; }
+		body:not([data-kp-link="none"]) .txpreview-half { position:relative; z-index:0; }
+		body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before {
+			content:""; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .18s ease; z-index:0; }
+		body:not([data-kp-link="none"]) .txpreview-half::before { z-index:-1; }
+		.txcards[data-kp-hover="before"] .txcard-send::before, .txcards[data-kp-hover="before"] .txpreview-before::before,
+		.txcards[data-kp-hover="after"] .txcard-receive::before, .txcards[data-kp-hover="after"] .txpreview-after::before { opacity:1; }
+		body[data-kp-link="pinstripe"] .txcard-send::before, body[data-kp-link="pinstripe"] .txpreview-before::before {
+			background:repeating-linear-gradient(45deg, rgba(60,70,90,.16) 0 1px, transparent 1px 4px); }
+		body[data-kp-link="pinstripe"] .txcard-receive::before, body[data-kp-link="pinstripe"] .txpreview-after::before {
+			background:repeating-linear-gradient(135deg, rgba(60,70,90,.16) 0 1px, transparent 1px 4px); }
+		body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
+			background:rgba(60,80,120,.05); box-shadow:inset 0 0 18px rgba(60,80,120,.13); }
+		body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before {
+			inset:4px; border:1.5px dashed rgba(60,70,90,.38); border-radius:7px; }
+		body[data-kp-link="dim"] .txcard-col > *, body[data-kp-link="dim"] .txpreview-half { transition:opacity .18s ease; }
+		body[data-kp-link="dim"] .txcards[data-kp-hover="before"] .txcard-receive > *, body[data-kp-link="dim"] .txcards[data-kp-hover="before"] .txpreview-after,
+		body[data-kp-link="dim"] .txcards[data-kp-hover="after"] .txcard-send > *, body[data-kp-link="dim"] .txcards[data-kp-hover="after"] .txpreview-before { opacity:.3; }
+		@media (prefers-reduced-motion: reduce) { body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before { transition:none; } }
+
 		/* HEADHOVER1 kept: the header band still lightens on hover in the new looks */
 		@media (hover: hover) {
 			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#e5e8ec; }
@@ -3106,12 +3140,6 @@ export function injectTxReadCSS() {
 		@media (prefers-color-scheme: dark) {
 			body:not([data-kp-halves="legacy"]) { --kp-head:#2a2f37; --kp-head-line:rgba(255,255,255,.07); --kp-split:rgba(255,255,255,.07);
 				--kp-bf:#1f2329; --kp-af:#20262e; --kp-bf-ink:#a3adbb; --kp-af-ink:#a3adbb; }
-			body[data-kp-halves="sandsky"] { --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6;
-				--kp-bf:repeating-linear-gradient(45deg, rgba(230,190,130,.06) 0 3px, transparent 3px 6px), #29241d;
-				--kp-af:repeating-linear-gradient(135deg, rgba(130,175,235,.07) 0 3px, transparent 3px 6px), #1a2431; }
-			body[data-kp-halves="columns"] { --kp-bf:transparent; --kp-af:transparent; --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6;
-				--kp-col-bf:#27221c; --kp-col-af:#1a2330; --kp-split:transparent; }
-			body[data-kp-halves="accent"] { --kp-bf-ink:#cdb08a; --kp-af-ink:#8fb6e6; --kp-bf-edge:#a8875f; --kp-af-edge:#5f8cc4; }
 			body[data-kp-halves="texture"] {
 				--kp-bf:repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 3px, transparent 3px 6px), #1f2329;
 				--kp-af:repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 3px, transparent 3px 6px), #20262e; }
@@ -3134,6 +3162,13 @@ export function injectTxReadCSS() {
 			body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#7b8594; }
 			body[data-kp-contrast="hi"] .txcard-acct, body[data-kp-contrast="hi"] .txcard-sign, body[data-kp-contrast="hi"] .txcard-chip-ghost { color:#dbe2ec; }
 			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#323842; }
+			body[data-kp-link="pinstripe"] .txcard-send::before, body[data-kp-link="pinstripe"] .txpreview-before::before {
+				background:repeating-linear-gradient(45deg, rgba(255,255,255,.11) 0 1px, transparent 1px 4px); }
+			body[data-kp-link="pinstripe"] .txcard-receive::before, body[data-kp-link="pinstripe"] .txpreview-after::before {
+				background:repeating-linear-gradient(135deg, rgba(255,255,255,.11) 0 1px, transparent 1px 4px); }
+			body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
+				background:rgba(150,180,230,.05); box-shadow:inset 0 0 18px rgba(150,180,230,.12); }
+			body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before { border-color:rgba(255,255,255,.32); }
 		}
 
 

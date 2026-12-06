@@ -6,17 +6,21 @@
 // behind nerd mode" so the whole thing can be deployed and played with "without creating noise".
 // Review and options: https://claude.ai/artifact/2Sq3QhR6rsapSTpEopdeme
 //
-// Everything here is cosmetic. Three settings, each a data-* attribute on <body> so the CSS in
+// Everything here is cosmetic. Four settings, each a data-* attribute on <body> so the CSS in
 // view.js (LOOK1) and the trail in txflow.js can follow them live, without a re-render:
 //   data-kp-line    chev | arc | still | crayon   how a transfer travels from before to after
-//   data-kp-halves  neutral | sandsky | columns | accent | texture | trader | legacy
+//   data-kp-halves  neutral | texture | trader | legacy
 //                                                 how the before and after halves are drawn
 //   data-kp-ground  open | glass | tinge          what sits behind the account cards
 //                   (LOOK3: the grey tray is gone, owner 6 Dec 2026: "too fussy")
+//   data-kp-link    none | pinstripe | wash | dim | outline
+//                                                 what pointing at BEFORE or AFTER does to that
+//                                                 half of every card (LOOK4, view.js)
 // plus data-kp-contrast="hi" for the Calm preset. Body-scoped for the same reason nerd mode is.
 //
 // Saved per browser in localStorage (kpool.look.v1): { preset } or { preset:'custom', line,
-// halves, ground }. Nothing leaves the device. A missing or broken value means Everyday.
+// halves, ground, link }. Nothing leaves the device. A missing or broken value means Everyday,
+// and a value no longer offered (sandsky, columns, accent, tray) falls back to Everyday's.
 
 import { tip } from './utils.js'
 
@@ -36,14 +40,24 @@ export const PRESETS = [
 
 export const SETTINGS = [
 	{ key: 'line', name: 'The line', opts: [['chev', 'Arc with chevrons'], ['arc', 'Arc'], ['still', 'Still arc (no motion)'], ['crayon', 'Dotted line (legacy)']] },
-	// LOOK3 (owner, 6 Dec 2026): ways to tie each card's halves to the BEFORE / AFTER legend
-	// without a frame ("different shades of grey … a bit dull"), to try out; see view.js LOOK3.
-	{ key: 'halves', name: 'Before and after', opts: [['neutral', 'Grey shades, − and +'], ['sandsky', 'Sand and sky (trial)'], ['columns', 'Two columns (trial)'], ['accent', 'Coloured edges (trial)'], ['texture', 'Grey texture (trial)'], ['trader', 'Trader colours'], ['legacy', 'Red and green (legacy)']] },
+	// LOOK3 offered four ways to tie each card's halves to the BEFORE / AFTER legend. Owner, Monty
+	// B104 (6 Dec 2026): "rule out sand and sky … rule out two columns … quite muddy … coloured
+	// edges, get rid of that as well"; grey texture "is interesting … it links to what I had before,
+	// but without the colouring … leave that in for reference". Trader and Legacy stay.
+	{ key: 'halves', name: 'Before and after', opts: [['neutral', 'Grey shades, − and +'], ['texture', 'Grey texture'], ['trader', 'Trader colours'], ['legacy', 'Red and green (legacy)']] },
+	// LOOK4, the owner's idea in B104: "when you hover on before or after … the texture just
+	// changes subtly … more pinstripe … and they all become more pinstripe in that column, so you
+	// get a visual connection". Not a border: "we've already got a border around the account that
+	// represents the signing status". Plus "a couple more … other effects … it's all just
+	// experimentation". On a phone a tap on BEFORE or AFTER shows it for a moment.
+	{ key: 'link', name: 'Pointing at before or after', opts: [['none', 'Nothing'], ['pinstripe', 'Pinstripes on that side (trial)'], ['wash', 'Shade that side (trial)'], ['dim', 'Fade the other side (trial)'], ['outline', 'Dashed outline on that side (trial)']] },
 	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
 ]
 
 const DEFAULT = PRESETS[0]
 const OK = Object.fromEntries(SETTINGS.map(s => [s.key, s.opts.map(o => o[0])]))
+// a preset sets every setting; link is 'none' unless the preset names one
+const fromPreset = p => ({ preset: p.id, line: p.line, halves: p.halves, ground: p.ground, link: p.link || 'none', contrast: p.contrast || '' })
 
 const isNerd = () => {
 	try { return document.body.classList.contains('nerd') || localStorage.getItem('katomia.nerd.v1') === '1' } catch { return false }
@@ -54,13 +68,14 @@ function read() {
 	try { saved = JSON.parse(localStorage.getItem(KEY) || 'null') } catch {}
 	if (saved?.preset && saved.preset !== 'custom') {
 		const p = PRESETS.find(x => x.id === saved.preset)
-		if (p) return { preset: p.id, line: p.line, halves: p.halves, ground: p.ground, contrast: p.contrast || '' }
+		if (p) return fromPreset(p)
 	}
 	if (saved?.preset === 'custom') {
-		const pick = k => OK[k].includes(saved[k]) ? saved[k] : DEFAULT[k]
-		return { preset: 'custom', line: pick('line'), halves: pick('halves'), ground: pick('ground'), contrast: '' }
+		const def = fromPreset(DEFAULT)
+		const pick = k => OK[k].includes(saved[k]) ? saved[k] : def[k]
+		return { preset: 'custom', line: pick('line'), halves: pick('halves'), ground: pick('ground'), link: pick('link'), contrast: '' }
 	}
-	return { preset: DEFAULT.id, line: DEFAULT.line, halves: DEFAULT.halves, ground: DEFAULT.ground, contrast: '' }
+	return fromPreset(DEFAULT)
 }
 
 let current = null
@@ -73,13 +88,14 @@ export function applyLook(look = getLook()) {
 	b.dataset.kpLine = look.line
 	b.dataset.kpHalves = look.halves
 	b.dataset.kpGround = look.ground
+	b.dataset.kpLink = look.link || 'none'
 	if (look.contrast) b.dataset.kpContrast = look.contrast
 	else delete b.dataset.kpContrast
 	return look
 }
 
 export function setLook(look) {
-	const save = look.preset === 'custom' ? { preset: 'custom', line: look.line, halves: look.halves, ground: look.ground } : { preset: look.preset }
+	const save = look.preset === 'custom' ? { preset: 'custom', line: look.line, halves: look.halves, ground: look.ground, link: look.link } : { preset: look.preset }
 	try { localStorage.setItem(KEY, JSON.stringify(save)) } catch {}
 	applyLook(look)
 	// view.js listens and redraws a settled flow, so a line change shows at once
@@ -225,7 +241,7 @@ function renderPanel(close) {
 		let next
 		if (t.name === 'kplook-preset') {
 			if (t.value === 'custom') next = { ...getLook(), preset: 'custom', contrast: '' }
-			else { const x = PRESETS.find(y => y.id === t.value); next = { preset: x.id, line: x.line, halves: x.halves, ground: x.ground, contrast: x.contrast || '' } }
+			else next = fromPreset(PRESETS.find(y => y.id === t.value))
 		} else if (t.dataset.key) {
 			next = { ...getLook(), preset: 'custom', contrast: '', [t.dataset.key]: t.value }
 		}
@@ -235,7 +251,7 @@ function renderPanel(close) {
 	const foot = document.createElement('div'); foot.className = 'kplook-foot'
 	const note = document.createElement('span'); note.textContent = 'Remembered on this device.'
 	const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'Default'
-	reset.onclick = () => { const d = { preset: DEFAULT.id, line: DEFAULT.line, halves: DEFAULT.halves, ground: DEFAULT.ground, contrast: '' }; setLook(d); sync(d) }
+	reset.onclick = () => { const d = fromPreset(DEFAULT); setLook(d); sync(d) }
 	foot.append(note, reset)
 	p.appendChild(foot)
 	return p
