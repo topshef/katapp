@@ -320,6 +320,14 @@ body{ background-color: rgb(24, 26, 28); color: rgb(202, 202, 202); }
          MENU-SPEC1: not on Home itself — "selecting home when you're on the home page does
          nothing". From a circle it leaves the circle; your accounts stay seated. -->
     <a class="app-menu-item" href="/">🏠 Home</a>
+            <!-- S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026, on the communal t-prop board: "we need a
+         button in Katomia just to do like new circle … without [all] the options"). One tap
+         makes a circle with the basic form's defaults (unlisted, default theme) and lands on
+         its board. The network is the one you're on: this circle's, or the Home choice
+         (the click handler in the MENU-NET1 script adds it). The options form is still the
+         Home page's "Create your own" button; Back from the new board lands on it. -->
+    <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
+       title="Make a new circle now, with the usual settings">➕ New circle</a>
             <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
            places (Home, Circles) → this-circle controls (View, Settings, Host options)
@@ -554,6 +562,18 @@ window.katomiaNet = (() => {
     pickTimer = setTimeout(() => { b.classList.remove("is-picked"); window.katomiaMenu?.close() }, reduced ? 150 : 320)
     switchTo(want)   // NAV-WALL1: a real switch goes through the warning
   })
+  // S13-NEWCIRCLE1: ➕ New circle makes it on the network you're on — inside a circle that
+  // circle's own (as the read-only row shows), elsewhere the Home choice. Set on the link at
+  // click time so the menu item stays a plain link (middle-click, no JS) that falls back to
+  // the create page's own default (testnet).
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[data-menu-newcircle]")
+    if(!a) return
+    const here = window.__katomiaNetwork || (typeof gameMeta !== "undefined" && gameMeta?.network) || ""
+    const u = new URL(a.getAttribute("href"), location.href)
+    u.searchParams.set("network", here || get())
+    a.href = u.pathname + u.search
+  }, true)
   document.addEventListener("DOMContentLoaded", paint)
 
   // ── NAV-WALL1 (owner 2026-11-10, navigation pass part 2: "if you switch networks, you should get that

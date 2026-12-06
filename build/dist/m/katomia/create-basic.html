@@ -157,6 +157,9 @@ h3{
 .form.skin-basic .field-visibility{ order:3; }
 .form.skin-basic .create-btn{ order:4; align-self:flex-start; }
 .form.skin-basic .status{ order:5; }
+/* S13-NEWCIRCLE1: the quick path shows only the "Creating your circle…" line */
+.form.is-quick > :not(.status){ display:none !important; }
+.form.is-quick .status{ font-size:18px; color:#555; padding:24px 0; }
 .form.skin-basic .net-playnet{ display:none; }
 
 </style>
@@ -367,7 +370,7 @@ body{ background-color: rgb(23, 23, 23); }
          MENU-SPEC1: not on Home itself — "selecting home when you're on the home page does
          nothing". From a circle it leaves the circle; your accounts stay seated. -->
     <a class="app-menu-item" href="/">🏠 Home</a>
-            <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
+                <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
          proposal-only index, labelled with the configured term. 🏛️ Markets kept the
          bank emoji and the word "markets" — both wrong once the product calls these
          circles — so it moves behind nerd mode as the raw, unfiltered grid.
@@ -608,6 +611,18 @@ window.katomiaNet = (() => {
     pickTimer = setTimeout(() => { b.classList.remove("is-picked"); window.katomiaMenu?.close() }, reduced ? 150 : 320)
     switchTo(want)   // NAV-WALL1: a real switch goes through the warning
   })
+  // S13-NEWCIRCLE1: ➕ New circle makes it on the network you're on — inside a circle that
+  // circle's own (as the read-only row shows), elsewhere the Home choice. Set on the link at
+  // click time so the menu item stays a plain link (middle-click, no JS) that falls back to
+  // the create page's own default (testnet).
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[data-menu-newcircle]")
+    if(!a) return
+    const here = window.__katomiaNetwork || (typeof gameMeta !== "undefined" && gameMeta?.network) || ""
+    const u = new URL(a.getAttribute("href"), location.href)
+    u.searchParams.set("network", here || get())
+    a.href = u.pathname + u.search
+  }, true)
   document.addEventListener("DOMContentLoaded", paint)
 
   // ── NAV-WALL1 (owner 2026-11-10, navigation pass part 2: "if you switch networks, you should get that
@@ -1553,6 +1568,14 @@ window.katomiaNet = (() => {
    title="Copies a URL that reopens this form with everything prefilled — save it as a template for future circles.">🔗 Copy this setup as a template link</a></div>
 
 <div class="status" id="status"></div>
+<script>
+// S13-NEWCIRCLE1: in the browser, not PHP — the page is rendered once at build time, so only
+// the browser sees ?quick=1. Runs before first paint: the form never flashes.
+if(new URLSearchParams(location.search).get("quick") === "1"){
+  document.currentScript.parentElement.classList.add("is-quick")
+  document.getElementById("status").textContent = "Creating your circle…"
+}
+</script>
 
 </div>
 
@@ -1826,6 +1849,7 @@ status.textContent = `${KTERMS.One} created. Redirecting...`
 // ENTRY-CREATEBASIC1: land on the BOARD (the default view) with ?created=1 so
 // board.php can toast the share-this-link hint. Snag fix (user 2026-08-19): the
 // FULL form used to land on the legacy game.php view — both skins go to the board now.
+window.__kCreated = true   // S13-NEWCIRCLE1: the quick path checks this
 window.location.href = "./board/" + id + "?created=1"
 
 }
@@ -1887,6 +1911,17 @@ function jwkXToHex(x){
 // BELOW this inline script, so calling it here at parse time would hit a ReferenceError —
 // which is precisely why the original read localStorage directly and silently gave up.
 window.addEventListener("load", () => { defaultAdminAccount() })
+
+// S13-NEWCIRCLE1: ?quick=1 — create straight away. The URL loses quick=1 first, so Back from
+// the new board lands on this form with its options rather than making another circle.
+if(new URLSearchParams(location.search).get("quick") === "1"){
+  const qs = new URLSearchParams(location.search); qs.delete("quick")
+  history.replaceState(null, "", location.pathname + "?" + qs.toString())
+  window.addEventListener("load", async () => {
+    try { await createBtn.onclick() } catch(e){ console.error(e) }
+    if(!window.__kCreated) document.querySelector(".form")?.classList.remove("is-quick")   // failed: show the form and its status
+  })
+}
 
 // BOARD-PLAYERCOLOR1 addendum (feedback 3172c7ca): live theme wheel beside the 🎨
 // dropdown — a 7-slice pie of the selected pack ("six or seven … so it's not too

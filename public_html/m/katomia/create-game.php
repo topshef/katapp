@@ -11,6 +11,10 @@ require_once __DIR__ . '/site-config.php';
 // term ({one} = circle) — title, name label, button, statuses. Same vocabulary
 // parameter every other page uses (ENTRY-CIRCLES1, site-config.php).
 $skinBasic = ($_GET['skin'] ?? '') === 'basic';
+// S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026): ?quick=1 is the ☰ "➕ New circle" — no form,
+// just "Creating…", using exactly what the form would send untouched (the basic skin's
+// defaults, plus any prefill params such as network). If it fails, the form appears.
+// Handled in the browser (scripts by #status and at the end), as the build renders this once.
 $T = katomiaTerms();
 ?>
 <!DOCTYPE html>
@@ -173,6 +177,9 @@ h3{
 .form.skin-basic .field-visibility{ order:3; }
 .form.skin-basic .create-btn{ order:4; align-self:flex-start; }
 .form.skin-basic .status{ order:5; }
+/* S13-NEWCIRCLE1: the quick path shows only the "Creating your circle…" line */
+.form.is-quick > :not(.status){ display:none !important; }
+.form.is-quick .status{ font-size:18px; color:#555; padding:24px 0; }
 .form.skin-basic .net-playnet{ display:none; }
 
 </style>
@@ -194,6 +201,9 @@ body{ background-color: rgb(23, 23, 23); }
 
 <?php
   // HEADER-UNIFY: shared banner/hamburger + profile modal, same as every page.
+  // S13-NEWCIRCLE1: names this page so the ☰ leaves out ➕ New circle here (it would skip the
+  // very form you're looking at).
+  if (!defined('KATOMIA_PAGE')) define('KATOMIA_PAGE', 'create');
   require __DIR__ . '/header.php';
   require __DIR__ . '/profile-modal.php';
 ?>
@@ -410,6 +420,15 @@ body{ background-color: rgb(23, 23, 23); }
    title="Copies a URL that reopens this form with everything prefilled — save it as a template for future <?= htmlspecialchars($T['many'], ENT_QUOTES, 'UTF-8') ?>.">🔗 Copy this setup as a template link</a></div>
 
 <div class="status" id="status"></div>
+<script>
+// S13-NEWCIRCLE1: in the browser, not PHP — the page is rendered once at build time, so only
+// the browser sees ?quick=1. Runs before first paint: the form never flashes.
+if(new URLSearchParams(location.search).get("quick") === "1"){
+  document.currentScript.parentElement.classList.add("is-quick")
+  document.getElementById("status").textContent = <?= json_encode('Creating your ' . $T['one'] . '…', JSON_UNESCAPED_UNICODE) ?>
+
+}
+</script>
 
 </div>
 
@@ -683,6 +702,7 @@ status.textContent = `${KTERMS.One} created. Redirecting...`
 // ENTRY-CREATEBASIC1: land on the BOARD (the default view) with ?created=1 so
 // board.php can toast the share-this-link hint. Snag fix (user 2026-08-19): the
 // FULL form used to land on the legacy game.php view — both skins go to the board now.
+window.__kCreated = true   // S13-NEWCIRCLE1: the quick path checks this
 window.location.href = "./board/" + id + "?created=1"
 
 }
@@ -744,6 +764,17 @@ function jwkXToHex(x){
 // BELOW this inline script, so calling it here at parse time would hit a ReferenceError —
 // which is precisely why the original read localStorage directly and silently gave up.
 window.addEventListener("load", () => { defaultAdminAccount() })
+
+// S13-NEWCIRCLE1: ?quick=1 — create straight away. The URL loses quick=1 first, so Back from
+// the new board lands on this form with its options rather than making another circle.
+if(new URLSearchParams(location.search).get("quick") === "1"){
+  const qs = new URLSearchParams(location.search); qs.delete("quick")
+  history.replaceState(null, "", location.pathname + "?" + qs.toString())
+  window.addEventListener("load", async () => {
+    try { await createBtn.onclick() } catch(e){ console.error(e) }
+    if(!window.__kCreated) document.querySelector(".form")?.classList.remove("is-quick")   // failed: show the form and its status
+  })
+}
 
 // BOARD-PLAYERCOLOR1 addendum (feedback 3172c7ca): live theme wheel beside the 🎨
 // dropdown — a 7-slice pie of the selected pack ("six or seven … so it's not too

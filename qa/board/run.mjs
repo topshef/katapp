@@ -26,6 +26,8 @@ const server = createServer((req, res) => {
   // scenario can load /board/<id> exactly as lab1 serves it — no ?game= to lean on.
   // ROOT-MOVE1: at the hostname root, as the router serves it; a file the bundle lacks at the
   // root is looked up under m/katomia/, like the router's fetch fallback.
+  // S13-NEWCIRCLE1: /create?skin=basic → create-basic.html, as build/router.js maps it
+  if (p === '/create') p = new URL(req.url, 'http://x').searchParams.get('skin') === 'basic' ? '/create-basic.html' : '/create.html'
   p = p.replace(/^\/(game|board)\/[^/.]+\/?$/, '/$1.html').replace(/^\/(?:game|board)\/([^/]+\.[^/]+)$/, '/$1')
   const read = q => { const f = join(DIST, q); if (!f.startsWith(DIST)) throw 0; return readFileSync(f) }
   let body, file = p; try { body = read(p) } catch { try { file = '/m/katomia' + p; body = read(file) } catch { res.writeHead(404); return res.end() } }
@@ -462,7 +464,7 @@ console.log('12. MENU-VIEW1: one 👁 View group on the board — screen views, 
     const closedTop = await page.evaluate(() => Math.round(_boardSimEnv?.safeTop || 0))
     await page.click('#appMenuBtn'); await page.waitForTimeout(300)
     const a = await look(page)
-    ok(a.top.join('|') === '🏠 Home|👁View▸|👤 You|💬 Send feedback', 'the board ☰ reads Home, View, You (and Send feedback) — no ⚙ Settings, no Circles', JSON.stringify(a.top))
+    ok(a.top.join('|') === '🏠 Home|➕ New circle|👁View▸|👤 You|💬 Send feedback', 'the board ☰ reads Home, New circle (S13-NEWCIRCLE1), View, You (and Send feedback) — no ⚙ Settings, no Circles', JSON.stringify(a.top))
     ok(!a.viewRow && !a.layout, 'View starts collapsed', JSON.stringify(a))
     await page.click('[data-menu-group="view"] > .app-menu-grouphead'); await page.waitForTimeout(400)
     const b = await look(page)
@@ -1957,6 +1959,38 @@ console.log('WC-ANDROIDLINK3: on Android a request\'s redirect goes to hashpack:
     ok(r.length === 1 && r[0][0] === REQ && choice.href === null && !errs.length, `${label}: nothing is changed`, JSON.stringify({ r, choice, errs }))
     await ctx.close()
   }
+}
+
+console.log('25. S13-NEWCIRCLE1: ☰ ➕ New circle makes a circle in one tap on this circle\'s network, with no form; Back lands on the form')
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  let sent = null, formSeen = null
+  await page.route('**/hapi/katomia/create', async route => {
+    sent = route.request().postDataJSON()
+    // what the user sees while the create call is out: only the status line
+    formSeen = await page.evaluate(() => ({ quick: document.querySelector('.form').classList.contains('is-quick'), btn: !!document.getElementById('createBtn').offsetParent, status: document.getElementById('status').textContent }))
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, gameId: 'NEWQ1' }) })
+  })
+  await page.goto(`${BASE}/board/DEMO?demo=1`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove() })
+  await page.waitForTimeout(800)
+  const net = await page.evaluate(() => window.__katomiaNetwork || gameMeta?.network)
+  await page.click('#appMenuBtn')
+  const item = page.locator('#appMenu a[data-menu-newcircle]')
+  ok(await item.isVisible() && /New circle/.test(await item.textContent()), 'the ☰ on a board has ➕ New circle', await item.textContent().catch(() => ''))
+  await item.click()
+  await page.waitForURL(/\/board\/NEWQ1/, { timeout: 8000 }).catch(() => {})
+  ok(sent && sent.network === net && sent.visibility === 'unlisted' && sent.adminAccount, 'it creates straight away: this circle\'s network, unlisted, with your admin key', JSON.stringify({ net, sent: sent && { network: sent.network, visibility: sent.visibility, admin: !!sent.adminAccount } }))
+  ok(formSeen && formSeen.quick && !formSeen.btn && /Creating your circle/.test(formSeen.status), 'no form on the way — only "Creating your circle…"', JSON.stringify(formSeen))
+  ok(/\/board\/NEWQ1/.test(page.url()), 'lands on the new board', page.url())
+  await page.goBack({ waitUntil: 'networkidle' })
+  const back = await page.evaluate(() => ({ url: location.pathname + location.search, btn: !!document.getElementById('createBtn')?.offsetParent }))
+  ok(/^\/create\?/.test(back.url) && !/quick/.test(back.url) && back.btn, 'Back lands on the options form, not another create', JSON.stringify(back))
+  await page.click('#appMenuBtn')
+  ok(!(await page.locator('#appMenu a[data-menu-newcircle]').count()), 'the create page\'s own ☰ has no New circle')
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
 }
 
 await browser.close(); server.close()

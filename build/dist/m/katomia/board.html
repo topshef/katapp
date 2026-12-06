@@ -227,6 +227,14 @@
          MENU-SPEC1: not on Home itself — "selecting home when you're on the home page does
          nothing". From a circle it leaves the circle; your accounts stay seated. -->
     <a class="app-menu-item" href="/" title="Leaves this circle — your accounts stay seated">🏠 Home</a>
+            <!-- S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026, on the communal t-prop board: "we need a
+         button in Katomia just to do like new circle … without [all] the options"). One tap
+         makes a circle with the basic form's defaults (unlisted, default theme) and lands on
+         its board. The network is the one you're on: this circle's, or the Home choice
+         (the click handler in the MENU-NET1 script adds it). The options form is still the
+         Home page's "Create your own" button; Back from the new board lands on it. -->
+    <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
+       title="Make a new circle now, with the usual settings">➕ New circle</a>
             <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
            places (Home, Circles) → this-circle controls (View, Settings, Host options)
@@ -668,6 +676,18 @@ window.katomiaNet = (() => {
     pickTimer = setTimeout(() => { b.classList.remove("is-picked"); window.katomiaMenu?.close() }, reduced ? 150 : 320)
     switchTo(want)   // NAV-WALL1: a real switch goes through the warning
   })
+  // S13-NEWCIRCLE1: ➕ New circle makes it on the network you're on — inside a circle that
+  // circle's own (as the read-only row shows), elsewhere the Home choice. Set on the link at
+  // click time so the menu item stays a plain link (middle-click, no JS) that falls back to
+  // the create page's own default (testnet).
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[data-menu-newcircle]")
+    if(!a) return
+    const here = window.__katomiaNetwork || (typeof gameMeta !== "undefined" && gameMeta?.network) || ""
+    const u = new URL(a.getAttribute("href"), location.href)
+    u.searchParams.set("network", here || get())
+    a.href = u.pathname + u.search
+  }, true)
   document.addEventListener("DOMContentLoaded", paint)
 
   // ── NAV-WALL1 (owner 2026-11-10, navigation pass part 2: "if you switch networks, you should get that
@@ -1505,7 +1525,7 @@ window.katomiaNet = (() => {
 <script>  window.CONFIG = {
     HAPI_BASE: "api.katomia.com/hapi"
   }
-  window.KFLOW_COMMIT = "1a3a159"
+  window.KFLOW_COMMIT = "70ec08d"
 </script>
 <!-- KFLOW1: flow-fingerprint checkpoints — first, so every later script can call window.kflow -->
 <script src="kflow.js?v=1796409596"></script>
@@ -1550,7 +1570,7 @@ window.katomiaNet = (() => {
 <script src="katomia-helpers.js?v=1796409596"></script>
 <script src="katomia-places.js?v=1796409596"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
 <script src="katomia-enrich.js?v=1796409596"></script>
-<script src="katomia-network.js?v=1796412018"></script>
+<script src="katomia-network.js?v=1796555720"></script>
 <!-- KDIAG-BOARDBLIND1: board.php never loaded this, so katomiaDiagSend()
      (the self-contained /diag sender — the create-order-modal comment in this
      file explains window.kdiag from the kpool widget is lazy and NOT reliably
@@ -1563,15 +1583,15 @@ window.katomiaNet = (() => {
      katomia-board.js, whose reporters feed it and whose boardShowResult
      subscribes to it at module top level. -->
 <script src="katomia-txstatus.js?v=1796409596"></script>
-<script src="katomia-tokenready.js?v=1796409830"></script>   <!-- B78: can a receiver take this token (association, slots, KYC); result codes in plain words -->
-<script src="katomia-board.js?v=1796414107"></script>
+<script src="katomia-tokenready.js?v=1796555720"></script>   <!-- B78: can a receiver take this token (association, slots, KYC); result codes in plain words -->
+<script src="katomia-board.js?v=1796555720"></script>
 <script src="katomia-carousel.js?v=1796409596"></script> <!-- CAROUSEL1: the two-stripe skin (?skin=carousel), after the board so it sees its state -->
 <script src="katomia-tickets.js?v=1796409596"></script> <!-- PROP-TICKETS1: dark unless ?tickets=1 -->
 
 <!-- BOARD-CHAT1 (user 2026-07-30): renders state.chat — speech bubbles on the
      speaker's wedge + a glassy transcript. Must load AFTER katomia-board.js,
      which owns the _boardChatAnchors this reads. -->
-<script src="katomia-chat.js?v=1796409808"></script>
+<script src="katomia-chat.js?v=1796555720"></script>
 <!-- KNAV-SWITCH1 (owner 2026-11-10, navigation pass part 2): the header pill opens your tables on this
      network; a tap flips in place (switchGame), and every flip adds a Back step (NAV-BACK1). -->
 <script src="katomia-switcher.js?v=1796409596"></script>
