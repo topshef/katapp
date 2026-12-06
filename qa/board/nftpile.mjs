@@ -94,9 +94,19 @@ console.log('1. 2,000 serials on my store: one chip per collection, painted fast
     document.querySelector(sel).click()
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
     const first = spread()
+    // R3: opening animates on the phone too: watch the serials grow out of the stack, then settle
+    let grew = 0
+    for (let f = 0; f < 30 && !grew; f++) {
+      await new Promise(r => requestAnimationFrame(r))
+      grew = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)].filter(k => { const cs = getComputedStyle(k); return cs.transform !== 'none' && parseFloat(cs.opacity) < 0.95 }).length
+    }
     await new Promise(r => setTimeout(r, 1500))
-    return { first, later: spread() }
+    const still = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)].filter(k => getComputedStyle(k).transform !== 'none' || k.style.opacity).length
+    const st = document.querySelector(sel), cs = getComputedStyle(st)
+    return { first, later: spread(), grew, still, openLook: { badge: st.querySelector('.board-fold-n')?.textContent, shadow: cs.boxShadow, outline: cs.outlineStyle } }
   }, { sel, tok })
+  ok(unroll.grew === 8 && unroll.still === 0, `opening animates (phone): ${unroll.grew} serials grow out of the stack, then come to rest`, JSON.stringify(unroll))
+  ok(unroll.openLook.badge === '▴' && unroll.openLook.shadow === 'none' && unroll.openLook.outline === 'dashed', 'open, the stack is an emptied card: no cards behind it, a dashed edge, and ▴ to pack back up (not a thick black ring)', JSON.stringify(unroll.openLook))
   const spawned = await page.evaluate(tok => [..._boardSimBodies.values()].filter(b => b.unroll && b.el?.dataset.foldOf === tok).length, tok)
   ok(spawned === 8, `the 8 serials are born on the stack and carried out by the sim (${spawned}; on a packed phone wedge ${unroll.first}px → ${unroll.later}px)`, JSON.stringify(unroll))
   let shown = (await storeChips(page, ME)).filter(id => id.startsWith(tok + '#') && !id.endsWith('#*') && !id.endsWith('#more'))

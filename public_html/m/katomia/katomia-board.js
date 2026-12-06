@@ -9362,7 +9362,8 @@ function boardStoreFoldChip(account, p){
     if(p.open) el.classList.add("board-fold--open")
     const n = document.createElement("span")
     n.className = "board-fold-n"
-    n.textContent = p.ids.length
+    // R3: closed, the badge counts the pile; open, it is the "pack back up" handle
+    n.textContent = p.open ? "▴" : p.ids.length
     el.appendChild(n)
     // "I can't move the group around though … we should be able to move the collection around
     // independently": the same fenced arrange drag as any chip you can't offer. Its place is
@@ -9380,7 +9381,7 @@ function boardStoreFoldChip(account, p){
       // folding: the serials fly back into the stack first ("they can jump back in"); opening:
       // they unroll out of it (the sim spawns them on the stack, see boardSimApply)
       if(p.open) boardFoldInto(account.id, p.tokenId, () => render())
-      else render()
+      else boardFoldOut(account.id, p.tokenId, () => render())
       // serials in a folded collection are not enriched until shown (enrichAccountAssets)
       if(!p.open && typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
     }
@@ -9394,7 +9395,7 @@ function boardStoreFoldChip(account, p){
       e.stopPropagation()
       if(p.kind === "more" && !p.list){
         _boardGroupOpen.set(key, (_boardGroupOpen.get(key) || 0) + BOARD_GROUP_PAGE)
-        render()
+        boardFoldOut(account.id, p.tokenId, () => render())
         if(typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
       } else if(typeof boardPlayerModal === "function"){
         boardPlayerModal(account.playerId, account.id)
@@ -9435,6 +9436,39 @@ function boardFoldInto(accountId, tokenId, done){
     k.style.opacity = "0"
   })
   setTimeout(done, 250)
+}
+
+// B95-NFTPILE1 R3 (owner 2026-12-06: "when you first tap it to open it, they don't seem to
+// animate, at least not on mobile … the same animation both ways"). Opening only spawned the
+// serials on the stack and left the sim to carry them out; in a phone's crowded store band they
+// barely move, so nothing showed. Now opening is boardFoldInto played backwards: after the
+// repaint, each serial that was not on screen before starts on the stack, small and clear, and
+// slides out to wherever the sim put it (the "+8 more" chip comes out with them).
+async function boardFoldOut(accountId, tokenId, paint){
+  const own = `[data-owner-account="${CSS.escape(accountId)}"]`
+  const kidsSel = `.board-chip[data-fold-of="${CSS.escape(tokenId)}"]${own}, .board-chip.board-fold--more[data-asset-id="${CSS.escape(tokenId)}#more"]${own}`
+  const before = new Set([...document.querySelectorAll(kidsSel)].map(k => k.dataset.assetId))
+  await paint()
+  let reduce = false
+  try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches } catch {}
+  if(reduce) return
+  await new Promise(r => requestAnimationFrame(r))   // the sim's first paint has placed them
+  const stack = document.querySelector(`.board-chip.board-fold[data-fold-token="${CSS.escape(tokenId)}"]${own}`)
+  if(!stack) return
+  const s = stack.getBoundingClientRect()
+  const fresh = [...document.querySelectorAll(kidsSel)].filter(k => k.dataset.assetId === tokenId + "#more" || !before.has(k.dataset.assetId))
+  fresh.forEach((k, i) => {
+    const r = k.getBoundingClientRect()
+    k.style.transition = "none"
+    k.style.transform = `translate(${s.left + s.width / 2 - (r.left + r.width / 2)}px, ${s.top + s.height / 2 - (r.top + r.height / 2)}px) scale(.35)`
+    k.style.opacity = "0"
+    void k.offsetWidth                                  // commit the start state
+    const delay = Math.min(i, 8) * 25                   // a short ripple, like cards dealt off a pile
+    k.style.transition = `transform .32s cubic-bezier(.2,.8,.3,1) ${delay}ms, opacity .2s ease-out ${delay}ms`
+    k.style.transform = ""
+    k.style.opacity = ""
+    setTimeout(() => { if(k.style.transform === "") k.style.transition = "" }, 380 + delay)
+  })
 }
 
 // B95-NFTPILE1 R2 (owner, Monty B99): "when you hover on one of them … it links them all up …

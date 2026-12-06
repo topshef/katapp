@@ -3071,7 +3071,7 @@ body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f
   background: #1d1a12; color: #fff; box-shadow: 0 0 0 2px #fff;
   pointer-events: none;
 }
-.board-chip.board-fold--open{ outline: 2px solid currentColor; outline-offset: 2px; }
+/* (the open state's look is in the R3 block below: the black ring it had here read as "selected", not "open") */
 .board-chip.board-fold--more, .board-chip.board-fold--cap{
   background: transparent !important; border: 1px dashed rgba(0,0,0,.35) !important;
   color: #4a4535 !important; box-shadow: none !important; font-size: 12px;
@@ -3106,9 +3106,19 @@ body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f
   /* no margin: chips on the ring are placed by left/top, and a margin would draw the stack
      away from where the physics holds it (B82-PINKIND1's bug) — the shadows overhang instead */
 }
+/* R3 (owner 2026-12-06: "a thick black line around it … not an intuitive icon … a bit like the old
+   Windows folders, an icon for an open folder versus closed"). OPEN = the pile has been dealt out:
+   the cards behind it are gone, its face is a faded, hollow card with a dashed edge in the owner's
+   colour (the empty place the serials came from), and the badge says ▴, "pack them back up".
+   Closed is the full stack with its count. */
 .board-chip.board-fold--stack.board-fold--open{
-  box-shadow: 3px -3px 0 -1px #fff, 3px -3px 0 0 var(--own, #7c4dff) !important;
+  box-shadow: none !important;
+  outline: 2px dashed var(--own, #7c4dff); outline-offset: 1px;
+  background: rgba(255,255,255,.55) !important;
+  z-index: 3;   /* stays on top of the serials it dealt out, so the open state can be seen */
 }
+.board-chip.board-fold--stack.board-fold--open > :not(.board-fold-n){ opacity: .4; }
+.board-chip.board-fold--stack.board-fold--open .board-fold-n{ background: var(--own, #7c4dff); }
 .board-chip.board-fold--stack .board-fold-n{ font-variant-numeric: tabular-nums; }
 /* the faint lines that tie an open collection's serials to their stack (hover) */
 #boardFoldLinks{
