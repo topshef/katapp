@@ -1706,6 +1706,17 @@ async function render(){
       window.__boardModalHold = false
     else { window.__boardRenderPending = true; return }
   }
+  // B95-NFTPILE1: a bulk show/hide sends one message per asset and the backend broadcasts the
+  // whole board for each, so "none" on 2,000 assets was 2,000 full repaints back to back ("Done
+  // and None don't take"). While boardBurst() holds, renders collapse into one at its end.
+  if(window.__boardBurstUntil){
+    const wait = window.__boardBurstUntil - Date.now()
+    if(wait > 0){
+      if(!window.__boardBurstTimer) window.__boardBurstTimer = setTimeout(() => { window.__boardBurstTimer = 0; render() }, wait + 20)
+      return
+    }
+    window.__boardBurstUntil = 0
+  }
 
   boardCheckJustSucceeded()
   window.katomiaLockProgressReset?.()   // LOCKPROG-STALE1: once per render, never per account
@@ -9221,15 +9232,177 @@ function boardCanHover(){
 }
 function boardTip(el, text){ if(boardCanHover()) el.title = text }
 
+// ── B95-NFTPILE1 (owner, Monty B95, 2026-12-06) ───────────────────────────────
+// "I accidentally hit select all … it's slowing down Katomia … we've lost control." 0.0.10987
+// holds 2,000+ NFT serials (dozens of collections × 100). Every store asset was its own chip,
+// and the organic sim (boardSimTick) checks every chip against every other in its zone many
+// times a frame: measured in the sandbox, 2,000 chips took 4.8 s to paint and then ran at
+// 0.5 frames a second until the sim gave up, and each later broadcast paid it again.
+// So the board paints a store PLAN, not the raw asset list:
+//   · a collection with BOARD_GROUP_MIN or more serials is ONE chip ("Name ×100", the
+//     collection's picture). Tap it to show its serials, BOARD_GROUP_PAGE at a time, in
+//     number order (#3 before #29), with a "+8 more" chip; tap it again to fold. One
+//     collection per store is open at a time: opening another folds the last;
+//   · one store never paints more than boardStoreCap() chips; the rest sit behind a
+//     "+N more" chip that opens the full list. That cap is what guarantees a big store
+//     can't lock the page, whatever it holds (thousands of fungibles too).
+// The open/folded state is this tab's view only, like arranging chips: nothing is sent.
+const BOARD_GROUP_MIN = 3
+const BOARD_GROUP_PAGE = 8
+// 16 on a wide screen, 8 on a phone. 40 spilled into the chat pane and under the footer in the
+// sandbox. Fewer does not stop the felt's edge spill in a small wedge (five accounts on a 390px
+// phone put a chip off-screen at 6 as at 16: the sim's own layout, separate from this item), so
+// the cap is set for what a person can scan, not to cure that. A function, so a rotated phone
+// follows.
+// window.__boardStoreCap: QA only (qa/board run.mjs §19 crowds a store on purpose to test how
+// a crowd packs, which the cap would otherwise stop forming)
+const boardStoreCap = () => window.__boardStoreCap || ((window.innerWidth || 1000) < 700 ? 8 : 16)
+// an open collection shows at most this many serials on the felt; past it, "more" opens the
+// player card's list, which pages through any number without touching the board
+const BOARD_GROUP_MAXOPEN = 12
+const _boardGroupOpen = new Map()   // "accountId|tokenId" → serials shown (absent = folded)
+
+function boardSerialNum(id){ const s = String(id).split("#")[1]; return s == null ? NaN : Number(s) }
+
+// [{kind:"asset",assetId,amount} | {kind:"group",tokenId,ids,open} | {kind:"more",tokenId,left} | {kind:"cap",left}]
+function boardStorePlan(account, mine, reservedByAccount){
+  const reserved = new Set((reservedByAccount?.[account.id] || []).map(r => r.assetId))
+  // BOARD-CURATE1 R2 (user 2026-08-06): this viewer marked it "not interested" in the player
+  // modal — HIDE means gone, not ghosted. Dropped before grouping, so a group counts only
+  // what this viewer will actually see.
+  const entries = Object.entries(account.assets || {})
+    .filter(([id]) => mine || boardCurateGet(account.id, id) !== "out")
+  const byTok = new Map()
+  entries.forEach(([id]) => {
+    if(!String(id).includes("#") || reserved.has(id)) return   // an offered serial stays its own chip
+    const t = String(id).split("#")[0]
+    if(!byTok.has(t)) byTok.set(t, [])
+    byTok.get(t).push(id)
+  })
+  const pinned = [], rest = [], done = new Set()
+  entries.forEach(([id, amount]) => {
+    const t = String(id).includes("#") ? String(id).split("#")[0] : null
+    const grp = t && !reserved.has(id) ? byTok.get(t) : null
+    if(!grp || grp.length < BOARD_GROUP_MIN){ rest.push({ kind: "asset", assetId: id, amount }); return }
+    if(done.has(t)) return
+    done.add(t)
+    grp.sort((a, b) => boardSerialNum(a) - boardSerialNum(b))
+    const shown = Math.min(grp.length, BOARD_GROUP_MAXOPEN, _boardGroupOpen.get(account.id + "|" + t) || 0)
+    if(!shown){ rest.push({ kind: "group", tokenId: t, ids: grp, open: false }); return }
+    // an OPEN collection is what the viewer just asked to see, so the cap never cuts it
+    pinned.push({ kind: "group", tokenId: t, ids: grp, open: true })
+    grp.slice(0, shown).forEach(s => pinned.push({ kind: "asset", assetId: s, amount: account.assets[s] }))
+    if(shown < grp.length) pinned.push({ kind: "more", tokenId: t, left: grp.length - shown, list: shown >= BOARD_GROUP_MAXOPEN })
+  })
+  const room = Math.max(4, boardStoreCap() - pinned.length)
+  if(rest.length <= room) return [...pinned, ...rest]
+  const kept = rest.slice(0, room - 1)
+  const left = rest.slice(room - 1).reduce((n, p) => n + (p.kind === "group" ? p.ids.length : 1), 0)
+  return [...pinned, ...kept, { kind: "cap", left }]
+}
+
+// The three chips that are not one asset: a folded/open collection, its "+8 more", and the
+// store's "+N more" overflow. Tap-only — none of them can be dragged, because none of them is
+// one thing that could be offered.
+function boardStoreFoldChip(account, p){
+  const key = account.id + "|" + (p.tokenId || "")
+  let el
+  if(p.kind === "group"){
+    const first = p.ids[0]
+    const meta = typeof getAssetMeta === "function" ? getAssetMeta(first) : null
+    const name = meta?.token_class?.name || p.tokenId
+    // the collection's picture is its first serial's (serials of one collection usually
+    // share their metadata; on 0.0.10987 every collection does)
+    el = makeAssetEl({ text: `${name} ×${p.ids.length}`, assetId: first,
+      ownerAccountId: account.id, ownerPlayerId: account.playerId, clickable: true })
+    el.dataset.assetId = p.tokenId + "#*"   // its own sim identity, never the first serial's
+    el.dataset.foldToken = p.tokenId
+    el.classList.add("board-fold")
+    if(p.open) el.classList.add("board-fold--open")
+    if(el.classList.contains("thumb-only")){
+      const n = document.createElement("span")
+      n.className = "board-fold-n"
+      n.textContent = "×" + p.ids.length
+      el.appendChild(n)
+    }
+    boardTip(el, p.open ? `${name}: ${p.ids.length} serials. Tap to fold them back into one chip`
+                        : `${name}: ${p.ids.length} serials of ${p.tokenId}. Tap to show them`)
+    el.onclick = e => {
+      e.stopPropagation()
+      // one open collection per store: opening this one folds any other of this account's
+      ;[..._boardGroupOpen.keys()].forEach(k => { if(k.startsWith(account.id + "|")) _boardGroupOpen.delete(k) })
+      if(!p.open) _boardGroupOpen.set(key, BOARD_GROUP_PAGE)
+      boardDiag("board:fold", { token: p.tokenId, open: !p.open, n: p.ids.length })
+      render()
+      // serials in a folded collection are not enriched until shown (enrichAccountAssets)
+      if(!p.open && typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
+    }
+  } else {
+    const text = p.kind === "more" ? (p.list ? `+${p.left} in list` : `+${Math.min(BOARD_GROUP_PAGE, p.left)} more`) : `+${p.left} more`
+    el = makeAssetEl({ text, assetId: (p.tokenId || "store") + "#" + p.kind,
+      ownerAccountId: account.id, ownerPlayerId: account.playerId, clickable: true })
+    el.classList.add("board-fold", "board-fold--" + p.kind)
+    boardTip(el, p.kind === "more" ? `${p.left} more serials of ${p.tokenId}` : `${p.left} more in this store. Tap for the full list`)
+    el.onclick = e => {
+      e.stopPropagation()
+      if(p.kind === "more" && !p.list){
+        _boardGroupOpen.set(key, (_boardGroupOpen.get(key) || 0) + BOARD_GROUP_PAGE)
+        render()
+        if(typeof enrichAccountAssets === "function") enrichAccountAssets().catch(() => {})
+      } else if(typeof boardPlayerModal === "function"){
+        boardPlayerModal(account.playerId, account.id)
+        // "+N in list": open the card on THIS collection, not at the top of the list
+        if(p.tokenId){
+          const g = document.querySelector(`#boardPlayerModal .board-playercard-group[data-token-id="${CSS.escape(p.tokenId)}"]`)
+          if(g && g.querySelector(".board-playercard-groupbody")?.hidden) g.querySelector(".board-playercard-grouplabel")?.click()
+          g?.scrollIntoView({ block: "start" })
+        }
+      }
+    }
+  }
+  el.classList.add("board-chip")
+  delete el.dataset.chipRole   // not an asset: QA and the flight lookups count real chips only
+  el.dataset.testid = "fold"
+  ringTint(el, account.playerId)
+  if((ring13() || susan4() || carousel()) && account.mode === "lock") el.classList.add("board-lockdim")
+  return el
+}
+
+// enrichAccountAssets asks this before fetching one asset's metadata. A serial folded away in
+// a collection chip is not on screen, so it waits until it is shown; the lowest serial is
+// fetched, because its picture is the collection chip's. 2,000 serials were 2,000 requests.
+// Serial → its place in its collection, worked out once per state object (a broadcast brings
+// a new assets object, so the WeakMap forgets on its own).
+const _boardSerialRank = new WeakMap()
+window.katomiaEnrichDefer = (account, assetId) => {
+  if(!String(assetId).includes("#") || !account?.assets) return false
+  let rank = _boardSerialRank.get(account.assets)
+  if(!rank){
+    const byTok = new Map()
+    Object.keys(account.assets).forEach(id => {
+      if(!String(id).includes("#")) return
+      const t = String(id).split("#")[0]
+      if(!byTok.has(t)) byTok.set(t, [])
+      byTok.get(t).push(id)
+    })
+    rank = new Map()
+    byTok.forEach(ids => {
+      ids.sort((a, b) => boardSerialNum(a) - boardSerialNum(b))
+      ids.forEach((id, i) => rank.set(id, { i, n: ids.length }))
+    })
+    _boardSerialRank.set(account.assets, rank)
+  }
+  const r = rank.get(assetId)
+  if(!r || r.n < BOARD_GROUP_MIN || r.i === 0) return false
+  return r.i >= Math.min(BOARD_GROUP_MAXOPEN, _boardGroupOpen.get(account.id + "|" + String(assetId).split("#")[0]) || 0)
+}
+
 function boardStoreChips(account, container, reservedByAccount){
   const mine = isMyAccount(account)
 
-  Object.entries(account.assets || {}).forEach(([assetId, amount]) => {
-    // BOARD-CURATE1 R2 (user 2026-08-06): this viewer marked it "not interested"
-    // in the player modal — HIDE means gone, not ghosted ("you don't want to see
-    // it at all on the board, not as ghosts, not as nothing"). Checked before the
-    // chip is built; the modal's ⭐/🚫/○ toggle un-hides it any time.
-    if(!mine && boardCurateGet(account.id, assetId) === "out") return
+  boardStorePlan(account, mine, reservedByAccount).forEach(p => {
+    if(p.kind !== "asset"){ container.appendChild(boardStoreFoldChip(account, p)); return }
+    const { assetId, amount } = p
     // PROP-TICKETS1 phase A2 (?tickets=1 only): a ticket promises part of this
     // stack, so the stack splits — $100 becomes $95 and a $5 wearing the stub.
     // BOTH stay solid chips: nothing has left the store (a ticket reserves
@@ -9798,16 +9971,188 @@ function boardAssetRowExpand(row, assetId, account, amount){
   row.classList.toggle("board-playercard-asset--open", !open)
 }
 
+// B95-NFTPILE1: hold the board's repaints for ms (see render()); called again it extends.
+function boardBurst(ms){
+  window.__boardBurstUntil = Math.max(window.__boardBurstUntil || 0, Date.now() + ms)
+}
+
+// B95-NFTPILE1: take many assets off the table. The backend has no batch remove, so it is
+// still one game_removeAsset each, but sent in slices that let the page breathe between them,
+// with the board's repaints held until the broadcasts have landed: one repaint, not 2,000.
+function boardRemoveAssetsFromTable(accountId, ids){
+  ids = (ids || []).filter(Boolean)
+  if(!ids.length || typeof removeAssetFromTable !== "function") return
+  const SLICE = 40
+  boardBurst(1500)
+  let i = 0
+  const step = () => {
+    ids.slice(i, i + SLICE).forEach(id => removeAssetFromTable(accountId, id))
+    i += SLICE
+    boardBurst(1500)
+    if(i < ids.length) setTimeout(step, 30)
+  }
+  step()
+}
+
+// ASSETVIS1 sorts by name; B95-NFTPILE1 sorts numbers AS numbers ("serial twenty-nine then
+// jumps to serial three"), and gathers a collection's serials under one row (boardGroupAssetRows).
+function boardRowCompare(a, b){
+  return String(a.dataset.sortName || "").localeCompare(String(b.dataset.sortName || ""), undefined, { sensitivity: "base", numeric: true })
+}
 function boardSortAssetRows(list){
-  const rows = [...list.children]
-  rows.sort((a, b) => String(a.dataset.sortName || "").localeCompare(String(b.dataset.sortName || ""), undefined, { sensitivity: "base" }))
-  rows.forEach(r => list.appendChild(r))
+  boardGroupAssetRows(list)
+  const top = [...list.children]
+  top.sort((a, b) => boardRowCompare(a.classList.contains("board-playercard-group") ? a.firstChild : a,
+                                     b.classList.contains("board-playercard-group") ? b.firstChild : b))
+  top.forEach(r => list.appendChild(r))
+}
+// Enrichment lands row by row; re-sorting 2,000 rows for each one was its own freeze.
+function boardSortAssetRowsSoon(list){
+  if(list._sortQueued) return
+  list._sortQueued = true
+  requestAnimationFrame(() => { list._sortQueued = false; boardSortAssetRows(list) })
+}
+
+// B95-NFTPILE1: fetch a row's name and picture once, when it is first seen (list._io) or its
+// collection opens. Was: every off-table row fetched as the card opened (2,000 requests), and
+// each answer re-sorted the whole list.
+function boardRowEnrichLater(row, list, assetId, amount, setText, thumbParent, thumbBefore){
+  const net = gameMeta?.network
+  if(!net || typeof enrichAsset !== "function" || typeof getAssetMeta !== "function" || getAssetMeta(assetId)) return
+  row._enrichSoon = () => {
+    if(row._enriching) return
+    row._enriching = true
+    list._io?.unobserve(row)
+    enrichAsset(net, assetId, amount).then(en => {
+      window.assetDisplayCache ||= {}
+      window.assetDisplayCache[assetId] = en.meta
+      setText(row.dataset.sortName = getAssetDisplay(assetId, amount))
+      const t = typeof getAssetThumb === "function" ? getAssetThumb(en.meta) : null
+      if(t && !row.querySelector(".board-playercard-thumb")){
+        const im = document.createElement("img")
+        im.className = "board-playercard-thumb"
+        im.src = typeof getFastThumb === "function" ? getFastThumb(t, im) : t
+        im.decoding = "async"; im.alt = ""
+        im.onerror = () => im.remove()
+        thumbParent.insertBefore(im, thumbBefore || null)
+      }
+      boardSortAssetRowsSoon(list)
+    }).catch(() => {})
+  }
+  list._io?.observe(row)
+}
+
+// B95-NFTPILE1 — the player card's list, a collection at a time. A collection with
+// BOARD_GROUP_MIN serials or more becomes one head row (picture, name, "37 of 100 shown", one
+// eye for the lot, ▸ to open) over a body that is closed until asked, then shows its serials in
+// number order, BOARD_ROWS_PAGE at a time with "more". Rows are only MOVED here, never rebuilt,
+// so every handler on them (eye, expand, show all · none · auto) keeps working; those act on
+// .board-playercard-asset anywhere in the list, which a group never hides from them.
+const BOARD_ROWS_PAGE = 50
+function boardGroupAssetRows(list){
+  const rows = [...list.querySelectorAll(".board-playercard-asset")]
+  const byTok = new Map()
+  rows.forEach(r => {
+    const id = String(r.dataset.assetId || "")
+    if(!id.includes("#")) return
+    const t = id.split("#")[0]
+    if(!byTok.has(t)) byTok.set(t, [])
+    byTok.get(t).push(r)
+  })
+  byTok.forEach((serials, t) => {
+    let g = list.querySelector(`.board-playercard-group[data-token-id="${CSS.escape(t)}"]`)
+    if(serials.length < BOARD_GROUP_MIN && !g) return
+    if(!g) g = boardAssetGroupEl(list, t)
+    const body = g.querySelector(".board-playercard-groupbody")
+    serials.sort((a, b) => boardSerialNum(a.dataset.assetId) - boardSerialNum(b.dataset.assetId))
+    serials.forEach((r, i) => {
+      body.insertBefore(r, body.lastChild)          // keep the "more" button last
+      r.classList.toggle("board-playercard-asset--paged", i >= (g._shown || BOARD_ROWS_PAGE))
+    })
+    g._paint?.()
+    if(g.parentNode !== list) list.appendChild(g)
+  })
+}
+
+function boardAssetGroupEl(list, tokenId){
+  const g = document.createElement("div")
+  g.className = "board-playercard-group"
+  g.dataset.tokenId = tokenId
+  g._shown = BOARD_ROWS_PAGE
+  const head = document.createElement("div")
+  head.className = "board-playercard-grouphead"
+  const body = document.createElement("div")
+  body.className = "board-playercard-groupbody"
+  body.hidden = true
+  const more = document.createElement("button")
+  more.type = "button"
+  more.className = "addacct-link board-playercard-groupmore"
+  more.onclick = () => { g._shown += BOARD_ROWS_PAGE; boardGroupAssetRows(list) }
+  body.appendChild(more)
+  const serialRows = () => [...body.querySelectorAll(".board-playercard-asset")]
+  // the eye for the whole collection: shown if any serial is; a tap shows all or hides all
+  const accountId = list._accountId
+  const eye = typeof katomiaVisToggle === "function" ? katomiaVisToggle(false, next => {
+    const rs = serialRows()
+    const flip = rs.filter(r => r.classList.contains("board-playercard-asset--hidden") === next)
+    flip.forEach(r => { r.classList.toggle("board-playercard-asset--hidden", !next); r.querySelector(".kvis")?._kvisPaint?.(next) })
+    const ids = flip.map(r => r.dataset.assetId)
+    if(next){ boardBurst(1500); if(typeof addAssetsToTable === "function") addAssetsToTable(accountId, ids) }
+    else boardRemoveAssetsFromTable(accountId, ids)
+    g._paint()
+  }) : null
+  if(eye && list._self) head.appendChild(eye)
+  const thumbSlot = document.createElement("span")
+  thumbSlot.className = "board-playercard-groupthumb"
+  head.appendChild(thumbSlot)
+  const label = document.createElement("button")
+  label.type = "button"
+  label.className = "board-playercard-assetbtn board-playercard-grouplabel"
+  label.onclick = () => {
+    body.hidden = !body.hidden
+    g.classList.toggle("board-playercard-group--open", !body.hidden)
+    if(!body.hidden) serialRows().forEach(r => r._enrichSoon?.())
+    g._paint()
+  }
+  head.appendChild(label)
+  g.append(head, body)
+  g._paint = () => {
+    const rs = serialRows()
+    const on = rs.filter(r => !r.classList.contains("board-playercard-asset--hidden")).length
+    const first = rs[0]
+    // the name and picture are the first serial's once it has them (one picture for a
+    // collection whose serials share their metadata, as 0.0.10987's all do)
+    const meta = first && typeof getAssetMeta === "function" ? getAssetMeta(first.dataset.assetId) : null
+    const name = meta?.token_class?.name || tokenId
+    label.textContent = (body.hidden ? "▸ " : "▾ ") + name + " ×" + rs.length
+    const sub = document.createElement("span")
+    sub.className = "board-playercard-assetid"
+    sub.textContent = list._self ? `${on} of ${rs.length} shown` : tokenId
+    label.appendChild(sub)
+    head.dataset.sortName = name
+    eye?._kvisPaint?.(on > 0)
+    const t = meta && typeof getAssetThumb === "function" ? getAssetThumb(meta) : null
+    if(t && !thumbSlot.firstChild){
+      const im = document.createElement("img")
+      im.className = "board-playercard-thumb"
+      im.src = typeof getFastThumb === "function" ? getFastThumb(t, im) : t
+      im.decoding = "async"; im.alt = ""
+      im.onerror = () => im.remove()
+      thumbSlot.appendChild(im)
+    }
+    if(!meta) first?._enrichSoon?.()   // the head needs ONE serial's metadata, not all of them
+    const hiddenPaged = rs.filter(r => r.classList.contains("board-playercard-asset--paged")).length
+    more.hidden = !hiddenPaged
+    more.textContent = `more (${hiddenPaged} left)`
+  }
+  return g
 }
 
 function boardVisToggleFor(account, assetId, row){
   const onTable = !!(account.assets && assetId in account.assets)
   return katomiaVisToggle(onTable, next => {
     row.classList.toggle("board-playercard-asset--hidden", !next)
+    row.closest(".board-playercard-group")?._paint?.()   // B95-NFTPILE1: "N of M shown"
     if(next){
       if(typeof addAssetToTable === "function") addAssetToTable(account.id, assetId)
     } else {
@@ -10074,6 +10419,15 @@ function boardPlayerModal(playerId, focusAccountId = null){
     // screen, so what you see is exactly what they do.
     const list = document.createElement("div")
     list.className = "board-playercard-assets"
+    list._accountId = account.id   // B95-NFTPILE1: a collection's eye acts for this account
+    list._self = self
+    // B95-NFTPILE1: a row fetches its name and picture when it comes into view, not all
+    // 2,000 at once when the card opens (rows in a closed collection never come into view)
+    list._io = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => {
+      if(!e.isIntersecting) return
+      list._io.unobserve(e.target)
+      e.target._enrichSoon?.()
+    })) : null
     // BOARD-CURATE1 R4 (user 2026-09-05): "add a muted note or legend to make clear
     // this is just your view, and does not affect that player's store display for
     // other users… that info is also NOT passed on to anyone."
@@ -10125,20 +10479,25 @@ function boardPlayerModal(playerId, focusAccountId = null){
         if(!off.length) return
         const ids = off.map(r => r.dataset.assetId).filter(Boolean)
         off.forEach(r => { r.classList.remove("board-playercard-asset--hidden"); r.querySelector(".kvis")?._kvisPaint?.(true) })
+        boardBurst(1500)   // B95-NFTPILE1: the add lands as one broadcast; paint it once
         if(typeof addAssetsToTable === "function") addAssetsToTable(account.id, ids)
+        boardSortAssetRows(list)   // repaints the collections' "N of M shown"
       })
       btns.appendChild(document.createTextNode(" · "))
       // No confirm (user 2026-09-05: "we don't need an alert box to confirm show
       // none, just do it directly"). It is reversible with the show all next to it,
       // and nothing leaves the wallet — a prompt on that is friction, not safety.
       mk("none", "Take every asset off the table — your wallet is untouched", () => {
-        const on = [...list.children].filter(r => !r.classList.contains("board-playercard-asset--hidden"))
+        // B95-NFTPILE1: every row, inside a collection or not (list.children stopped at the
+        // collections), and ONE paced bulk remove instead of a send + repaint per row
+        const on = [...list.querySelectorAll(".board-playercard-asset")].filter(r => !r.classList.contains("board-playercard-asset--hidden"))
         if(!on.length) return
         on.forEach(r => {
           r.classList.add("board-playercard-asset--hidden")
           r.querySelector(".kvis")?._kvisPaint?.(false)
-          if(r.dataset.assetId && typeof removeAssetFromTable === "function") removeAssetFromTable(account.id, r.dataset.assetId)
         })
+        boardRemoveAssetsFromTable(account.id, on.map(r => r.dataset.assetId))
+        boardSortAssetRows(list)
       })
       // ASSET-AUTO1 (owner 2026-11-07: "show all, none, auto … I'm finding myself … hitting none,
       // and then manually trying to pick out the common ones. Well, the common ones are the ones
@@ -10168,7 +10527,8 @@ function boardPlayerModal(playerId, focusAccountId = null){
           })
           boardDiag("asset:auto:apply", { account: hacA, show: want.length, add: toAdd.length, remove: toRemove.length })
           if(toAdd.length && typeof addAssetsToTable === "function") addAssetsToTable(account.id, toAdd)
-          if(typeof removeAssetFromTable === "function") toRemove.forEach(id => removeAssetFromTable(account.id, id))
+          boardRemoveAssetsFromTable(account.id, toRemove)   // B95-NFTPILE1: paced, one repaint
+          boardSortAssetRows(list)
         })
       }
       // B79-REFRESH1 (owner, Monty B79): "a way to refresh the cached balances". Re-reads this
@@ -10265,6 +10625,8 @@ function boardPlayerModal(playerId, focusAccountId = null){
       txt.textContent = (typeof getAssetDisplay === "function") ? getAssetDisplay(assetId, amount) : assetId
       row.dataset.sortName = txt.textContent   // ASSETVIS1: what boardSortAssetRows orders by
       label.appendChild(txt)
+      // B95-NFTPILE1: a serial the board left folded has no metadata yet; fetch it when seen
+      boardRowEnrichLater(row, list, assetId, amount, v => { txt.textContent = v }, label, txt)
       // PLAYER-MODAL3 (user 2026-08-21): NFTs showed only thumbnail + name, so two
       // serials of the same collection were indistinguishable at a glance — "mainly
       // so that we know which serial number we're talking about when we've got
@@ -10344,30 +10706,9 @@ function boardPlayerModal(playerId, focusAccountId = null){
             sp.onclick = () => boardAssetRowExpand(r, assetId, account, amount)
             r.appendChild(sp)
 
-            // ASSETVIS1 R3: enrich the OFF-TABLE ones too. enrichAccountAssets only
-            // walks account.assets, so anything not on the table had no name, no
-            // thumbnail and nothing for the expanded row to show — fine while these
-            // lived in a collapsed "not in play" aside, wrong now they are half of
-            // your own store list. Same call the add-account list makes, so a token
-            // seen once anywhere is instant everywhere after.
-            if(net && typeof enrichAsset === "function" && typeof getAssetMeta === "function" && !getAssetMeta(assetId)){
-              enrichAsset(net, assetId, amount).then(en => {
-                window.assetDisplayCache ||= {}
-                window.assetDisplayCache[assetId] = en.meta
-                sp.textContent = r.dataset.sortName = getAssetDisplay(assetId, amount)
-                const t = (typeof getAssetThumb === "function") ? getAssetThumb(en.meta) : null
-                if(t && !r.querySelector(".board-playercard-thumb")){
-                  const im = document.createElement("img")
-                  im.className = "board-playercard-thumb"
-                  im.src = (typeof getFastThumb === "function") ? getFastThumb(t, im) : t
-                  im.decoding = "async"
-                  im.alt = ""
-                  im.onerror = () => im.remove()
-                  r.insertBefore(im, sp)
-                }
-                boardSortAssetRows(list)
-              }).catch(() => {})
-            }
+            // ASSETVIS1 R3: enrich the OFF-TABLE ones too (enrichAccountAssets only walks
+            // account.assets). B95-NFTPILE1: when the row is first seen, not all at once.
+            boardRowEnrichLater(r, list, assetId, amount, v => { sp.textContent = v }, r, sp)
             // Serial trailer only when the name is not already the id — otherwise an
             // un-enriched NFT prints its id twice in the same row.
             if(String(assetId).includes("#") && !r.dataset.sortName.startsWith(String(assetId).split("#")[0])){
@@ -11018,6 +11359,13 @@ function boardDemoApply(msg){
     }
   }
 
+
+  // B95-NFTPILE1: hide from table, as the backend's removeAsset (store only), so qa/board can
+  // drive "none" on a big store offline
+  if(msg.type === "game_removeAsset"){
+    const a = acc(msg.accountId)
+    if(a?.assets) delete a.assets[msg.assetId]
+  }
 
   if(msg.type === "game_setPref"){
     const p = state.players?.[currentPlayerId]

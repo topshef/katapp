@@ -192,6 +192,9 @@ async function enrichAccountAssets(){
 		Object.entries(account.assets || {}).forEach(([assetId, amount]) => {
 			if(window.assetDisplayCache[assetId]) return
 			if(window.assetMetaPending.has(assetId)) return
+			// B95-NFTPILE1: a serial folded into its collection's chip waits until it is shown
+			// (the board's katomiaEnrichDefer); 2,000 serials were 2,000 requests at once
+			if(window.katomiaEnrichDefer?.(account, assetId)) return
 
 			window.assetMetaPending.add(assetId)
 

@@ -905,7 +905,8 @@ console.log('19. CAROUSEL-FIT1 + SIM-NOBUNCH1: the carousel uses the full width 
     overflowing: [...document.querySelectorAll('.carousel-card .board-band')].filter(b => b.scrollHeight > b.clientHeight + 1 && getComputedStyle(b).overflowY !== 'visible').length }))
   const a = await car()
   ok(a.rows.every(r => r.fill >= 98 && r.fits && !r.arrows) && a.scrollers === 0, 'desktop: every row\'s stalls share the full width (was a fixed 260px each), no arrows when they fit, no scrolling store', JSON.stringify(a))
-  await page.evaluate(() => { const x = Object.values(state.accounts).find(q => isMyAccount(q)); for (let i = 0; i < 200; i++) x.assets['0.0.7' + (700 + i)] = 100 + i; state = JSON.parse(JSON.stringify(state)); render() }); await page.waitForTimeout(600)
+  // B95-NFTPILE1 caps a store's chips (16 here); this crowd is made on purpose, so lift the cap for it
+  await page.evaluate(() => { window.__boardStoreCap = 1000; const x = Object.values(state.accounts).find(q => isMyAccount(q)); for (let i = 0; i < 200; i++) x.assets['0.0.7' + (700 + i)] = 100 + i; state = JSON.parse(JSON.stringify(state)); render() }); await page.waitForTimeout(600)
   const b = await car()
   const cz = await page.evaluate(() => [...document.querySelectorAll('.carousel-card .board-band')].some(x => parseFloat(x.style.getPropertyValue('--cz')) > 0))
   ok(b.scrollers === 0 && cz, 'a crowded store compresses its chips (overlap) instead of growing a scrollbar', JSON.stringify({ b, cz }))
@@ -914,7 +915,7 @@ console.log('19. CAROUSEL-FIT1 + SIM-NOBUNCH1: the carousel uses the full width 
   // SIM-NOBUNCH1: a settled crowd keeps its soft spring when one chip is moved by hand
   const { page: rp, errs: rerrs } = await open('')
   await rp.setViewportSize({ width: 1278, height: 1270 })
-  await rp.evaluate(() => { boardSetView('board'); const x = Object.values(state.accounts).find(q => isMyAccount(q)); for (let i = 0; i < 24; i++) x.assets['0.0.7' + (700 + i)] = 100 + i; state = JSON.parse(JSON.stringify(state)); render() })
+  await rp.evaluate(() => { window.__boardStoreCap = 1000; boardSetView('board'); const x = Object.values(state.accounts).find(q => isMyAccount(q)); for (let i = 0; i < 24; i++) x.assets['0.0.7' + (700 + i)] = 100 + i; state = JSON.parse(JSON.stringify(state)); render() })
   await rp.waitForTimeout(6000)
   const spread = () => rp.evaluate(() => { const zk = [..._boardSimBodies.values()].find(b => b.el && b.el.dataset.assetId === '0.0.7705').zoneKey; const bs = [..._boardSimBodies.values()].filter(b => b.zoneKey === zk && b.el && !b.inner); const cx = bs.reduce((t, b) => t + b.x, 0) / bs.length, cy = bs.reduce((t, b) => t + b.y, 0) / bs.length; return bs.reduce((t, b) => t + Math.hypot(b.x - cx, b.y - cy), 0) / bs.length })
   const d0 = await spread()

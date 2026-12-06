@@ -3057,3 +3057,39 @@ body[data-signing="1"] #boardBanner[data-slug]:not([data-slug=""])::before{
 body[data-signing="1"] #boardBanner[data-net="testnet"]::before{ background: #e8731a; color: #fff; }
 body[data-signing="1"] #boardBanner[data-net="mainnet"]::before{ background: #6e3fd3; color: #fff; }
 body[data-signing="1"] #boardBanner[data-net="playnet"]::before{ background: #1f8f4e; color: #fff; }
+
+/* ── B95-NFTPILE1: a collection folded into one chip, and the store's overflow ─────────────
+   A folded collection is the collection's picture with its count on a corner badge (or, with
+   no picture yet, "Name ×100" as a text chip). An open one wears a ring so it reads as the
+   handle that folds the serials back. "+12 more" / "+N more" are quiet dashed text chips: they
+   are controls, not assets, so they must never look like something you could offer. */
+.board-chip.board-fold{ position: relative; cursor: pointer; }
+.board-chip.board-fold .board-fold-n{
+  position: absolute; right: -6px; bottom: -6px;
+  min-width: 18px; padding: 0 5px; border-radius: 9px;
+  font: 600 11px/18px system-ui, sans-serif; text-align: center;
+  background: #1d1a12; color: #fff; box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+.board-chip.board-fold--open{ outline: 2px solid currentColor; outline-offset: 2px; }
+.board-chip.board-fold--more, .board-chip.board-fold--cap{
+  background: transparent !important; border: 1px dashed rgba(0,0,0,.35) !important;
+  color: #4a4535 !important; box-shadow: none !important; font-size: 12px;
+}
+
+/* the player card: one head row per collection over its serials */
+.board-playercard-group{ display: flex; flex-direction: column; }
+.board-playercard-grouphead{
+  display: flex; align-items: center; gap: 8px; min-height: 34px; border-radius: 8px;
+}
+.board-playercard-grouphead:hover{ background: #faf7ef; }
+.board-playercard-groupthumb{ display: inline-flex; }
+.board-playercard-grouplabel{ font-weight: 600; }
+.board-playercard-groupbody{ display: flex; flex-direction: column; gap: 2px; padding-left: 18px; }
+.board-playercard-groupbody[hidden]{ display: none; }
+#boardPlayerModal .board-playercard-asset--paged{ display: none; }
+.board-playercard-groupmore{ align-self: flex-start; margin: 4px 8px; }
+.board-playercard-groupmore[hidden]{ display: none; }
+@media (prefers-color-scheme: dark){
+  .board-playercard-grouphead:hover{ background: rgba(255,255,255,.07); }
+}
