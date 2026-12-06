@@ -10,7 +10,7 @@
 // view.js (LOOK1) and the trail in txflow.js can follow them live, without a re-render:
 //   data-kp-line    chev | arc | still | crayon   how a transfer travels from before to after
 //   data-kp-halves  neutral | trader | legacy     how the before and after halves are coloured
-//   data-kp-ground  tray | glass | tinge          what sits behind the account cards
+//   data-kp-ground  open | tray | glass | tinge   what sits behind the account cards
 // plus data-kp-contrast="hi" for the Calm preset. Body-scoped for the same reason nerd mode is.
 //
 // Saved per browser in localStorage (kpool.look.v1): { preset } or { preset:'custom', line,
@@ -22,17 +22,22 @@ const KEY = 'kpool.look.v1'
 
 export const PRESETS = [
 	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'tray' },
+	// LOOK2 (owner, 6 Dec 2026, phone screenshots on lab1): the grey tray "introduced another border
+	// ring … around the before, after and the account cards … that kind of nested bordering … looks
+	// cluttered". Clean is Everyday with the cards straight on the window, as Legacy has them, to
+	// compare side by side; whichever wins becomes the default and the other can go.
+	{ id: 'clean', name: 'Clean', note: 'Everyday without the tray', line: 'chev', halves: 'neutral', ground: 'open' },
 	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'tray' },
 	{ id: 'auditor', name: 'Auditor', note: 'No motion', line: 'still', halves: 'neutral', ground: 'tray' },
 	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'tray', contrast: 'hi' },
 	{ id: 'legacy', name: 'Legacy', note: 'Red and green halves, as before', line: 'crayon', halves: 'legacy', ground: 'tinge' },
-	{ id: 'lab-glass', name: 'Lab: glassy stripes', note: 'Experimental', line: 'chev', halves: 'neutral', ground: 'glass', nerd: true },
+	{ id: 'lab-glass', name: 'Lab: glassy sheen', note: 'Experimental', line: 'chev', halves: 'neutral', ground: 'glass', nerd: true },
 ]
 
 export const SETTINGS = [
 	{ key: 'line', name: 'The line', opts: [['chev', 'Arc with chevrons'], ['arc', 'Arc'], ['still', 'Still arc (no motion)'], ['crayon', 'Dotted line (legacy)']] },
 	{ key: 'halves', name: 'Before and after', opts: [['neutral', 'Neutral, − and +'], ['trader', 'Trader colours'], ['legacy', 'Red and green (legacy)']] },
-	{ key: 'ground', name: 'Behind the accounts', opts: [['tray', 'Grey tray'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy stripes', true]] },
+	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['tray', 'Grey tray'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
 ]
 
 const DEFAULT = PRESETS[0]
@@ -100,7 +105,10 @@ function injectCSS() {
 	s.id = 'kplook-css'
 	s.textContent = `
 		.kplook-btn { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; opacity:.7; cursor:pointer; transition:background .12s, opacity .12s; }
-		.kplook-btn:hover, .kplook-btn:focus-visible, .kplook-btn[aria-expanded="true"] { opacity:1; background:color-mix(in srgb, currentColor 13%, transparent); }
+		/* hover only where there is a real pointer: a tap latches :hover on phones, which left the
+		   circle filled after the panel closed (owner's lab1 screenshots, 6 Dec 2026) */
+		.kplook-btn:focus-visible, .kplook-btn[aria-expanded="true"] { opacity:1; background:color-mix(in srgb, currentColor 13%, transparent); }
+		@media (hover: hover) { .kplook-btn:hover { opacity:1; background:color-mix(in srgb, currentColor 13%, transparent); } }
 		.kplook-btn:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
 		.txread-wrapper > .kplook-btn { position:absolute; top:0; right:34px; z-index:5; width:26px; height:26px; color:#52525b; }
 		.kplook-panel { position:fixed; z-index:2147482000; width:min(300px, calc(100vw - 24px)); max-height:min(520px, calc(100vh - 24px)); overflow:auto;

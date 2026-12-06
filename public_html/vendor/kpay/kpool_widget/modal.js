@@ -101,7 +101,8 @@ function injectModalCSS() {
 			color: inherit; opacity: .7; background: transparent; transition: background .12s, opacity .12s;
 		}
 		.kpm-head-actions .kpm-close svg { display: block; }
-		.kpm-head-actions .kpm-close:hover, .kpm-head-actions .kpm-close:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 13%, transparent); }
+		.kpm-head-actions .kpm-close:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 13%, transparent); }
+		@media (hover: hover) { .kpm-head-actions .kpm-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 13%, transparent); } }
 		.kpm-head-actions .kpm-close:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 
 		/* Nerd toggle relocated into the header (ORDERS-UI1) — the widget styles it

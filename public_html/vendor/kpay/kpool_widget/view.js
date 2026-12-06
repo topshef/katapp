@@ -3026,12 +3026,28 @@ export function injectTxReadCSS() {
 		   mid-grey panel with a soft edge, so an UNSIGNED card (hairline border, no ring) stands
 		   out as clearly as a signed one. The :not() keeps every status ring (sign pending, ready,
 		   balance short, and the settled inks) in charge of its own border and glow. */
-		body[data-kp-ground="tray"] .txcards, body[data-kp-ground="glass"] .txcards { padding:12px; border-radius:14px; }
+		body[data-kp-ground="tray"] .txcards { padding:12px; border-radius:14px; }
 		body[data-kp-ground="tray"] .txcards { background:#e8ebef; }
 		body[data-kp-ground="tray"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#cfd5dd; box-shadow:0 1px 0 rgba(16,24,40,.08); }   /* no blur: a blurred shadow would read as a status glow */
 		body[data-kp-ground="tray"] .txcards-preview { border-color:#cfd5dd; }
-		/* Glassy stripes (nerd-only lab look): frosted cards over pale diagonal stripes. */
-		body[data-kp-ground="glass"] .txcards { background:repeating-linear-gradient(100deg, rgba(255,255,255,.6) 0 22px, rgba(255,255,255,0) 22px 52px), linear-gradient(160deg, #d9e3ef, #eef1f7); }
+		/* LOOK2 open (owner, 6 Dec 2026): no tray, so no second frame around the legend and the
+		   cards: they sit straight on the window as in Legacy. The cards' own edge is a step darker
+		   than Legacy's (#d3d8df, not #e4e4e7) so an unsigned card still reads, which is what the
+		   tray was for. Status rings keep their own border (the :not()s). */
+		body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#d3d8df; }
+		body[data-kp-ground="open"] .txcards-preview { border-color:#d3d8df; }
+		/* LOOK2 glassy sheen (nerd-only lab look). Owner: "that wasn't meant to be stripes … just
+		   diagonal, almost like shininess, to give a bit of texture in the background … a background
+		   that's not completely flat", so the foreground comes forward. Three broad soft diagonal
+		   highlights, like light across glass, painted on the WHOLE window (not a tray behind the
+		   cards, which would be the nested frame again), with frosted cards in front. */
+		body[data-kp-ground="glass"] .kpm-card,
+		body[data-kp-ground="glass"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
+			background:
+				linear-gradient(118deg, rgba(255,255,255,0) 12%, rgba(255,255,255,.75) 21%, rgba(255,255,255,0) 30%),
+				linear-gradient(118deg, rgba(255,255,255,0) 47%, rgba(255,255,255,.5) 53%, rgba(255,255,255,0) 59%),
+				linear-gradient(118deg, rgba(255,255,255,0) 71%, rgba(255,255,255,.35) 75%, rgba(255,255,255,0) 80%),
+				linear-gradient(160deg, #e3e9f1 0%, #eff2f7 55%, #e6ebf2 100%); }
 		body[data-kp-ground="glass"] .txcard { background:rgba(255,255,255,.62); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
 		body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.95); box-shadow:0 2px 10px rgba(40,60,90,.10); }
 		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send { background:rgba(255,255,255,.35); }
@@ -3072,7 +3088,15 @@ export function injectTxReadCSS() {
 			body[data-kp-ground="tray"] .txcards { background:#121418; }
 			body[data-kp-ground="tray"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; box-shadow:none; }
 			body[data-kp-ground="tray"] .txcards-preview { border-color:#353c47; }
-			body[data-kp-ground="glass"] .txcards { background:repeating-linear-gradient(100deg, rgba(255,255,255,.045) 0 22px, transparent 22px 52px), linear-gradient(160deg, #141922, #1b2029); }
+			body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; }
+			body[data-kp-ground="open"] .txcards-preview { border-color:#353c47; }
+			body[data-kp-ground="glass"] .kpm-card,
+			body[data-kp-ground="glass"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
+				background:
+					linear-gradient(118deg, rgba(255,255,255,0) 12%, rgba(255,255,255,.07) 21%, rgba(255,255,255,0) 30%),
+					linear-gradient(118deg, rgba(255,255,255,0) 47%, rgba(255,255,255,.045) 53%, rgba(255,255,255,0) 59%),
+					linear-gradient(118deg, rgba(255,255,255,0) 71%, rgba(255,255,255,.03) 75%, rgba(255,255,255,0) 80%),
+					linear-gradient(160deg, #14171c 0%, #1b1f26 55%, #15181d 100%); }
 			body[data-kp-ground="glass"] .txcard { background:rgba(32,37,45,.7); }
 			body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.09); }
 			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send,
