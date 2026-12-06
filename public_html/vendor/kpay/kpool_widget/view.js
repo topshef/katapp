@@ -3081,23 +3081,8 @@ export function injectTxReadCSS() {
 		body[data-kp-ground="blue"] .kpm-card,
 		body[data-kp-ground="blue"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
 			background:linear-gradient(125deg, #f8fafd 0%, #f1f5fb 38%, #e7eef8 64%, #eef3fa 100%); }
-		/* LOOK2 glassy sheen (nerd-only lab look). Owner: "that wasn't meant to be stripes … just
-		   diagonal, almost like shininess, to give a bit of texture in the background … a background
-		   that's not completely flat", so the foreground comes forward. Three broad soft diagonal
-		   highlights, like light across glass, painted on the WHOLE window (not a tray behind the
-		   cards, which would be the nested frame again), with frosted cards in front. */
-		body[data-kp-ground="glass"] .kpm-card,
-		body[data-kp-ground="glass"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
-			background:
-				linear-gradient(118deg, rgba(255,255,255,0) 12%, rgba(255,255,255,.75) 21%, rgba(255,255,255,0) 30%),
-				linear-gradient(118deg, rgba(255,255,255,0) 47%, rgba(255,255,255,.5) 53%, rgba(255,255,255,0) 59%),
-				linear-gradient(118deg, rgba(255,255,255,0) 71%, rgba(255,255,255,.35) 75%, rgba(255,255,255,0) 80%),
-				linear-gradient(160deg, #e3e9f1 0%, #eff2f7 55%, #e6ebf2 100%); }
-		body[data-kp-ground="glass"] .txcard { background:rgba(255,255,255,.62); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
-		body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.95); box-shadow:0 2px 10px rgba(40,60,90,.10); }
-		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send { background:rgba(255,255,255,.35); }
-		body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-receive, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-receive { background:rgba(236,242,250,.45); }
-		body[data-kp-ground="glass"]:not([data-kp-halves="legacy"]) .txcard-head { background:rgba(255,255,255,.55); }
+		/* (LOOK2's glassy sheen was here; owner, Monty B111: "looks dirty … streaky … too much
+		   noise … get rid of the glass sheen". Removed in LOOK6.) */
 
 		/* Calm: stronger edges and darker quiet text, for people who find the hairlines faint. */
 		body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border:2px solid #9aa3af; }
@@ -3110,12 +3095,15 @@ export function injectTxReadCSS() {
 		   for a moment. Not a border, because the card border is the signing status. Each half gets
 		   an overlay (::before) that fades in. On the cards it sits below the chips (z 2) and the
 		   trail (z 1), so the drawn lines still pass over it; on the legend it sits under the label.
-		     wash       a soft inner shade on the side you point at
-		     light      the inverse (owner, Monty B108): both sides shaded at rest, and the side
-		                you point at lights up
-		     outline    a dashed line just inside the half, unlike the solid signing ring (Auditor)
-		   B108 also dropped pinstripe ("a bit overkill") and dim ("movement on both sides …
-		   distracts the eye"). */
+		     glow       (default, LOOK6) a soft blue light inside that half, "a lighting up of those
+		                boxes … subtle" (owner, Monty B111); blue to match the line that lands there
+		     warm       the same in a faint warm yellow (B111: "or even yellow")
+		     wash       a soft inner shade, kept to compare (B111: near, but "it's a shadow")
+		   Dropped on the way: pinstripe, dim (B108), light (the inverse: "messes up the default
+		   view") and outline ("we certainly don't need the dotted lines") (B111).
+		   And whatever the setting, pointing at either half of a card lifts the matching legend
+		   half as if you pointed at it (B111: "wherever you are … connected to after … then
+		   that after should highlight as well"); see LOOK6 below. */
 		body:not([data-kp-link="none"]) .txcard-col { position:relative; }
 		body:not([data-kp-link="none"]) .txpreview-half { position:relative; z-index:0; }
 		body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before {
@@ -3123,14 +3111,20 @@ export function injectTxReadCSS() {
 		body:not([data-kp-link="none"]) .txpreview-half::before { z-index:-1; }
 		.txcards[data-kp-hover="before"] .txcard-send::before, .txcards[data-kp-hover="before"] .txpreview-before::before,
 		.txcards[data-kp-hover="after"] .txcard-receive::before, .txcards[data-kp-hover="after"] .txpreview-after::before { opacity:1; }
-		body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before,
-		body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before {
+		body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
 			background:rgba(60,80,120,.05); box-shadow:inset 0 0 18px rgba(60,80,120,.13); }
-		body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before { opacity:1; }
-		body[data-kp-link="light"] .txcards[data-kp-hover="before"] .txcard-send::before, body[data-kp-link="light"] .txcards[data-kp-hover="before"] .txpreview-before::before,
-		body[data-kp-link="light"] .txcards[data-kp-hover="after"] .txcard-receive::before, body[data-kp-link="light"] .txcards[data-kp-hover="after"] .txpreview-after::before { opacity:0; }
-		body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before {
-			inset:4px; border:1.5px dashed rgba(60,70,90,.38); border-radius:7px; }
+		body[data-kp-link="glow"] .txcard-col::before, body[data-kp-link="glow"] .txpreview-half::before {
+			background:rgba(120,165,235,.07); box-shadow:inset 0 0 14px rgba(110,160,240,.22); }
+		body[data-kp-link="warm"] .txcard-col::before, body[data-kp-link="warm"] .txpreview-half::before {
+			background:rgba(255,214,120,.09); box-shadow:inset 0 0 14px rgba(240,185,70,.22); }
+		/* LOOK6 (owner, Monty B111): pointing anywhere in a card's after half "fills in" the AFTER
+		   legend half the way pointing at it does (HOVERSELECT1 lifts the unpicked half from .45 to
+		   full); the same for before. For every look, Legacy included: view.js always sets
+		   data-kp-hover, and only the overlays above depend on the setting. */
+		@media (hover: hover) and (pointer: fine) {
+			.txcards[data-kp-hover="before"] .txcards-preview[data-state] .txpreview-before,
+			.txcards[data-kp-hover="after"] .txcards-preview[data-state] .txpreview-after { opacity:1; }
+		}
 		@media (prefers-reduced-motion: reduce) { body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before { transition:none; } }
 
 		/* HEADHOVER1 kept: the header band still lightens on hover in the new looks */
@@ -3158,25 +3152,15 @@ export function injectTxReadCSS() {
 			body[data-kp-ground="blue"] .kpm-card,
 			body[data-kp-ground="blue"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
 				background:linear-gradient(125deg, #17191e 0%, #191e26 38%, #1c2430 64%, #181c23 100%); }
-			body[data-kp-ground="glass"] .kpm-card,
-			body[data-kp-ground="glass"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
-				background:
-					linear-gradient(118deg, rgba(255,255,255,0) 12%, rgba(255,255,255,.07) 21%, rgba(255,255,255,0) 30%),
-					linear-gradient(118deg, rgba(255,255,255,0) 47%, rgba(255,255,255,.045) 53%, rgba(255,255,255,0) 59%),
-					linear-gradient(118deg, rgba(255,255,255,0) 71%, rgba(255,255,255,.03) 75%, rgba(255,255,255,0) 80%),
-					linear-gradient(160deg, #14171c 0%, #1b1f26 55%, #15181d 100%); }
-			body[data-kp-ground="glass"] .txcard { background:rgba(32,37,45,.7); }
-			body[data-kp-ground="glass"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:rgba(255,255,255,.09); }
-			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-send, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-send,
-			body[data-kp-ground="glass"][data-kp-halves="neutral"] .txcard-receive, body[data-kp-ground="glass"][data-kp-halves="trader"] .txcard-receive { background:rgba(255,255,255,.03); }
-			body[data-kp-ground="glass"]:not([data-kp-halves="legacy"]) .txcard-head { background:rgba(255,255,255,.05); }
 			body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#7b8594; }
 			body[data-kp-contrast="hi"] .txcard-acct, body[data-kp-contrast="hi"] .txcard-sign, body[data-kp-contrast="hi"] .txcard-chip-ghost { color:#dbe2ec; }
 			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#323842; }
-			body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before,
-			body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before {
+			body[data-kp-link="glow"] .txcard-col::before, body[data-kp-link="glow"] .txpreview-half::before {
+				background:rgba(130,175,255,.07); box-shadow:inset 0 0 16px rgba(120,170,255,.24); }
+			body[data-kp-link="warm"] .txcard-col::before, body[data-kp-link="warm"] .txpreview-half::before {
+				background:rgba(255,205,110,.06); box-shadow:inset 0 0 16px rgba(240,190,90,.20); }
+			body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
 				background:rgba(150,180,230,.05); box-shadow:inset 0 0 18px rgba(150,180,230,.12); }
-			body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before { border-color:rgba(255,255,255,.32); }
 		}
 
 

@@ -11,16 +11,17 @@
 //   data-kp-line    chev | arc | still | crayon   how a transfer travels from before to after
 //   data-kp-halves  neutral | texture | trader | legacy
 //                                                 how the before and after halves are drawn
-//   data-kp-ground  open | blue | glass | tinge   what sits behind the account cards
+//   data-kp-ground  blue | open | tinge           what sits behind the account cards
 //                   (LOOK3: the grey tray is gone, owner 6 Dec 2026: "too fussy")
-//   data-kp-link    none | wash | light | outline
+//   data-kp-link    glow | warm | wash | none
 //                                                 what pointing at BEFORE or AFTER does to that
 //                                                 half of every card (LOOK4, view.js)
 // plus data-kp-contrast="hi" for the Calm preset. Body-scoped for the same reason nerd mode is.
 //
 // Saved per browser in localStorage (kpool.look.v1): { preset } or { preset:'custom', line,
 // halves, ground, link }. Nothing leaves the device. A missing or broken value means Everyday,
-// and a value no longer offered (sandsky, columns, accent, tray, pinstripe, dim) falls back to Everyday's.
+// and a value no longer offered (sandsky, columns, accent, tray, pinstripe, dim, light, outline,
+// glass, lab-glass) falls back to Everyday's.
 
 import { tip } from './utils.js'
 
@@ -30,14 +31,17 @@ export const PRESETS = [
 	// LOOK3 (owner, 6 Dec 2026): Clean "is better … get rid of the tray on all of them … clean can
 	// become the new default". So Everyday IS Clean now (cards straight on the window) and the
 	// Clean preset is gone; a saved 'clean' or 'tray' falls back to these defaults in read().
-	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'open' },
-	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'open' },
-	// Owner, Monty B108: the dashed outline "seems a bit fussy, but … for an auditor it might
-	// appeal. Maybe put [it] down [as] the auditor option for now."
-	{ id: 'auditor', name: 'Auditor', note: 'No motion, outlines', line: 'still', halves: 'neutral', ground: 'open', link: 'outline' },
-	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'open', contrast: 'hi' },
+	// LOOK6 (owner, Monty B111, 6 Dec 2026): the soft blue tinge "brings up the foreground … the
+	// blue is fairly neutral … let's stick with that. It's the default", and pointing at a side
+	// gets a subtle glow by default ("make a version of this the default … a bit more subtle …
+	// a glow … a lighting up of those boxes"). Every preset but Legacy takes both. The Lab
+	// glassy sheen is gone ("looks dirty … streaky … too much noise"), and with the dashed
+	// outline gone ("we certainly don't need the dotted lines") Auditor is just no motion again.
+	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'blue', link: 'glow' },
+	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'blue', link: 'glow' },
+	{ id: 'auditor', name: 'Auditor', note: 'No motion', line: 'still', halves: 'neutral', ground: 'blue', link: 'glow' },
+	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'blue', link: 'glow', contrast: 'hi' },
 	{ id: 'legacy', name: 'Legacy', note: 'Red and green halves, as before', line: 'crayon', halves: 'legacy', ground: 'tinge' },
-	{ id: 'lab-glass', name: 'Lab: glassy sheen', note: 'Experimental', line: 'chev', halves: 'neutral', ground: 'glass', nerd: true },
 ]
 
 export const SETTINGS = [
@@ -52,16 +56,15 @@ export const SETTINGS = [
 	// get a visual connection". Not a border: "we've already got a border around the account that
 	// represents the signing status". Plus "a couple more … other effects … it's all just
 	// experimentation". On a phone a tap on BEFORE or AFTER shows it for a moment.
-	// Owner, Monty B108 (6 Dec 2026): fade the other side "definitely no … movement on both sides
-	// … distracts the eye"; pinstripes "a bit overkill … too Paul Smith"; shade that side "pretty
-	// good … quite clear … I quite like that. But I wonder whether it should be the other way
-	// around, that it's actually dark normally, and you hover and it lights up" (so: Light up
-	// that side); dashed outline "leave … for now", and it is the Auditor preset's.
-	{ key: 'link', name: 'Pointing at before or after', opts: [['none', 'Nothing'], ['wash', 'Shade that side'], ['light', 'Light up that side (trial)'], ['outline', 'Dashed outline on that side']] },
-	// Owner, Monty B108: the window "is all quite flat … softer, like a graduated diagonal tinge
-	// across the background, but fairly subtle … possibly a neutral hue like a blue … very, very
-	// subtle". That is Soft blue tinge; the banded Glassy sheen stays in nerd mode beside it.
-	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['blue', 'Soft blue tinge (trial)'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
+	// Owner, Monty B108: fade the other side and pinstripes out; shade that side "pretty good".
+	// Monty B111: Light up that side "messes up the default view"; the dashed outline isn't
+	// needed; shade is near the favourite but "it's the fact that it's a shadow" — so a glow
+	// instead, "a bit more subtle … maybe blue … or even yellow … a lighting up of those boxes".
+	// Glow (blue) is the default, Warm glow the yellow take, Shade kept to compare.
+	{ key: 'link', name: 'Pointing at before or after', opts: [['glow', 'Glow on that side'], ['warm', 'Warm glow on that side (trial)'], ['wash', 'Shade that side'], ['none', 'Nothing']] },
+	// Owner, Monty B108: "a graduated diagonal tinge … a neutral hue like a blue … very, very
+	// subtle" (Soft blue tinge); B111: that is the default, and the glassy sheen goes.
+	{ key: 'ground', name: 'Behind the accounts', opts: [['blue', 'Soft blue tinge'], ['open', 'Nothing: plain window'], ['tinge', 'Light tinge (legacy)']] },
 ]
 
 const DEFAULT = PRESETS[0]
