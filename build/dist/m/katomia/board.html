@@ -12,8 +12,8 @@
        ENTRY-FADES1 treatment the entry pages carry; must be in <head> to arm the
        fade-in before first paint). -->
   <script src="kfade.js?v=1796409596"></script>
-  <link rel="stylesheet" href="katomia.css?v=1796564666" />
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796409596">  <link rel="stylesheet" href="katomia-board.css?v=1796564666" />
+  <link rel="stylesheet" href="katomia.css?v=1796570310" />
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796409596">  <link rel="stylesheet" href="katomia-board.css?v=1796570310" />
   <title>katomia — board</title>
 </head>
 
@@ -232,9 +232,11 @@
          makes a circle with the basic form's defaults (unlisted, default theme) and lands on
          its board. The network is the one you're on: this circle's, or the Home choice
          (the click handler in the MENU-NET1 script adds it). The options form is still the
-         Home page's "Create your own" button; Back from the new board lands on it. -->
+         Home page's "Create your own" button; Back from the new board lands on it.
+         B101 (owner: "with the usual settings — what do we mean by the usual settings?"): the
+         tooltip now says what it makes and where to change it afterwards. -->
     <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
-       title="Make a new circle now, with the usual settings">➕ New circle</a>
+       title="Make a new circle now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New circle</a>
             <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
            places (Home, Circles) → this-circle controls (View, Settings, Host options)
@@ -1051,7 +1053,7 @@ window.katomiaNet = (() => {
      the notes' popovers), so a page that already loads it is unaffected. -->
 <script src="kfeedbits.js?v=1796409596" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796563836" defer></script>
+<script src="katomia-createmodal.js?v=1796570310" defer></script>
 <script src="kchanges-log.js?v=1796409596" defer></script>
 <script src="kchanges.js?v=1796409596" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
@@ -1527,7 +1529,7 @@ window.katomiaNet = (() => {
 <script>  window.CONFIG = {
     HAPI_BASE: "api.katomia.com/hapi"
   }
-  window.KFLOW_COMMIT = "77416a9"
+  window.KFLOW_COMMIT = "9cb5447"
 </script>
 <!-- KFLOW1: flow-fingerprint checkpoints — first, so every later script can call window.kflow -->
 <script src="kflow.js?v=1796409596"></script>
@@ -1571,8 +1573,8 @@ window.katomiaNet = (() => {
 <script src="kemoji.js?v=1796409596"></script>
 <script src="katomia-helpers.js?v=1796409596"></script>
 <script src="katomia-places.js?v=1796409596"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
-<script src="katomia-enrich.js?v=1796560690"></script>
-<script src="katomia-network.js?v=1796558870"></script>
+<script src="katomia-enrich.js?v=1796562018"></script>
+<script src="katomia-network.js?v=1796555720"></script>
 <!-- KDIAG-BOARDBLIND1: board.php never loaded this, so katomiaDiagSend()
      (the self-contained /diag sender — the create-order-modal comment in this
      file explains window.kdiag from the kpool widget is lazy and NOT reliably
@@ -1585,15 +1587,15 @@ window.katomiaNet = (() => {
      katomia-board.js, whose reporters feed it and whose boardShowResult
      subscribes to it at module top level. -->
 <script src="katomia-txstatus.js?v=1796409596"></script>
-<script src="katomia-tokenready.js?v=1796558870"></script>   <!-- B78: can a receiver take this token (association, slots, KYC); result codes in plain words -->
-<script src="katomia-board.js?v=1796564666"></script>
-<script src="katomia-carousel.js?v=1796564666"></script> <!-- CAROUSEL1: the two-stripe skin (?skin=carousel), after the board so it sees its state -->
+<script src="katomia-tokenready.js?v=1796555720"></script>   <!-- B78: can a receiver take this token (association, slots, KYC); result codes in plain words -->
+<script src="katomia-board.js?v=1796570310"></script>
+<script src="katomia-carousel.js?v=1796570310"></script> <!-- CAROUSEL1: the two-stripe skin (?skin=carousel), after the board so it sees its state -->
 <script src="katomia-tickets.js?v=1796409596"></script> <!-- PROP-TICKETS1: dark unless ?tickets=1 -->
 
 <!-- BOARD-CHAT1 (user 2026-07-30): renders state.chat — speech bubbles on the
      speaker's wedge + a glassy transcript. Must load AFTER katomia-board.js,
      which owns the _boardChatAnchors this reads. -->
-<script src="katomia-chat.js?v=1796558870"></script>
+<script src="katomia-chat.js?v=1796555720"></script>
 <!-- KNAV-SWITCH1 (owner 2026-11-10, navigation pass part 2): the header pill opens your tables on this
      network; a tap flips in place (switchGame), and every flip adds a Back step (NAV-BACK1). -->
 <script src="katomia-switcher.js?v=1796409596"></script>
@@ -1613,7 +1615,7 @@ window.katomiaNet = (() => {
 <script src="katomia-profile.js?v=1796409596"></script>
 <script src="katomia-auth.js?v=1796409596"></script>
 <script src="katomia-assetauto.js?v=1796409596"></script>   <!-- ASSET-AUTO1: show all · none · auto -->
-<script src="katomia-addaccount.js?v=1796564666"></script>
+<script src="katomia-addaccount.js?v=1796570310"></script>
 
 <script>
 window.addEventListener("load", () => {

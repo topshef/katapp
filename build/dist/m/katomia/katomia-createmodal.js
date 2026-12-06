@@ -35,7 +35,9 @@
     box.className = "kcm-scrim";
     box.innerHTML =
       '<div class="kcm-dialog" role="dialog" aria-modal="true" aria-label="' + (from.textContent || "Create").replace(/[➕"<>&]/g, "").trim() + '">' +
-      '<button type="button" class="kcm-x" aria-label="Close" title="Close">✕</button>' +
+      // B101 (owner: "the X and the hover is slightly offset"): an SVG cross, centred in its
+      // circle by flex — the ✕ glyph sat on the text baseline, below the hover circle's middle.
+      '<button type="button" class="kcm-x" aria-label="Close" title="Close"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
       '<iframe class="kcm-frame" title="Create form"></iframe></div>';
     var frame = box.querySelector("iframe");
     frame.src = u.pathname + u.search;
@@ -70,8 +72,9 @@
     ".kcm-scrim{position:fixed;inset:0;z-index:10000;background:rgba(20,20,30,.35);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px 12px;box-sizing:border-box;overflow:auto;animation:kcmIn .15s ease}" +
     ".kcm-dialog{position:relative;width:100%;max-width:560px;background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.25);overflow:hidden}" +
     ".kcm-frame{display:block;width:100%;height:420px;max-height:calc(94vh - 24px);border:0;background:#fff}" +
-    ".kcm-x{position:absolute;top:10px;right:10px;z-index:1;width:34px;height:34px;border:0;border-radius:50%;background:transparent;font-size:18px;line-height:34px;color:#666;cursor:pointer;padding:0;box-shadow:none}" +
-    ".kcm-x:hover{background:#f0f0f0}" +
+    ".kcm-x{position:absolute;top:12px;right:12px;z-index:1;width:34px;height:34px;display:flex;align-items:center;justify-content:center;gap:0;border:0;border-radius:50%;background:transparent;line-height:0;color:#666;cursor:pointer;padding:0;box-shadow:none}" +
+    ".kcm-x:hover{background:#f0f0f0;border:0;color:#222}" +
+    ".kcm-x svg{display:block}" +
     "html.kcm-open{overflow:hidden}" +
     "@keyframes kcmIn{from{opacity:0}to{opacity:1}}" +
     "@media (prefers-reduced-motion: reduce){.kcm-scrim{animation:none}}";

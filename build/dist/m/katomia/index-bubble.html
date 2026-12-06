@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ENTRY-FADES1: must be in <head> — it arms the fade-IN before first paint. -->
 <script src="kfade.js?v=1796409596"></script>
-<link rel="stylesheet" href="katomia.css?v=1796564666">
+<link rel="stylesheet" href="katomia.css?v=1796570310">
 <!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
      generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
 <meta name="color-scheme" content="light dark">
@@ -423,9 +423,11 @@ body.lskin-bubble .landing-connect-btn{ color: rgb(151, 192, 233); }
          makes a circle with the basic form's defaults (unlisted, default theme) and lands on
          its board. The network is the one you're on: this circle's, or the Home choice
          (the click handler in the MENU-NET1 script adds it). The options form is still the
-         Home page's "Create your own" button; Back from the new board lands on it. -->
+         Home page's "Create your own" button; Back from the new board lands on it.
+         B101 (owner: "with the usual settings — what do we mean by the usual settings?"): the
+         tooltip now says what it makes and where to change it afterwards. -->
     <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
-       title="Make a new circle now, with the usual settings">➕ New circle</a>
+       title="Make a new circle now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New circle</a>
             <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
          proposal-only index, labelled with the configured term. 🏛️ Markets kept the
          bank emoji and the word "markets" — both wrong once the product calls these
@@ -1042,7 +1044,7 @@ window.katomiaNet = (() => {
      the notes' popovers), so a page that already loads it is unaffected. -->
 <script src="kfeedbits.js?v=1796409596" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796563836" defer></script>
+<script src="katomia-createmodal.js?v=1796570310" defer></script>
 <script src="kchanges-log.js?v=1796409596" defer></script>
 <script src="kchanges.js?v=1796409596" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->

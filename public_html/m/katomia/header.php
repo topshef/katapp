@@ -256,9 +256,11 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
          makes a circle with the basic form's defaults (unlisted, default theme) and lands on
          its board. The network is the one you're on: this circle's, or the Home choice
          (the click handler in the MENU-NET1 script adds it). The options form is still the
-         Home page's "Create your own" button; Back from the new board lands on it. -->
+         Home page's "Create your own" button; Back from the new board lands on it.
+         B101 (owner: "with the usual settings — what do we mean by the usual settings?"): the
+         tooltip now says what it makes and where to change it afterwards. -->
     <a class="app-menu-item" data-menu-newcircle href="<?= $katomiaBase ?>/create?skin=basic&amp;quick=1"
-       title="Make a new <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?> now, with the usual settings">➕ New <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?></a>
+       title="Make a new <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?> now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?></a>
     <?php endif; ?>
     <?php if (!$katomiaInCircle && $katomiaPage !== 'circles'): ?>
     <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the

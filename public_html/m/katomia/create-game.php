@@ -181,6 +181,14 @@ h3{
 .form.skin-basic .field-visibility{ order:3; }
 .form.skin-basic .create-btn{ order:4; align-self:flex-start; }
 .form.skin-basic .status{ order:5; }
+/* B101 (owner, 6 Dec 2026: "put that copy link down below … get rid of the underline … that's very
+   nineteen-nineties … just make it a hover effect"): the template link sits under Create (it is
+   an extra, not a step), plain text that only underlines on hover. The full form had it at the
+   bottom already; the basic skin's flex order had lifted it under the title. */
+.form.skin-basic .template-row{ order:6; }
+.template-row{ margin-top:14px; }
+#templateLink{ color:#7a7a7a; text-decoration:none; font-size:13px; }
+#templateLink:hover, #templateLink:focus-visible{ color:#2f6fed; text-decoration:underline; text-underline-offset:3px; }
 /* S13-NEWCIRCLE1 part 2: inside the create box */
 html.k-embed .app-banner, html.k-embed #appMenu, html.k-embed .site-footer, html.k-embed #notifications{ display:none !important; }
 html.k-embed body{ margin:0; padding:0; background:#fff; }
@@ -234,6 +242,9 @@ body{ background-color: rgb(23, 23, 23); }
        Option A palette. -->
   <div class="field">
     <label>🎨 Theme</label>
+    <!-- B101 (owner, 6 Dec 2026): keep "Theme" and this line as they are — today it IS only the
+         colours players are dealt, but the theme may grow into the circle's whole look (fonts,
+         felt, chrome), so the word stays "theme" rather than "colours". -->
     <p class="explain">Sets the colours players are dealt. More theming to come.</p>
     <!-- BOARD-PLAYERCOLOR1 addendum (feedback 3172c7ca, 2026-08-17): "illustrate that
          theme dynamically on the page … a small wheel sitting to the right of the drop
@@ -425,7 +436,7 @@ body{ background-color: rgb(23, 23, 23); }
 <button class="create-btn kbtn kbtn-green" id="createBtn">Create <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?></button>
 
 <!-- CREATE-DEEPLINK1: save this exact setup as a prefilled URL — a form template. -->
-<div class="explain" style="margin-top:12px"><a href="#" id="templateLink"
+<div class="explain template-row"><a href="#" id="templateLink"
    title="Copies a URL that reopens this form with everything prefilled — save it as a template for future <?= htmlspecialchars($T['many'], ENT_QUOTES, 'UTF-8') ?>.">🔗 Copy this setup as a template link</a></div>
 
 <div class="status" id="status"></div>
