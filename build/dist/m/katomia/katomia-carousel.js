@@ -433,10 +433,14 @@ function carouselFit(wrap){
 const CAROUSEL_CHIP_GAP = 2   // = .board-band gap
 
 function carouselPinsKey(){ return "katomiaCarouselPins:" + (typeof gameId !== "undefined" && gameId ? gameId : "demo") }
-let _carouselPins = null
+let _carouselPins = null, _carouselPinsFor = null
+// B82-PINKIND1 R3: loaded per CIRCLE, not per page — a side circle is entered without a page
+// load, and the parent's saved places must neither show there nor be saved under its key
 function carouselPins(){
-  if(!_carouselPins){
-    try { _carouselPins = JSON.parse(localStorage.getItem(carouselPinsKey()) || "{}") } catch(_){ _carouselPins = {} }
+  const key = carouselPinsKey()
+  if(!_carouselPins || _carouselPinsFor !== key){
+    try { _carouselPins = JSON.parse(localStorage.getItem(key) || "{}") } catch(_){ _carouselPins = {} }
+    _carouselPinsFor = key
   }
   return _carouselPins
 }

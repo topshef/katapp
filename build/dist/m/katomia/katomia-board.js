@@ -2919,11 +2919,35 @@ let _boardPins = null                 // ident → {lx,ly}, lazy-loaded per game
 let _boardPendingSpawns = []          // {accountId, assetId, x, y, ts} — drop points awaiting their chip
 
 function boardPinsKey(){ return "katomiaBoardPins:" + (typeof gameId !== "undefined" && gameId ? gameId : "demo") }
+// B82-PINKIND1 R3 (owner 2026-12-06, after Monty S13: COCONUT came up on the ring in the side
+// circle VLGXN6~1 straight after it was hand-placed there in the parent VLGXN6). The saved places
+// were loaded ONCE per page and kept, and a side circle (or Back to the parent) is entered without
+// a page load (SIDECIRCLE-SOFTSWAP1). Every circle names the same chips the same way
+// (p1:0.0.1879|store|<token>|s#1), so the parent's places were applied in the child and then saved
+// under the child's key too. Now the places belong to the circle they were saved in: a different
+// circle reloads its own, and boardPinsCircleCheck drops the hand-placed flags the chips carried in.
+let _boardPinsFor = null              // the key _boardPins was loaded from
 function boardPins(){
-  if(!_boardPins){
-    try { _boardPins = JSON.parse(localStorage.getItem(boardPinsKey()) || "{}") } catch { _boardPins = {} }
+  const key = boardPinsKey()
+  if(!_boardPins || _boardPinsFor !== key){
+    try { _boardPins = JSON.parse(localStorage.getItem(key) || "{}") } catch { _boardPins = {} }
+    _boardPinsFor = key
   }
   return _boardPins
+}
+// called at the top of every sim sync: on a change of circle, no chip keeps a place from the
+// one it came from (it rejoins the store flow; the new circle's own places apply as chips spawn)
+let _boardPinsCircle = null
+function boardPinsCircleCheck(){
+  const key = boardPinsKey()
+  if(_boardPinsCircle === key) return
+  const had = _boardPinsCircle
+  _boardPinsCircle = key
+  if(had === null) return             // first sync on this page: nothing carried in
+  let dropped = 0
+  _boardSimBodies.forEach(b => { if(b.pin || b.rimpin){ b.pin = false; b.rimpin = false; b.age = 0; dropped++ } })
+  _boardPendingSpawns = []
+  if(dropped) boardDiag("board:pin:circle-change", { from: had, to: key, dropped })
 }
 function boardPinsSave(){
   try {
@@ -2942,7 +2966,7 @@ function boardPinRecord(b){
   boardPinsSave()
 }
 function boardPinsClear(){
-  _boardPins = {}
+  _boardPins = {}; _boardPinsFor = boardPinsKey()
   try { localStorage.removeItem(boardPinsKey()) } catch {}
 }
 function boardNotePendingSpawn(accountId, assetId, x, y){
@@ -3931,6 +3955,7 @@ function boardShelfZone(sizes, keys, zone, inners, isBasket){
 // transform: the flight animations own el.style.transform).
 // oval ({rx, ry}, BOARD-CHIPLINE1): the rim ellipse for ghost alignment.
 function boardOrganicApply(cx, cy, W, H, oval){
+  boardPinsCircleCheck()   // B82-PINKIND1 R3: places never cross circles
   const zones = _boardOrganicZones
   _boardOrganicZones = []
   if(!zones.length){

@@ -1763,6 +1763,40 @@ console.log('B82-PINKIND1 R2: every chip, limited-edition ones included, is pain
   await page.close()
 }
 
+// ── B82-PINKIND1 R3 (Monty S13 27:41): a chip hand-placed in a circle came up in the same place in
+// its side circle (VLGXN6 → VLGXN6~1), because the in-place switch kept the parent's saved places
+// and every circle names the same chips alike. Places now belong to the circle they were saved in. ──
+console.log('B82-PINKIND1 R3: a hand-placed chip keeps its place in its own circle only, not in a side circle')
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  await page.goto(`${BASE}/board/DEMO?demo=1&skin=ring16`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove() })
+  await page.waitForTimeout(1000)
+  const r = await page.evaluate(async () => {
+    const wait = ms => new Promise(res => setTimeout(res, ms))
+    let b = null
+    _boardSimBodies.forEach(x => { if(!b && x.el && !x.inner && /^p1:0\.0\.1001\|store\|/.test(x.ident) && x.x != null) b = x })
+    if(!b) return { none: true }
+    const ident = b.ident, start = window.katomiaGameId()
+    b.pin = true; boardPinRecord(b)                      // as a hand-placement does
+    const saved = (k) => !!JSON.parse(localStorage.getItem('katomiaBoardPins:' + k) || '{}')[ident]
+    const inParent = saved(start)
+    switchGame(start + '~9'); render(); await wait(600)   // the in-place move into a side circle
+    const child = { pinned: !!_boardSimBodies.get(ident)?.pin, inMemory: !!boardPins()[ident], savedChild: saved(start + '~9'), parentKept: saved(start) }
+    boardPinRecord({ ident: 'probe|x|s#1', x: 1, y: 1 })  // any save in the child writes the child's own places
+    const childSave = { probe: !!JSON.parse(localStorage.getItem('katomiaBoardPins:' + start + '~9') || '{}')['probe|x|s#1'], leaked: saved(start + '~9') }
+    switchGame(start); render(); await wait(300)
+    return { ident, start, inParent, child, childSave, backInMemory: !!boardPins()[ident] }
+  })
+  ok(!r.none && r.inParent, 'the hand-placed chip is saved under its own circle', JSON.stringify(r))
+  ok(r.child && !r.child.pinned && !r.child.inMemory && !r.child.savedChild, 'in the side circle the chip is free: no place carried over (the VLGXN6~1 COCONUT)', JSON.stringify(r.child))
+  ok(r.child?.parentKept && r.childSave?.probe && !r.childSave?.leaked, 'the parent keeps its places, and the side circle saves only its own', JSON.stringify(r.childSave))
+  ok(r.backInMemory, 'back in the parent, its saved places are read again', JSON.stringify(r))
+  ok(!errs.length, 'no page errors', errs.join(' | '))
+  await page.close()
+}
+
 // ── TOAST-LOOK1 + HUB-COUNTFIT1 + CAROUSEL-GLASS1 + MENU-GROUPIDLE1 (owner 2026-11-07, UX pass) ──
 console.log('UX pass: toasts, the hub countdown, the carousel\'s glass bars, the menu folding after a while')
 {
