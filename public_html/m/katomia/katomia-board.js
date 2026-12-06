@@ -2344,8 +2344,14 @@ function renderRingBoard(root){
       boardDropTarget(wrap, account)
       // drag feedback used to be the box's .drag-over outline; the wrap spans
       // the whole board so outline it can't — light the account's wedge instead
-      wrap.addEventListener("dragenter", () => wedge.classList.add("drag-over"))
-      wrap.addEventListener("dragleave", () => wedge.classList.remove("drag-over"))
+      // B95-NFTPILE1 R5 (owner, Monty B109: "if I move these around … the background flashes … it
+      // seems to trigger when you go over the boundary of a chip … it should only highlight when you
+      // drag a chip from one account to another"). This pair lit the wedge on EVERY dragenter, the
+      // drag's own account included, and unlit it on every dragleave, and crossing a chip fires both:
+      // a strobe in your own space. Now, as the dragover cue below already does: never the account
+      // being dragged from, and a leave only counts when the pointer has left this layer.
+      wrap.addEventListener("dragenter", () => { if(!boardIsDragSource(account)) wedge.classList.add("drag-over") })
+      wrap.addEventListener("dragleave", e => { if(!(e.relatedTarget && wrap.contains(e.relatedTarget))) wedge.classList.remove("drag-over") })
       wrap.addEventListener("drop", () => wedge.classList.remove("drag-over"))
       // party collapse/expand: chips fade with their segment's weight (the
       // wedge closes over them; BOARD-PHYSICS1 — the sim's walls follow the

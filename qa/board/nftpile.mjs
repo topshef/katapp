@@ -21,6 +21,8 @@
 //      stack is drawn where the physics holds it and a small drag moves it that much, not a
 //      chip-height down; an open stack carries its serials; the links run under the chips; a
 //      serial's card links the collection and the serial separately
+//   9. R5 (Monty B109): moving your own chip around your own space never lights your wedge (it
+//      strobed as the pointer crossed chips); dragging toward another account still lights theirs
 //
 //   node qa/board/nftpile.mjs      (PW_CHROME=<chromium> if the installed Playwright's own is missing)
 import { chromium } from 'playwright'
@@ -227,7 +229,9 @@ console.log('6. Desktop: hovering a collection links its serials; the stack slid
     const spread = () => { const [sx, sy] = centre(document.querySelector(sel))
       const ks = [...document.querySelectorAll(`.board-chip[data-fold-of="${tok}"]`)]; return ks.length ? Math.round(ks.reduce((t, k) => { const [x, y] = centre(k); return t + Math.hypot(x - sx, y - sy) }, 0) / ks.length) : null }
     document.querySelector(sel).click()
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+    // R4: the deal waits for names and pictures first, so wait for the serials to be there
+    for (let f = 0; f < 120 && !document.querySelector(`.board-chip[data-fold-of="${tok}"]`); f++) await new Promise(r => requestAnimationFrame(r))
+    await new Promise(r => requestAnimationFrame(r))
     const first = spread()
     await new Promise(r => setTimeout(r, 2500))
     return { first, later: spread() }
@@ -365,12 +369,20 @@ console.log('8. R4: first opening animates; drag lands true; an open stack carri
   ok(shift.length === 8 && shift.every(d => d > 30), `the open collection's serials moved with it (${shift.map(Math.round).join(', ')} px)`, JSON.stringify(shift))
   // a tiny drag of a folded stack stays put
   await page.evaluate(sel => document.querySelector(sel).click(), sel); await page.waitForTimeout(800)
+  // the B105 jump was the drag copy falling into the page flow (a CSS rule out-ranked its
+  // position:fixed), so the copy is checked under the pointer, and the stack drawn where the
+  // board holds it after the drop. (A drop near the band's edge may still be clamped to the
+  // band's walls, as for any chip, which is why this is not a pixel-distance check.)
   const f0 = await page.locator(sel).boundingBox()
   await page.mouse.move(f0.x + f0.width / 2, f0.y + f0.height / 2); await page.mouse.down()
   await page.mouse.move(f0.x + f0.width / 2 + 4, f0.y + f0.height / 2 + 4); await page.mouse.move(f0.x + f0.width / 2 + 8, f0.y + f0.height / 2); await page.waitForTimeout(50)
+  const fly = await page.evaluate(sel => { const f = document.querySelector('.board-touchfly'), e = document.querySelector(sel); if (!f) return null
+    const r = f.getBoundingClientRect(), q = e.getBoundingClientRect(); return { pos: getComputedStyle(f).position, dx: (r.left + r.width / 2) - (q.left + q.width / 2), dy: (r.top + r.height / 2) - (q.top + q.height / 2) } }, sel)
+  ok(fly && fly.pos === 'fixed' && Math.abs(fly.dx - 8) < 3 && Math.abs(fly.dy) < 3, `the stack's drag copy stays under the pointer (${fly && fly.pos}, off by ${fly && Math.round(fly.dx - 8)}, ${fly && Math.round(fly.dy)})`, JSON.stringify(fly))
   await page.mouse.up(); await page.waitForTimeout(700)
-  const f1 = await page.locator(sel).boundingBox()
-  ok(Math.abs(f1.y - f0.y) < 10 && Math.abs(f1.x - f0.x) < 16, `a tiny drag leaves the stack where it was (moved ${Math.round(f1.x - f0.x)}, ${Math.round(f1.y - f0.y)}; was a chip-height down)`, JSON.stringify({ f0, f1 }))
+  const drawn = await page.evaluate(sel => { const e = document.querySelector(sel); let b = null; for (const x of _boardSimBodies.values()) if (x.el === e) b = x
+    if (!b || b.pl == null) return null; const r = e.getBoundingClientRect(); return { pin: !!b.pin, dx: r.left - b.pl, dy: r.top - b.pt } }, sel)
+  ok(drawn && drawn.pin && Math.abs(drawn.dx) < 3 && Math.abs(drawn.dy) < 3, `dropped, the stack is drawn where the board holds it (off by ${drawn && Math.round(drawn.dx)}, ${drawn && Math.round(drawn.dy)})`, JSON.stringify(drawn))
   // a serial's card: collection and serial, each its own link
   const card = await page.evaluate(({ ME, tok }) => {
     boardAssetDetail(tok + '#5', state.accounts[ME], 1)
@@ -383,6 +395,58 @@ console.log('8. R4: first opening animates; drag lands true; an open stack carri
   ok(/#5/.test(card.name || ''), `the heading is the NFT's own: "${card.name}"`)
   ok(!errs.length, 'no page errors', JSON.stringify(errs))
   await page.close()
+}
+
+console.log('9. R5: no background flash when moving a chip within your own space')
+{
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  await page.goto(`${BASE}/board.html?demo=1`, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove(); boardSetView('board') })
+  await page.waitForTimeout(1500)
+  // record every time any wedge gains the drop highlight, and whose it was
+  await page.evaluate(() => {
+    window.__lit = []
+    new MutationObserver(ms => ms.forEach(m => { const w = m.target; if (w.classList.contains('drag-over') && !String(m.oldValue || '').includes('drag-over')) window.__lit.push(w.__dropAccount?.id || '?') }))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true })
+  })
+  const centre = sel => page.evaluate(sel => { const c = document.querySelector(sel); if (!c) return null; const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }, sel)
+  const a = await centre(`.board-chip[data-owner-account="${ME}"][data-asset-id="0.0.555"]`)
+  const b = await centre(`.board-chip[data-owner-account="${ME}"][data-asset-id="0.0.456"]`)
+  ok(a && b, 'two of my own chips to drag across', JSON.stringify({ a, b }))
+  // native drag (mouse): pick up GOLD and pass right over USDC, staying in my own space
+  await page.mouse.move(a[0], a[1]); await page.mouse.down()
+  for (let i = 1; i <= 24; i++) { const t = i / 24 * 1.3; await page.mouse.move(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); await page.waitForTimeout(16) }
+  await page.waitForTimeout(200)
+  const litOwn = await page.evaluate(ME => window.__lit.filter(id => id === ME).length, ME)
+  await page.mouse.up(); await page.waitForTimeout(600)
+  ok(litOwn === 0, `crossing my own chips, my own space lit up ${litOwn} times (it flashed before)`, litOwn)
+  await page.close()
+  // the real cue still works: drag toward another account's space (a fresh page: Playwright's
+  // native drag does not reliably start a second drag on the same page)
+  const p2 = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  p2.on('pageerror', e => errs.push(e.message.slice(0, 160)))
+  await p2.goto(`${BASE}/board.html?demo=1`, { waitUntil: 'networkidle' })
+  await p2.evaluate(() => { document.getElementById('preloader')?.remove(); document.getElementById('cookieNotice')?.remove(); boardSetView('board') })
+  await p2.waitForTimeout(1500)
+  await p2.evaluate(() => {
+    window.__lit = []
+    new MutationObserver(ms => ms.forEach(m => { const w = m.target; if (w.classList.contains('drag-over') && !String(m.oldValue || '').includes('drag-over')) window.__lit.push(w.__dropAccount?.id || '?') }))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true })
+  })
+  { const page = p2
+  const centre = sel => page.evaluate(sel => { const c = document.querySelector(sel); if (!c) return null; const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }, sel)
+  const g = await centre(`.board-chip[data-owner-account="${ME}"][data-asset-id="0.0.555"]`)
+  const o = await centre('.board-chip[data-owner-account="p2:0.0.2002"][data-chip-role="store"]')
+  await page.mouse.move(g[0], g[1]); await page.mouse.down()
+  for (let i = 1; i <= 24; i++) { const t = i / 24; await page.mouse.move(g[0] + (o[0] - g[0]) * t, g[1] + (o[1] - g[1]) * t); await page.waitForTimeout(16) }
+  await page.waitForTimeout(200)
+  const litOther = await page.evaluate(() => window.__lit.filter(id => id === 'p2:0.0.2002').length)
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100); await page.mouse.up(); await page.waitForTimeout(400)
+  ok(litOther >= 1, `dragging toward another account still lights theirs (${litOther})`, litOther)
+  ok(!errs.length, 'no page errors', JSON.stringify(errs))
+  await page.close()
+  }
 }
 
 await browser.close(); server.close()
