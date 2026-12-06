@@ -11,16 +11,16 @@
 //   data-kp-line    chev | arc | still | crayon   how a transfer travels from before to after
 //   data-kp-halves  neutral | texture | trader | legacy
 //                                                 how the before and after halves are drawn
-//   data-kp-ground  open | glass | tinge          what sits behind the account cards
+//   data-kp-ground  open | blue | glass | tinge   what sits behind the account cards
 //                   (LOOK3: the grey tray is gone, owner 6 Dec 2026: "too fussy")
-//   data-kp-link    none | pinstripe | wash | dim | outline
+//   data-kp-link    none | wash | light | outline
 //                                                 what pointing at BEFORE or AFTER does to that
 //                                                 half of every card (LOOK4, view.js)
 // plus data-kp-contrast="hi" for the Calm preset. Body-scoped for the same reason nerd mode is.
 //
 // Saved per browser in localStorage (kpool.look.v1): { preset } or { preset:'custom', line,
 // halves, ground, link }. Nothing leaves the device. A missing or broken value means Everyday,
-// and a value no longer offered (sandsky, columns, accent, tray) falls back to Everyday's.
+// and a value no longer offered (sandsky, columns, accent, tray, pinstripe, dim) falls back to Everyday's.
 
 import { tip } from './utils.js'
 
@@ -32,7 +32,9 @@ export const PRESETS = [
 	// Clean preset is gone; a saved 'clean' or 'tray' falls back to these defaults in read().
 	{ id: 'everyday', name: 'Everyday', note: 'The default', line: 'chev', halves: 'neutral', ground: 'open' },
 	{ id: 'trader', name: 'Trader', note: 'Red and green amounts', line: 'arc', halves: 'trader', ground: 'open' },
-	{ id: 'auditor', name: 'Auditor', note: 'No motion', line: 'still', halves: 'neutral', ground: 'open' },
+	// Owner, Monty B108: the dashed outline "seems a bit fussy, but … for an auditor it might
+	// appeal. Maybe put [it] down [as] the auditor option for now."
+	{ id: 'auditor', name: 'Auditor', note: 'No motion, outlines', line: 'still', halves: 'neutral', ground: 'open', link: 'outline' },
 	{ id: 'calm', name: 'Calm', note: 'No motion, stronger edges', line: 'still', halves: 'neutral', ground: 'open', contrast: 'hi' },
 	{ id: 'legacy', name: 'Legacy', note: 'Red and green halves, as before', line: 'crayon', halves: 'legacy', ground: 'tinge' },
 	{ id: 'lab-glass', name: 'Lab: glassy sheen', note: 'Experimental', line: 'chev', halves: 'neutral', ground: 'glass', nerd: true },
@@ -50,8 +52,16 @@ export const SETTINGS = [
 	// get a visual connection". Not a border: "we've already got a border around the account that
 	// represents the signing status". Plus "a couple more … other effects … it's all just
 	// experimentation". On a phone a tap on BEFORE or AFTER shows it for a moment.
-	{ key: 'link', name: 'Pointing at before or after', opts: [['none', 'Nothing'], ['pinstripe', 'Pinstripes on that side (trial)'], ['wash', 'Shade that side (trial)'], ['dim', 'Fade the other side (trial)'], ['outline', 'Dashed outline on that side (trial)']] },
-	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
+	// Owner, Monty B108 (6 Dec 2026): fade the other side "definitely no … movement on both sides
+	// … distracts the eye"; pinstripes "a bit overkill … too Paul Smith"; shade that side "pretty
+	// good … quite clear … I quite like that. But I wonder whether it should be the other way
+	// around, that it's actually dark normally, and you hover and it lights up" (so: Light up
+	// that side); dashed outline "leave … for now", and it is the Auditor preset's.
+	{ key: 'link', name: 'Pointing at before or after', opts: [['none', 'Nothing'], ['wash', 'Shade that side'], ['light', 'Light up that side (trial)'], ['outline', 'Dashed outline on that side']] },
+	// Owner, Monty B108: the window "is all quite flat … softer, like a graduated diagonal tinge
+	// across the background, but fairly subtle … possibly a neutral hue like a blue … very, very
+	// subtle". That is Soft blue tinge; the banded Glassy sheen stays in nerd mode beside it.
+	{ key: 'ground', name: 'Behind the accounts', opts: [['open', 'Nothing: cards on the window'], ['blue', 'Soft blue tinge (trial)'], ['tinge', 'Light tinge (legacy)'], ['glass', 'Glassy sheen', true]] },
 ]
 
 const DEFAULT = PRESETS[0]

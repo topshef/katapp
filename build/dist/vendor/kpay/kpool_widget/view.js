@@ -3071,8 +3071,16 @@ export function injectTxReadCSS() {
 		   open: the cards sit straight on the window, as in Legacy, with their own edge a step
 		   darker than Legacy's (#d3d8df, not #e4e4e7) so an UNSIGNED card still reads, which is
 		   what the tray was for. The :not()s leave every status ring in charge of its own border. */
-		body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#d3d8df; }
-		body[data-kp-ground="open"] .txcards-preview { border-color:#d3d8df; }
+		body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short),
+		body[data-kp-ground="blue"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#d3d8df; }
+		body[data-kp-ground="open"] .txcards-preview, body[data-kp-ground="blue"] .txcards-preview { border-color:#d3d8df; }
+		/* LOOK5 soft blue tinge (owner, Monty B108): the window behind the cards "is all quite flat
+		   … softer, like a graduated diagonal tinge across the background, fairly subtle … a neutral
+		   hue like a blue … very, very subtle". One long diagonal: near-white at the top left, a
+		   faint blue swell past the middle, easing back; on the whole window, no panel, no bands. */
+		body[data-kp-ground="blue"] .kpm-card,
+		body[data-kp-ground="blue"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
+			background:linear-gradient(125deg, #f8fafd 0%, #f1f5fb 38%, #e7eef8 64%, #eef3fa 100%); }
 		/* LOOK2 glassy sheen (nerd-only lab look). Owner: "that wasn't meant to be stripes … just
 		   diagonal, almost like shininess, to give a bit of texture in the background … a background
 		   that's not completely flat", so the foreground comes forward. Three broad soft diagonal
@@ -3102,10 +3110,12 @@ export function injectTxReadCSS() {
 		   for a moment. Not a border, because the card border is the signing status. Each half gets
 		   an overlay (::before) that fades in. On the cards it sits below the chips (z 2) and the
 		   trail (z 1), so the drawn lines still pass over it; on the legend it sits under the label.
-		     pinstripe  fine stripes in that half's own lean (before 45°, after 135°)
-		     wash       a soft inner shade
-		     dim        no overlay: the OTHER side fades back instead
-		     outline    a dashed line just inside the half, unlike the solid signing ring */
+		     wash       a soft inner shade on the side you point at
+		     light      the inverse (owner, Monty B108): both sides shaded at rest, and the side
+		                you point at lights up
+		     outline    a dashed line just inside the half, unlike the solid signing ring (Auditor)
+		   B108 also dropped pinstripe ("a bit overkill") and dim ("movement on both sides …
+		   distracts the eye"). */
 		body:not([data-kp-link="none"]) .txcard-col { position:relative; }
 		body:not([data-kp-link="none"]) .txpreview-half { position:relative; z-index:0; }
 		body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before {
@@ -3113,17 +3123,14 @@ export function injectTxReadCSS() {
 		body:not([data-kp-link="none"]) .txpreview-half::before { z-index:-1; }
 		.txcards[data-kp-hover="before"] .txcard-send::before, .txcards[data-kp-hover="before"] .txpreview-before::before,
 		.txcards[data-kp-hover="after"] .txcard-receive::before, .txcards[data-kp-hover="after"] .txpreview-after::before { opacity:1; }
-		body[data-kp-link="pinstripe"] .txcard-send::before, body[data-kp-link="pinstripe"] .txpreview-before::before {
-			background:repeating-linear-gradient(45deg, rgba(60,70,90,.16) 0 1px, transparent 1px 4px); }
-		body[data-kp-link="pinstripe"] .txcard-receive::before, body[data-kp-link="pinstripe"] .txpreview-after::before {
-			background:repeating-linear-gradient(135deg, rgba(60,70,90,.16) 0 1px, transparent 1px 4px); }
-		body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
+		body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before,
+		body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before {
 			background:rgba(60,80,120,.05); box-shadow:inset 0 0 18px rgba(60,80,120,.13); }
+		body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before { opacity:1; }
+		body[data-kp-link="light"] .txcards[data-kp-hover="before"] .txcard-send::before, body[data-kp-link="light"] .txcards[data-kp-hover="before"] .txpreview-before::before,
+		body[data-kp-link="light"] .txcards[data-kp-hover="after"] .txcard-receive::before, body[data-kp-link="light"] .txcards[data-kp-hover="after"] .txpreview-after::before { opacity:0; }
 		body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before {
 			inset:4px; border:1.5px dashed rgba(60,70,90,.38); border-radius:7px; }
-		body[data-kp-link="dim"] .txcard-col > *, body[data-kp-link="dim"] .txpreview-half { transition:opacity .18s ease; }
-		body[data-kp-link="dim"] .txcards[data-kp-hover="before"] .txcard-receive > *, body[data-kp-link="dim"] .txcards[data-kp-hover="before"] .txpreview-after,
-		body[data-kp-link="dim"] .txcards[data-kp-hover="after"] .txcard-send > *, body[data-kp-link="dim"] .txcards[data-kp-hover="after"] .txpreview-before { opacity:.3; }
 		@media (prefers-reduced-motion: reduce) { body:not([data-kp-link="none"]) .txcard-col::before, body:not([data-kp-link="none"]) .txpreview-half::before { transition:none; } }
 
 		/* HEADHOVER1 kept: the header band still lightens on hover in the new looks */
@@ -3145,8 +3152,12 @@ export function injectTxReadCSS() {
 				--kp-af:repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 3px, transparent 3px 6px), #20262e; }
 			body[data-kp-halves="trader"] .txcard-send .txcard-chip:not(.txcard-chip-ghost):not(.txcard-chip--fee) { color:#ff8a80; }
 			body[data-kp-halves="trader"] .txcard-receive .txcard-chip:not(.txcard-chip-ghost) { color:#6ee7a0; }
-			body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; }
-			body[data-kp-ground="open"] .txcards-preview { border-color:#353c47; }
+			body[data-kp-ground="open"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short),
+			body[data-kp-ground="blue"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#353c47; }
+			body[data-kp-ground="open"] .txcards-preview, body[data-kp-ground="blue"] .txcards-preview { border-color:#353c47; }
+			body[data-kp-ground="blue"] .kpm-card,
+			body[data-kp-ground="blue"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
+				background:linear-gradient(125deg, #17191e 0%, #191e26 38%, #1c2430 64%, #181c23 100%); }
 			body[data-kp-ground="glass"] .kpm-card,
 			body[data-kp-ground="glass"] .txread-wrapper:not(.kpm-body .txread-wrapper) {
 				background:
@@ -3162,11 +3173,8 @@ export function injectTxReadCSS() {
 			body[data-kp-contrast="hi"] .txcard:not(.txcard--sign-pending):not(.txcard--sign-ready):not(.txcard--balance-short) { border-color:#7b8594; }
 			body[data-kp-contrast="hi"] .txcard-acct, body[data-kp-contrast="hi"] .txcard-sign, body[data-kp-contrast="hi"] .txcard-chip-ghost { color:#dbe2ec; }
 			body:not([data-kp-halves="legacy"]) .txcard-head--toggle:hover { background:#323842; }
-			body[data-kp-link="pinstripe"] .txcard-send::before, body[data-kp-link="pinstripe"] .txpreview-before::before {
-				background:repeating-linear-gradient(45deg, rgba(255,255,255,.11) 0 1px, transparent 1px 4px); }
-			body[data-kp-link="pinstripe"] .txcard-receive::before, body[data-kp-link="pinstripe"] .txpreview-after::before {
-				background:repeating-linear-gradient(135deg, rgba(255,255,255,.11) 0 1px, transparent 1px 4px); }
-			body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before {
+			body[data-kp-link="wash"] .txcard-col::before, body[data-kp-link="wash"] .txpreview-half::before,
+			body[data-kp-link="light"] .txcard-col::before, body[data-kp-link="light"] .txpreview-half::before {
 				background:rgba(150,180,230,.05); box-shadow:inset 0 0 18px rgba(150,180,230,.12); }
 			body[data-kp-link="outline"] .txcard-col::before, body[data-kp-link="outline"] .txpreview-half::before { border-color:rgba(255,255,255,.32); }
 		}
