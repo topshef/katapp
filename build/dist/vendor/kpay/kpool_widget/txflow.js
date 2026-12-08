@@ -168,10 +168,13 @@ async function animateAsset(front, back, base, send, receive, hue) {
 	// destination is touched; each glides its own S→D curve through the shared centroid.
 	const k = Math.max(send.length, receive.length)
 	const mode = lineMode()   // LOOK1: chev | arc | still | crayon (the legacy dotted line)
+	// B142-SIGNARC1: the new lines no longer bow through the shared pool G (that pull, added to
+	// the throw, is what made them cross); each leg is a gentle throw, fanned away from the legs
+	// it shares an end with. The legacy dotted line keeps its pool curve exactly as before.
+	const sides = mode === 'crayon' ? null : fanSides(src, dst, k)
 	const legs = Array.from({ length: k }, (_, j) => {
 		const S = src[j % src.length], D = dst[j % dst.length]
-		const M0 = throughPoint(S, D, G)
-		const M = mode === 'crayon' ? M0 : throwPoint(S, D, M0)
+		const M = mode === 'crayon' ? throughPoint(S, D, G) : throwPoint(S, D, sides[j])
 		return { j, S, D, M, ctrl: { x: 2 * M.x - (S.x + D.x) / 2, y: 2 * M.y - (S.y + D.y) / 2 } }
 	})
 	// the puff sits where the curves actually cross the pool moment — the centroid of their
@@ -184,19 +187,46 @@ async function animateAsset(front, back, base, send, receive, hue) {
 }
 
 // LOOK1 / S13-SIGNMODAL1 (owner, Monty S13 18:16, 6 Dec 2026): "maybe it needs to be more of
-// a curve … like an arc, as if it's been thrown … chevrons flying through the air towards the
-// destination … even a single one could have a bit of a curve in it". A 1→1 transfer's
-// through-point is its own midpoint, so the curve was a straight line. throwPoint lifts the
-// through-point UP the screen (the side of S→D whose normal points up), by about a quarter of
-// the distance, kept between 16 and 70px so a short hop still arcs and a long one doesn't loop.
-// Applied on top of throughPoint's pool bow, so a many-to-many flow still reads as one movement.
-export function throwPoint(S, D, M) {
+// a curve … like an arc, as if it's been thrown … even a single one could have a bit of a curve".
+// B142-SIGNARC1 (owner, Monty B142 17:11, 8 Dec 2026): "we might have slightly overdone it with
+// the curving … the curve could maybe just go straight up, not so excessively, because now it's
+// crossing … we don't need these to cross over." Two causes: LOOK1 added its lift (up to 70px)
+// ON TOP of throughPoint's bow toward the pool centroid, and with two senders into one pill (one
+// above it, one below) those two pulls bent the lower arc up and over the upper one.
+//
+// throwPoint(S, D, side) is now the whole curve for the new lines: the point the arc passes
+// through at its middle, which is the midpoint of S→D moved sideways by a small lift:
+//   · lift = 12% of the length, kept between 8 and 26px, and scaled by how level the leg is
+//     (×0.25 when it runs straight up or down, ×1 when it runs across), so a steep leg rises
+//     almost straight and a long level one still reads as thrown;
+//   · side +1 lifts it toward the top of the screen (a throw), −1 toward the bottom, 0 none.
+// fanSides picks the sides so legs that share an end fan apart and never cross.
+export function throwPoint(S, D, side = 1) {
+	const mx = (S.x + D.x) / 2, my = (S.y + D.y) / 2
 	const vx = D.x - S.x, vy = D.y - S.y, len = Math.hypot(vx, vy)
-	if (len < 1) return M
+	if (len < 1 || !side) return { x: mx, y: my }
 	let nx = -vy / len, ny = vx / len
-	if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny }
-	const lift = Math.max(16, Math.min(70, len * 0.24))
-	return { x: M.x + nx * lift, y: M.y + ny * lift }
+	if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny }   // the normal that points up
+	const level = Math.abs(vx) / len
+	const lift = Math.max(8, Math.min(26, len * 0.12)) * (0.25 + 0.75 * level) * side
+	return { x: mx + nx * lift, y: my + ny * lift }
+}
+
+// One side per leg (legs are round-robined as in animateAsset: leg j runs src[j % m] → dst[j % n]).
+// Many senders into one receiver: order the legs by where they START, top to bottom; one sender
+// out to many receivers: by where they END. The upper half bows up, the lower half bows down, a
+// middle one runs straight, so the arcs open like a fan from the shared end instead of crossing.
+// Anything else (1→1, or many to many) is a plain upward throw.
+export function fanSides(src, dst, k) {
+	const sides = Array(k).fill(1)
+	let key = null
+	if (dst.length === 1 && src.length > 1) key = j => src[j % src.length].y
+	else if (src.length === 1 && dst.length > 1) key = j => dst[j % dst.length].y
+	if (!key) return sides
+	const order = [...Array(k).keys()].sort((a, b) => key(a) - key(b))
+	const mid = (k - 1) / 2
+	order.forEach((j, r) => { sides[j] = r < mid ? 1 : r > mid ? -1 : 0 })
+	return sides
 }
 
 const SVGNS = 'http://www.w3.org/2000/svg'
