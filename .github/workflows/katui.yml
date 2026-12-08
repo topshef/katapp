@@ -22,6 +22,10 @@
 #              countdown in the centre strip, the conveyor moves and its ⟳ stops it). Born
 #              with CAROUSEL1 on the operator's condition that a second board shape must not
 #              break the first: qa/board/run.mjs.
+#   tradebox — TRADE-BOX1: the simple trade view's Trade now in headless Chromium, with a stand-in
+#              socket and wallet: looking leaves no trace, one order, one wallet prompt, and every
+#              way it can end says whether anything moved (qa/board/tradebox.mjs). Its own job
+#              so a slow board run cannot cut it off.
 #   wc-android — WC-ANDROID-QA1: what link each signing request opens on an Android phone, through
 #              the real relay with the kWallet simulator as HashPack (qa/wc-android/run.cjs).
 #   smoke    — after a push, waits for the Cloudflare build then curls the live routes
@@ -103,8 +107,29 @@ jobs:
           npx playwright install --with-deps chromium
       - name: BOARD-REGRESSION1
         run: node qa/board/run.mjs
-      # TRADE-BOX1 rung 2: the simple trade view's Trade now, with a stand-in socket and wallet.
-      # It shares this job's Playwright, which is why it lives in qa/board.
+
+  # TRADE-BOX1 rung 2: the simple trade view's Trade now, in a real browser with a stand-in socket
+  # and wallet (qa/board/tradebox.mjs; it uses qa/board's Playwright, which is why it lives there).
+  # A JOB OF ITS OWN since 8 Dec 2026 (owner's green light, KIX klab-2 #9132). As the last step of
+  # `board` it shared that job's 10 minutes with the whole board suite, and on a slow runner the
+  # limit cut the job off a tenth of a second after this test printed "41/41 passed" (run
+  # 48117005593 on main, commit 1804fbb; the lab1 run of the same commit passed in under 7
+  # minutes). `board` is back to exactly what it ran before this test was added.
+  tradebox:
+    runs-on: ubuntu-24.04      # CI-UBUNTU2604: the same pin as `board`, for the same Playwright
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: qa/board/package-lock.json
+      - name: install
+        working-directory: qa/board
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: TRADE-BOX1
         run: node qa/board/tradebox.mjs
 

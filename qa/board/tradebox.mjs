@@ -10,7 +10,7 @@
 //     the order's shape, that the signature verifies exactly as backend katomiaOrderSig.js verifies
 //     it (format 049f1b69), and that every offer the page counted on would meet the order;
 //   - the wallet is a stand-in window.WC that records what it is asked to sign.
-// It lives in qa/board to share that suite's Playwright (the katui workflow's board job runs it).
+// It lives in qa/board to share that suite's Playwright (the katui workflow runs it as its own job, `tradebox`).
 //
 // What it holds:
 //   1. looking leaves no trace: no game socket, nothing sent but reads, until Trade now is pressed;
