@@ -152,6 +152,20 @@
     if(!Number.isFinite(x) || x <= 0) return "–"
     return Number(x.toPrecision(4)).toLocaleString("en-GB", { maximumSignificantDigits: 4 })
   }
+  // TRADE-BOX1 R2a (owner, Monty B140: "why does it say 'about'?"). The rate an order will not go
+  // below, to four figures ROUNDED DOWN. The page says "never at a worse rate than this", so the
+  // figure shown must never be better than the order's real limit. The 1e-9 only stops a value that
+  // is exactly on a four-figure step (0.1354) from slipping a step down through floating point.
+  function fmtRateFloor(x){
+    if(!Number.isFinite(x) || x <= 0) return "–"
+    const p = Math.pow(10, Math.floor(Math.log10(x)) - 3)
+    return Number((Math.floor(x / p + 1e-9) * p).toPrecision(4)).toLocaleString("en-GB", { maximumSignificantDigits: 4 })
+  }
+  // the limit an order from takerOrder() carries: what it wants for each one it gives, in display units
+  function limitRate(order, payDecimals, getDecimals){
+    if(!order || !(order.payRaw > 0)) return 0
+    return toDisplay(order.wantRaw, getDecimals) / toDisplay(order.payRaw, payDecimals)
+  }
   // one significant figure, rounded down: the opening amount, sized so the best offer can fill it
   function roundDown1(x){
     if(!(x > 0)) return 0
@@ -236,7 +250,7 @@
     return out
   }
 
-  const pure = { HBAR, isFungibleId, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, roundDown1, plainNumber,
+  const pure = { HBAR, isFungibleId, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -378,6 +392,16 @@
     const q = quote(offers, S.pay, S.get, payRaw)
 
     $("tbGetAmt").textContent = q.getRaw > 0 ? fmtAmount(q.getRaw, mg.decimals) : "–"
+    // What "about" is bounded by: the limit the order itself would carry. Worked out by the same
+    // takerOrder() that "Trade now" sends, from the same book, so the line cannot promise more than
+    // the order asks. Before a wallet is connected there is no account of mine to leave out.
+    const lim = payRaw > 0 ? takerOrder(S.offers, S.pay, S.get, payRaw, S.account || "") : null
+    const limEl = $("tbLimit")
+    if(lim){
+      limEl.textContent = "Never at a worse rate than 1 " + mp.symbol + " = " + fmtRateFloor(limitRate(lim, mp.decimals, mg.decimals)) + " " + mg.symbol
+        + ". Anything that can't fill at that rate or better is dropped."
+      show(limEl, true)
+    } else show(limEl, false)
     if(q.best){
       const rate = toDisplay(q.best.give.raw, mg.decimals) / toDisplay(q.best.want.raw, mp.decimals)   // get per pay
       $("tbRate").textContent = "1 " + mp.symbol + " = " + fmtRate(rate) + " " + mg.symbol

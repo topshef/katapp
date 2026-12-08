@@ -111,7 +111,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-fresh a{ color:var(--tb-accent); }
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
   .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
-  .tb-about{ font-size:13.5px; color:var(--tb-muted); margin:14px 2px 0; }
+  .tb-limit{ font-size:12.5px; line-height:1.4; color:var(--tb-muted); margin-top:6px; }
   .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
   @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
 </style>
@@ -160,6 +160,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
             <span class="tb-asset" id="tbGetAsset"></span>
           </div>
           <span class="tb-id" id="tbGetId"></span>
+          <!-- TRADE-BOX1 R2a: what "about" is bounded by, in the order's own terms (owner, Monty B140) -->
+          <span class="tb-limit" id="tbLimit" hidden></span>
         </div>
 
         <div class="tb-rate">
@@ -203,7 +205,6 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   </div>
 
   <p class="tb-fresh"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
-  <p class="tb-about">An estimate from the offers resting right now. The other side's price is exact; the amount you get can shift a little when your order meets theirs.</p>
 
   <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" class="kfb-item"></div>
 </div>

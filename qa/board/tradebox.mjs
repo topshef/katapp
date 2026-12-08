@@ -199,6 +199,16 @@ console.log('1. looking leaves no trace')
   ok(writes(w).length === 0, 'nothing was sent but reads', writes(w))
   ok(w.http.filter(h => h === 'GET /hapi/katomia/game/' + ID).length >= 2, 'the book was read again while looking')
   ok(u.pay !== '' && u.payAsset && u.getAsset && !u.acct, 'the rate and amounts show without an account')
+  // TRADE-BOX1 R2a (owner, Monty B140: "why does it say 'about'?"): the box names the worst rate the order would accept
+  const limitLine = () => page.evaluate(() => ({ hidden: tbLimit.hidden, text: tbLimit.textContent, rate: tbRate.textContent, about: !!document.querySelector('.tb-about') }))
+  const LIMIT = /^Never at a worse rate than 1 (\S+) = ([\d.,]+) (\S+)\. Anything that can't fill at that rate or better is dropped\.$/
+  const num = s => Number(String(s).replace(/,/g, ''))
+  const lim = await limitLine(), lm = LIMIT.exec(lim.text), hm = /^1 (\S+) = ([\d.,]+) (\S+)$/.exec(lim.rate)
+  ok(!lim.hidden && lm && hm && lm[1] === hm[1] && lm[3] === hm[3] && lm[1] === u.payAsset && lm[3] === u.getAsset, 'under "You get, about" the page names the worst rate the order would accept', lim)
+  ok(lm && hm && num(lm[2]) > 0 && num(lm[2]) <= num(hm[2]), 'and that rate is never better than the headline rate', lim)
+  ok(!lim.about, 'the old explanation at the foot of the page is gone')
+  await page.fill('#tbPayAmt', '')
+  ok((await limitLine()).hidden, 'with no amount typed there is no order, so the line is hidden')
 
   console.log('2. connect, then trade, sign and settle')
   await page.click('#tbCta'); await label(page, /^Trade now$/)
@@ -211,8 +221,11 @@ console.log('1. looking leaves no trace')
   await shot(page, 'connected')
   const typed = v.payAsset === 'KGBP' ? '0.001' : '0.01'
   await page.fill('#tbPayAmt', typed)
+  const shown = LIMIT.exec((await limitLine()).text)
   await page.click('#tbCta'); await label(page, /^Trade again$/, 30000)
   v = await ui(page)
+  // both stand-in tokens have six decimals, so the order's limit is simply what it wants over what it gives
+  ok(shown && w.order && num(shown[2]) <= w.order.bundle[1].amount / -w.order.bundle[0].amount + 1e-12, 'the rate shown before pressing was not better than the limit of the order that was sent', { shown: shown && shown[2], order: w.order && w.order.bundle })
   ok(w.sockets === 1, 'Trade now opened the game socket, once')
   ok(JSON.stringify(w.ws.map(m => m.type)) === '["game_join","game_addAccount","game_orderCreate"]', 'it joined, seated the account, and sent one order', w.ws.map(m => m.type))
   ok(w.ws[0].gameId === ID && typeof w.ws[0].playerToken === 'string' && w.ws[0].playerToken.length > 10 && !('wantDelta' in w.ws[0]), 'the join names this circle and asks for whole states')
