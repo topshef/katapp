@@ -40,6 +40,14 @@ const cases = [
   ['/board/AbC123',                       A('/m/katomia/board.html')],
   ['/board/t-prop~3',                     A('/m/katomia/board.html')],
   ['/board',                              A('/m/katomia/board.html')],
+  // TRADE-BOX1: the simple trade view is an id page too; its relative assets resolve like /game's
+  ['/trade/t-fx-brlgbp',                  A('/m/katomia/trade.html')],
+  ['/trade/t-fx-brlgbp/',                 A('/m/katomia/trade.html')],
+  ['/trade/t-prop~3?pair=a|b',            A('/m/katomia/trade.html')],
+  ['/trade',                              A('/m/katomia/trade.html')],
+  ['/trade/katomia-trade.js?v=1',         A('/m/katomia/katomia-trade.js')],
+  ['/trade/footer.html',                  A('/m/katomia/footer.html')],
+  ['/m/katomia/trade/t-fx-brlgbp',        null],                         // never an old address: no redirect, the bundle has no such file
   // sibling rewrite: a relative "kemoji.js" on /board/<id> resolves to /board/kemoji.js
   // (ONE segment deep — P3 router fix 8b60244)
   ['/board/kemoji.js',                    A('/m/katomia/kemoji.js')],

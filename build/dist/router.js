@@ -11,6 +11,7 @@
 //                                        (create?skin=basic → create-basic.html)
 //   /game/<id>                         → m/katomia/game.html
 //   /board/<id>                        → m/katomia/board.html
+//   /trade/<id>                        → m/katomia/trade.html   (TRADE-BOX1: the simple trade view, look only)
 //   /KEA/                              → m/katomia/KEA/index.html (KEA-WEB1; /KEA and /kea/ redirect)
 //   /qa/                               → m/katomia/qa/index.html  (/qa redirects to the slash form,
 //                                        so the dashboard's relative data/… fetches resolve)
@@ -27,7 +28,7 @@
 //  /m/katomia/<file> addresses are still real files, so a page cached before the move works.
 //  sibling assets (under /game/<id> and /board/<id> the browser resolves relative paths one
 //  level deep, so rewrite back to the m/katomia/ sibling — at the root and at the old prefix)
-//   /(game|board)/<file>.<ext>         → /m/katomia/<file>.<ext>
+//   /(game|board|trade)/<file>.<ext>   → /m/katomia/<file>.<ext>
 //   /m/katomia/(game|board)/<file>.<ext> → /m/katomia/<file>.<ext>
 //  API — everything below is forwarded to the kpay-api-alias Worker over the HAPI SERVICE
 //  BINDING (Workers cannot fetch sibling *.workers.dev URLs on the same account, error 1042).
@@ -98,8 +99,10 @@ const LANDING_SKINS = new Set(['liquid', 'clay', 'bubble']);
 const KHAPI = /^\/m\/katomia\/hapi\/([A-Za-z0-9/_~-]+)\/?$/;
 const RHAPI = /^\/hapi\/([A-Za-z0-9/_~-]+)\/?$/;
 const ACTION = /^[A-Za-z0-9_-]+$/;
-const SIBLING = /^(?:\/m\/katomia)?\/(?:game|board)\/(.+\.[^/]+)$/;   // [/m/katomia]/game/<any>.<ext>
-const IDPAGE = /^\/(game|board)(?:\/([^/.]+))?\/?$/;                  // game, board, or …/<id> (ROOT-MOVE1: at the root)
+// TRADE-BOX1 (owner 2026-12-08): `trade` joins game and board in both patterns below. It is NOT in
+// OLDPAGE on purpose: the page was born at the root, so no /m/katomia/trade/<id> address ever existed.
+const SIBLING = /^(?:\/m\/katomia)?\/(?:game|board|trade)\/(.+\.[^/]+)$/;   // [/m/katomia]/game/<any>.<ext>
+const IDPAGE = /^\/(game|board|trade)(?:\/([^/.]+))?\/?$/;            // game, board, trade, or …/<id> (ROOT-MOVE1: at the root)
 // The kpool widget's txRead is hardcoded to this absolute path (model.js), which lab22
 // served via m/bid/explore/.htaccess `^kpool$ -> kpool.php` -> <backend>/kpool/<action>.
 // Missing it cost a real signing flow: the tx signs and submits fine, but the status

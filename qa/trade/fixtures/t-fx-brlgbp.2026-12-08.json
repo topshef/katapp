@@ -1,0 +1,1085 @@
+{
+ "ok": true,
+ "eligible": true,
+ "ineligibleReason": null,
+ "game": {
+  "id": "t-fx-brlgbp",
+  "breakout": "off",
+  "network": "testnet",
+  "visibility": "public",
+  "joinRule": "*",
+  "lockRule": "cluster",
+  "profile": {
+   "name": "💱 BRL ⇄ GBP order book — live FX, tiny sizes"
+  },
+  "config": {
+   "tradingMode": "orderBook",
+   "txDelaySeconds": 0,
+   "validDurationSeconds": 60
+  },
+  "meta": {
+   "instanceId": "dbdce922-8996-4ec2-9326-c1590633942e",
+   "serverTag": "3D4D53",
+   "createdAt": 1796561820102
+  },
+  "nextChatId": 741254,
+  "nextPlayerRef": 91,
+  "players": {
+   "p1": {
+    "id": "p1",
+    "name": "🟢 compra reais (brlgbp buy)",
+    "colour": "#5865c2",
+    "prefs": {},
+    "orders": {
+     "1975239": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -14768
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 2000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732065564,
+      "clientOrderId": "501f04a5-0089-4b25-b80a-a2f95358692b",
+      "issuedAt": 1796731945565,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "suelQO/2cqY/j62Dz8mBV1GijNDRW1aiWdAF3QR4HzGWmMMV61CDvEx6LWVnmHw1JekKqNcKlQTLIa+5zQIwBA==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731945596,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975241": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -14758
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 2000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732073640,
+      "clientOrderId": "0a44ddc8-0a90-4a59-b7d2-65c0d3c8c1a5",
+      "issuedAt": 1796731953640,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "TZtwGLh/dfkrM/Yf0oZ88LB5RapC54++VCy28XMtbwkWkviXjszsoq6vfrleBRGaLutwEYrqJRTrP/HrKI7DDg==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731953666,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975243": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -43650
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 6000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732081565,
+      "clientOrderId": "debc29a2-585f-4312-a7c9-403a21516b4a",
+      "issuedAt": 1796731961565,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "QCWtWOMc0p1AScwNgyVq5lEsG4uivH38tN/5PlfrRz1/uCXvhS01ooaRSJgACX57NyHlX3nFN0SGq2hU/fl6DA==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731961588,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975245": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -2292
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 17000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732089644,
+      "clientOrderId": "99b9cf29-39e2-45ee-8595-decbae0e9159",
+      "issuedAt": 1796731969644,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "D3IVe5bAU/v+ADg1grrIJI7qOQKBeYpSxK4NguSbz1/2aD/a1VN+unRQeb0D+z0UQDPidhXikhCp7CzifF2aAQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731969680,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975247": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -2431
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 18000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732097566,
+      "clientOrderId": "2bec68b3-b6d7-4799-b959-f3671af36a51",
+      "issuedAt": 1796731977566,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "eSOS+a1hxX56GTiC0PONYJsEroREszJOTo15YGNBxhhftyfG3hLkGCPySy1fZrJbZ5pnIHpnRW4GkwDaNvqiDQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731977608,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975249": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -4681
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 35000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732105652,
+      "clientOrderId": "ce4602bf-9bd6-42e5-8d0c-e41172ddd729",
+      "issuedAt": 1796731985652,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "WCEhMzt7gsQDXcH4cgd4xdo5j9HDf6EkaFUi7SLeku2TPp0UUbvPaQuduJX3LRI9GjLCUjyhx3dcAH2BdSSNCQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731985680,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975251": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -1353
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 10000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732113566,
+      "clientOrderId": "3e93488f-24de-46d4-b341-fc4ede36e291",
+      "issuedAt": 1796731993566,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "GghT9k/iR5lZTiEIhpoLvRLu8kA3GoeIY+qxn8HwLg/3s50mq26ILxL2kOxnjdD3Bg+xsnH1kZ7pkQkfwIelCg==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796731993592,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975253": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -29416
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 4000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732121641,
+      "clientOrderId": "e47e7e29-5369-4233-a892-1fa40d896517",
+      "issuedAt": 1796732001641,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "T1VLFviRQ+57Kr+P63RCtgue/PSG1PNorG5LKFE0oEzc4eJyB7IOJbKzWp6EJ6xsm/PIKfjhFf0CRj5xFYGPDQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732001667,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975255": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -43998
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 6000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732129570,
+      "clientOrderId": "a2552114-0018-45a8-85b4-d3f559206ebf",
+      "issuedAt": 1796732009571,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "9SpAgnwZ3C6VN2UhxyR8bngvKM88WKhzVZu4YG1hmM54iBOvmZTs71p2CN+tLuxHwateBa4nRLmnRzX07R94DA==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732009614,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975257": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -14792
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 2000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732137655,
+      "clientOrderId": "8285e596-806b-4ba1-9b51-76d8bdadffff",
+      "issuedAt": 1796732017655,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "tOx6MZYREY//a2DkXrleZ1KtTPeaZXxqdIrDZ1mhmXCVhzk4gBc2IbRPFHzdFhXr3HHJ07lWztfIL9SoLTe3AA==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732017679,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975259": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -36280
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 5000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732145568,
+      "clientOrderId": "0c6955fa-4195-4803-bd76-f91472bd292f",
+      "issuedAt": 1796732025568,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "Bhv1B+FJ/poNn9lIGtOH6LRaxd5gTPm0CBiooqt8rVFauDKcPfGWPxrSvBszrZoZVrdvya0anL7QTrm2ybA5BQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732025592,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975261": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -2428
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 18000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732153653,
+      "clientOrderId": "e1607691-2da0-4371-aa77-4affd7479820",
+      "issuedAt": 1796732033653,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "74f/kUpU2UELbMd8Vk+FMYruZPAYastdhu0PfdfSvj8p5gK87dr5rbepJN0iHoQRP1yFX9fp80cUKand6YudBg==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732033674,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975263": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": -5899
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": 44000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732161580,
+      "clientOrderId": "8437ad85-b364-480a-9092-8aa21f97004b",
+      "issuedAt": 1796732041580,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "qklgCTUrALNff3le5a+W6F5V3oglnIzfSOYSheT9tTY5VUfFVTvaKoI62DpLqXMwSW7Jb7j4gt83e7iGYVtCDw==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732041670,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975265": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -22077
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 3000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732169643,
+      "clientOrderId": "71f7f562-c8b0-42ca-a8f7-453ddd3e71f6",
+      "issuedAt": 1796732049643,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "JC/S3FB2Fa5j1czw8GxzXYs1Gpc422flbhTYrja3zu7Pxymn7sUlno/lzqpK2FOmWjUvcSAmCpFiyddze6ogDQ==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732049673,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975267": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2340890",
+        "amount": -22089
+       },
+       {
+        "accountId": "0.0.10363020",
+        "asset": "0.0.2335968",
+        "amount": 3000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732177571,
+      "clientOrderId": "a8d2fb54-98a5-4a00-9a56-6a42e52a6d83",
+      "issuedAt": 1796732057571,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "6XwW3kMOvN+EueyNg9SHBAdzCeUzT5uasl/+meWUanJUkD/KAaVklHt70jVr6395j/K+E7F6EGfOBvSjnQCEBA==",
+       "pubkeyHex": "643f513ee4dd94f7060b98d2bc4769241252d11555f98567bbde7a7b67f4019a"
+      },
+      "createdAt": 1796732057621,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     }
+    }
+   },
+   "p2": {
+    "id": "p2",
+    "name": "🔵 vende reais (brlgbp sell)",
+    "colour": "#8b5bb0",
+    "prefs": {},
+    "orders": {
+     "1975238": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -6872
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 52000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732064360,
+      "clientOrderId": "20ddb927-aa20-4c0e-a834-6fc879589271",
+      "issuedAt": 1796731944360,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "zft5eyK9CKzm2TmCCIOPs21ZaYfKNvKP41TdG3QquDXkeQaaebo5eAkK4swxVHxNLLKGktJRW2TvdC0Pg411CQ==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731944385,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975240": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -51135
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 7000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732072438,
+      "clientOrderId": "5a4fcb71-c681-43e8-b4f7-2ae457d616d8",
+      "issuedAt": 1796731952438,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "fUQpMg7X7NWqt7/S3aKHiVZdHk8p4OYZw+krHM6s8149wnnWqJGqjxo0Fw20vSadlcqIvYMceRKb/0BYPaoPAw==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731952470,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975242": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -36845
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 5000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732080361,
+      "clientOrderId": "3dd4bb75-84fb-46cb-85aa-1fb797929592",
+      "issuedAt": 1796731960361,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "5Q3mUBhF5RtJ2AOOSynwXpJKFtIHs0nBh4+LpqprUl1g6OHqDleF5EUaluIeVpYU4LZimjos4pg4xhtybrfaDw==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731960391,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975244": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -44154
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 6000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732088438,
+      "clientOrderId": "b58b5338-cc58-4d61-b8e0-ff5abbb0865d",
+      "issuedAt": 1796731968438,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "A2I5yXVZuHW9SUYJtjsSOHf7f0g1yf9LGMQ6OLqwcTM39CevE9GhQCQp5zBfSp8xSVHw4afl4U0JXYd1/VwYAg==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731968464,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975246": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -65925
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 9000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732096363,
+      "clientOrderId": "f3974775-da7e-4a7a-a368-4c4f30729da0",
+      "issuedAt": 1796731976363,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "aIPrjGUiPU2IhQw/X05/n0wIp6zyJm4khWSM8Tqelbzczst4FlQwVSw0l6yo8NtW+1ByKFt9wARO0MgLjZubAw==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731976396,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975248": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -58056
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 8000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732104437,
+      "clientOrderId": "e75652fb-c3df-4e4a-b9c2-d52904c8b3cb",
+      "issuedAt": 1796731984437,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "TCBPEXQVCLQ6NHmI8r5Zly0+JCW/9cYa/CciJ5F4eAwLTXJuowwwarx+t6enNVkVNuMg9uZfSMXgc1yhpNzhAA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731984464,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975250": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -4983
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 37000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732112362,
+      "clientOrderId": "d4f0e3e5-165a-47f4-9b87-2136eb8d890d",
+      "issuedAt": 1796731992362,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "v8LPWG3Y5X33R3N7tft0n4O70j1nZzwbojuels0Ttv7/9lglUL5S9XDfd5jrlDg//pBbJZ6gLEDI0JAq9hxgDA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796731992387,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975252": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -4049
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 30000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732120439,
+      "clientOrderId": "f251c950-3c1e-40fc-a245-4d3c1d790acf",
+      "issuedAt": 1796732000439,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "l0xRg0BRQejzzYBv5yDxobbrCb/1QI4351eVxcBaWTLu6MRt9kSSghm7+QjVE5LwhHoeL+ihYLQI21QH5UaaCA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732000461,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975254": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -58328
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 8000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732128361,
+      "clientOrderId": "d9370273-937e-4b5a-bc52-c6663cf09998",
+      "issuedAt": 1796732008361,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "ysd16lTbOUFhrcWboiQgmkRijcsmZjuQummzmjB9HcEHzVafNbCoTbDo04hUOuhmGRvPGN1z2zIAcrCkBg9sAA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732008391,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975256": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -7223
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 54000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732136448,
+      "clientOrderId": "fe4a7594-6fad-4c4c-b3e8-f6c5c1f31d5a",
+      "issuedAt": 1796732016448,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "k2ufCFpNznfSiTiEXyb1gyYIrdxgeB/RDd6xyWgc83EMaJ0iM4u/pszhCD+nLZQlS6eHlhALl1zjRlg4fss6DQ==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732016470,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975258": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -7387
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 55000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732144361,
+      "clientOrderId": "ec96ad98-3158-4a7b-af8f-3420f3e57c51",
+      "issuedAt": 1796732024361,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "krEa+ftBQ5N1xEN5kfm7RiqP0Dq9+cILJCDDyYIMFDhkrx2V+d/uVXnDDlUs6Ky6iuTgASqsj+SFup96Gl61AA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732024380,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975260": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -58640
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 8000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732152470,
+      "clientOrderId": "f9e4370c-fbe1-4e94-828a-15f8f581a789",
+      "issuedAt": 1796732032470,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "+Dhk1dbpIDUpQ7zph51vkraEy3Ebs0Imr4zH5y4VpMnvy0b8gXpcOSUEbEuJ6RKmm/BMc+rnNBoJ479GAQV7DQ==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732032510,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975262": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -50498
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 7000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732160366,
+      "clientOrderId": "ff6521ba-6d01-4dcb-87af-42379c8d2bc1",
+      "issuedAt": 1796732040366,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "CCyBsObhQr5e6RBGL1eL6mPGUV8vK1/w2jhYpu8tfwODJu05UyIyUEqbq1D3QcVeNjQ5xQXEfdOXM0YUZClWBA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732040396,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975264": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": -58512
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": 8000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732168456,
+      "clientOrderId": "38bfaa4c-b166-4bd2-a4ba-bc5e0e6bc980",
+      "issuedAt": 1796732048456,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "R85bSYbE5KH3Q9VsTDOBwU+xBFChczqM+87TS6PTjxlO+OO7XRYYDPqMAbP+cAhO79qrLhFRwyNDeSZWIMUxCw==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732048487,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     },
+     "1975266": {
+      "bundle": [
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2335968",
+        "amount": -2562
+       },
+       {
+        "accountId": "0.0.10363021",
+        "asset": "0.0.2340890",
+        "amount": 19000
+       }
+      ],
+      "minFill": {
+       "numerator": 1,
+       "denominator": 200000
+      },
+      "timeInForce": "GTD",
+      "expiresAt": 1796732176367,
+      "clientOrderId": "3400f9d0-24ae-4404-a81b-1e1ff9cc506b",
+      "issuedAt": 1796732056367,
+      "memoSuffix": "pilot-brlgbp",
+      "matchConditions": null,
+      "intentSignature": {
+       "alg": "Ed25519",
+       "spec": "049f1b69",
+       "sig": "e5xyX9f3a3rMAYPTHAmp7X+DXpDVOHb2FsUetGk8GT/1NsMf2FrabgYcleDSgIfQ0S7m8bGuANCEZjdwof1aDA==",
+       "pubkeyHex": "b413a942d1b64fd6007aeb0acf46c02cb3737958e8a22772878fb20cb8116bde"
+      },
+      "createdAt": 1796732056392,
+      "sigOk": true,
+      "sigSpec": "049f1b69"
+     }
+    }
+   }
+  },
+  "accounts": {
+   "p2:0.0.10363021": {
+    "id": "p2:0.0.10363021",
+    "label": "0.0.10363021",
+    "accountId": "0.0.10363021",
+    "accountIdcomment": "todo use accountId, not label (deprecating?)",
+    "playerId": "p2",
+    "playerIdcommnt": "maybe link to player info instead of using playerName etc here",
+    "playerName": "🔵 vende reais (brlgbp sell)",
+    "colour": "#8b5bb0",
+    "assets": {
+     "0.0.2335968": 4759462,
+     "0.0.2340890": 37043813,
+     "HBAR": 9979115480
+    },
+    "basket": [],
+    "mode": "shop",
+    "authenticated": false,
+    "authWeight": 0,
+    "authThreshold": null,
+    "authIntentKeys": [],
+    "authBound": false
+   },
+   "p1:0.0.10363020": {
+    "id": "p1:0.0.10363020",
+    "label": "0.0.10363020",
+    "accountId": "0.0.10363020",
+    "accountIdcomment": "todo use accountId, not label (deprecating?)",
+    "playerId": "p1",
+    "playerIdcommnt": "maybe link to player info instead of using playerName etc here",
+    "playerName": "🟢 compra reais (brlgbp buy)",
+    "colour": "#5865c2",
+    "assets": {
+     "0.0.2335968": 11904759,
+     "0.0.2340890": 93831414,
+     "0.0.2341021": 12960000,
+     "HBAR": 7433437707
+    },
+    "basket": [],
+    "mode": "shop",
+    "authenticated": false,
+    "authWeight": 0,
+    "authThreshold": null,
+    "authIntentKeys": [],
+    "authBound": false
+   }
+  },
+  "chat": [],
+  "txPending": {}
+ }
+}

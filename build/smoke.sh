@@ -45,6 +45,8 @@ check /assets/js/page-feedback.js                200 'feedback' # FEEDBACK-TAG1 
 check '/m/feedback/?product=katomia'             200 'feedback-widget'
 check /vendor/bootstrap/css/bootstrap.min.css    200
 check /game/SMOKE1                               200 'HAPI_BASE'
+check /trade/SMOKE1                              200 'tradeBox'    # TRADE-BOX1 the simple trade view (look only)
+check /trade/katomia-trade.js                    200 'restingOffers'
 check /board/kemoji.js                           200
 check /katomia-core.js                           200 'getGameId'
 check /m/katomia/katomia-core.js                 200 'getGameId'   # old file address, for cached pages

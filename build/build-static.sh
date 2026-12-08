@@ -133,6 +133,7 @@ render "$K/index.php?page=create"            m/katomia/create.html
 render "$K/index.php?page=create&skin=basic" m/katomia/create-basic.html   # ENTRY-CREATEBASIC1
 render "$K/game.php?game="                   m/katomia/game.html           # shell: id from URL
 render "$K/board.php"                        m/katomia/board.html          # shell: id from URL
+render "$K/trade.php"                        m/katomia/trade.html          # TRADE-BOX1: the simple trade view (shell: id from URL)
 render "$K/binding.php"                      m/katomia/binding.html
 render "$K/KEA/index.php"                    m/katomia/KEA/index.html      # KEA-WEB1: the signer's web app (app.html via index.php)
 

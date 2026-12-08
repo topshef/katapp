@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html data-kfb-product="katomia">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="kfade.js?v=1796729772"></script>
+<link rel="stylesheet" href="katomia.css?v=1796729772">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="katomia-dark.css?v=1796729772">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796729772"><title>Katomia — trade</title>
+<style>
+  /* every colour is a token, light first, dark under the media query: no rule below names a colour */
+  .tb-page{
+    --tb-bg:#f7f9fc; --tb-card:#ffffff; --tb-ink:#2b3038; --tb-muted:#667080; --tb-line:#dfe4ec;
+    --tb-well:#f1f4f9; --tb-accent:#4a55b8; --tb-accent-soft:#e8eafb; --tb-testnet:#c2410c;
+    --tb-good:#1f7a4d; --tb-warn:#8a5a00; --tb-warn-soft:#fff3d6; --tb-bad:#b3372c; --tb-bad-soft:#fde8e6;
+    --tb-off:#c9cfda; --tb-off-ink:#5b6472;
+  }
+  @media (prefers-color-scheme: dark){
+    .tb-page{
+      --tb-bg:#171717; --tb-card:#1e1e1e; --tb-ink:#c5ccd6; --tb-muted:#9aa4b4; --tb-line:#383b41;
+      --tb-well:#252629; --tb-accent:#a9b1ff; --tb-accent-soft:#272c4a; --tb-testnet:#ff8a4d;
+      --tb-good:#62c794; --tb-warn:#f2c35b; --tb-warn-soft:#3a2f12; --tb-bad:#ff8f87; --tb-bad-soft:#3d1b19;
+      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4;
+    }
+  }
+  /* owner 2026-11-16: no tap flash, on any site */
+  html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
+  body.tb-page{ background:var(--tb-bg); color:var(--tb-ink); }
+  .tb-wrap{ max-width: 440px; margin: 22px auto 60px; padding: 0 16px; line-height: 1.5; }
+  .tb-kicker{ font-size: 12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0 0 6px; overflow-wrap:anywhere; }
+  .tb-card{ background:var(--tb-card); border:1px solid var(--tb-line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .tb-top{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .tb-top h1{ font-size: 22px; margin:0; letter-spacing:-.2px; }
+  .tb-net{ font:600 11px/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--tb-muted); border:1.5px solid currentColor; border-radius:4px; padding:3px 6px; white-space:nowrap; }
+  .tb-net[data-net="testnet"]{ color:var(--tb-testnet); }
+  .tb-net:empty{ display:none; }
+  .tb-leg{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; background:var(--tb-well); display:flex; flex-direction:column; gap:2px; }
+  .tb-leg label, .tb-leg .tb-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .tb-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tb-amt{ font:600 24px/1.25 ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; color:var(--tb-ink); min-width:0; overflow-wrap:anywhere; }
+  input.tb-amt{ width:100%; background:transparent; border:0; border-bottom:1.5px dashed var(--tb-line); border-radius:0; padding:0 0 2px; }
+  input.tb-amt:focus-visible{ outline:none; border-bottom-color:var(--tb-accent); }
+  .tb-asset{ font-weight:700; font-size:14px; background:var(--tb-accent-soft); color:var(--tb-accent); padding:4px 11px; border-radius:999px; white-space:nowrap; }
+  .tb-id{ font:12px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-muted); }
+  .tb-leg .tb-id{ align-self:flex-end; }
+  .tb-flip{ align-self:center; width:36px; height:36px; border-radius:50%; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); font-size:16px; margin:-16px 0; z-index:1; cursor:pointer; justify-content:center; padding:0; }
+  .tb-flip:hover, .tb-flip:active{ background:var(--tb-well); color:var(--tb-ink); border-color:var(--tb-accent); }
+  .tb-flip:focus-visible, .tb-links a:focus-visible, .tb-pair select:focus-visible{ outline:2px solid var(--tb-accent); outline-offset:2px; }
+  .tb-rate{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-rate b{ color:var(--tb-ink); font-weight:600; }
+  #tbRateInv{ flex-basis:100%; }   /* the rate the other way round always sits on its own line */
+  .tb-other{ border:1px dashed var(--tb-line); border-radius:10px; padding:8px 10px; font-size:13.5px; display:flex; flex-direction:column; gap:4px; }
+  .tb-other .tb-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .tb-party{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; align-items:baseline; }
+  .tb-party b{ font-weight:600; overflow-wrap:anywhere; min-width:0; }
+  .tb-note{ font-size:13.5px; background:var(--tb-warn-soft); color:var(--tb-warn); border-radius:10px; padding:8px 10px; }
+  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; }
+  /* katomia.css styles every button (inline-flex, a hover lift): the switched-off button must not look pressable */
+  .tb-cta:hover, .tb-cta:active{ background:var(--tb-off); color:var(--tb-off-ink); border:0; transform:none; box-shadow:none; }
+  .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
+  .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
+  .tb-links a{ color:var(--tb-accent); }
+  .tb-status{ font-size:14px; border-radius:10px; padding:10px 12px; background:var(--tb-well); color:var(--tb-ink); }
+  .tb-status[data-kind="warn"]{ background:var(--tb-warn-soft); color:var(--tb-warn); }
+  .tb-status[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
+  .tb-fresh{ font-size:12.5px; color:var(--tb-muted); margin:10px 2px 0; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .tb-fresh a{ color:var(--tb-accent); }
+  .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
+  .tb-about{ font-size:13.5px; color:var(--tb-muted); margin:14px 2px 0; }
+  .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
+  @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body class="tb-page">
+<style>
+  /* Page harmonizer: every page that carries this header gets the same body inset
+     and full-bleed banner (the KATLAB clip-safe pattern from game.php: pad the body,
+     let the banner bleed into the padding with negative margins). Lives here rather
+     than katomia.css so it only applies to pages that actually include the header. */
+  body { margin: 0; padding: 16px; box-sizing: border-box; }
+  .app-banner { width: auto; margin: -16px -16px 12px -16px; position: relative; }
+
+  /* KBUNDLE-STRIP:kea */
+  /* ENTRY-KEANERD1 (user 2026-07-29): KEA affordances are nerd-mode-only for the
+     closed alpha — non-nerd users never see the Execution agent (menu item + profile
+     section, both tagged data-feature="kea"). Deliberately overrides the earlier
+     "nerd mode shouldn't gate features" stance: it's a noise-gate for now, cheap to
+     revert. KATOMIA_FEATURES.kea stays the hard off-switch underneath. */
+  /* :not(.kadmin) — BUNDLE-STRIP1: admin disclosure overrides the nerd gate; the
+     admin-disclose block below badges what it reveals. */
+  body:not(.nerd):not(.kadmin) [data-feature="kea"] { display: none !important; }
+  /* /KBUNDLE-STRIP:kea */
+
+  /* KATUI3 R9 (user 2026-08-17): the ☰ gets the same dead-tap immunity as the
+     modal's ✕ — a touch starting on it can never be classified as a page-scroll
+     start (which silently eats the tap: no click, no cue), and :active gives
+     on-contact feedback. */
+  .app-menu-btn { touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .app-menu-btn:active { transform: scale(0.9); opacity: 0.7; }
+
+  /* Generic hook for future nerd-only menu items (the dark-mode toggle used to be one;
+     it now lives solely on the welcome theme-test row — ENTRY-DARKMODE1 R2). */
+  .app-menu-item.nerd-only { display: none; }
+  /* BOARD-CHAT1 R2: menu entries that only make sense on a phone */
+  .app-menu-item.mobile-only { display: none; }
+  @media (max-width: 600px){ .app-menu-item.mobile-only { display: block; width: 100%; } }
+  body.nerd .app-menu-item.nerd-only { display: block; width: 100%; }
+  /* KCHANGES1: the switch is rendered hidden and revealed by kchanges.js for admins —
+     .app-menu-item's own display would beat the UA's [hidden] rule without this */
+  .app-menu-kchanges[hidden] { display: none !important; }
+  /* HOSTMENU-STATIC1: same trap for the host item — without this, `hidden` did nothing on
+     the PHP-served page and every player in a circle saw "Host options" */
+  #katomiaHostOptions[hidden] { display: none !important; }
+  .app-menu-kchanges--on { background: #fff7c2; }
+
+  /* ═══ MENU-SPEC1 (owner 2026-10-09) — pilot takes the parts of lab2 the owner named ═══ */
+  /* The menu is as wide as its widest row from the moment it opens (collapsed groups are laid
+     out, just zero-height), so unrolling a group never jolts it wider. Capped for phones; it
+     scrolls inside itself rather than running off the bottom of the screen. */
+  .app-menu{ max-width: min(330px, calc(100vw - 16px)); max-height: calc(100dvh - 72px);
+    overflow-y: auto; overscroll-behavior: contain; }
+
+  /* Network — ONE place to choose it: the ☰ on Home. Orange testnet, purple mainnet. */
+  .app-menu-netrow{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:6px 10px 10px; border-bottom:1px solid #eee; margin-bottom:4px; }
+  .app-menu-netlabel{ font-size:15px; color:#333; }
+  .app-menu-net{ display:inline-flex; border:1px solid #d7d3c8; border-radius:999px; overflow:hidden; background:#fff; }
+  .app-menu-net button{ border:0; border-radius:0; background:transparent; box-shadow:none;
+    font:700 11px/1 system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase;
+    padding:8px 10px; color:#666; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .app-menu-net button:hover{ background:#f3f3f3; transform:none; box-shadow:none; }
+  .app-menu-net button[aria-pressed="true"][data-net="testnet"]{ background:#e8731a; color:#fff; }
+  .app-menu-net button[aria-pressed="true"][data-net="mainnet"]{ background:#6e3fd3; color:#fff; }
+  .app-menu-net button[aria-pressed="true"][data-net="playnet"]{ background:#1f8f4e; color:#fff; }
+  .app-menu-net button[data-net="playnet"]{ display:none; }
+  body.nerd .app-menu-net button[data-net="playnet"]{ display:inline-block; }
+  /* MENU-NETCLOSE1 (owner 2026-10-09): the pick blinks twice — the old Mac menu-selection
+     flash, read as "done" — and then the menu closes (header.php MENU-NET1 script) */
+  @keyframes kmenuPick{ 0%, 50%, 100%{ filter:none; } 25%, 75%{ filter:brightness(1.45) saturate(.5); } }
+  .app-menu-net button.is-picked{ animation:kmenuPick .3s steps(1, end) 1; }
+  @media (prefers-reduced-motion: reduce){ .app-menu-net button.is-picked{ animation:none; } }
+  /* MENU-NET2: the read-only row inside a circle — one pill in the network's colour */
+  .app-menu-netpill{ font:700 11px/1 system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase;
+    padding:7px 11px; border-radius:999px; background:#eee; color:#666; }
+  .app-menu-netpill[data-net="testnet"]{ background:#e8731a; color:#fff; }
+  .app-menu-netpill[data-net="mainnet"]{ background:#6e3fd3; color:#fff; }
+  .app-menu-netpill[data-net="playnet"]{ background:#1f8f4e; color:#fff; }
+  /* NAV-WALL1: the switch-network warning */
+  .knw-scrim{ position:fixed; inset:0; z-index:9000; background:rgba(20,18,30,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .knw-dialog{ width:min(420px,100%); max-height:86vh; overflow:auto; background:#fff; color:#1f2733; border-radius:16px; padding:18px 18px 14px; box-shadow:0 24px 50px -18px rgba(0,0,0,.6); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .knw-dialog h3{ margin:0 0 10px; font-size:17px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .knw-dialog p{ margin:0 0 8px; }
+  .knw-dialog ul{ margin:0 0 10px; padding-left:18px; }
+  .knw-dialog li{ margin:4px 0; }
+  .knw-dialog li b{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .knw-nm, .knw-note{ color:#6b7385; font-size:12.5px; }
+  .knw-warn{ background:#fdf1dc; color:#8a5300; border-radius:10px; padding:8px 10px; font-weight:600; }
+  .knw-net{ font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:#fff; border-radius:999px; padding:4px 8px; background:#8a8f9c; text-transform:uppercase; }
+  .knw-net[data-net="testnet"]{ background:#e8731a; } .knw-net[data-net="mainnet"]{ background:#6e3fd3; } .knw-net[data-net="playnet"]{ background:#1f8f4e; }
+  .knw-btns{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:12px; }
+  .knw-btns button{ font:600 13.5px system-ui,sans-serif; border-radius:10px; padding:9px 14px; border:1px solid rgba(20,28,45,.18); background:transparent; color:inherit; cursor:pointer; }
+  .knw-btns .knw-go{ background:#d64541; color:#fff; border-color:transparent; }
+  @media (prefers-color-scheme: dark){
+    .knw-dialog{ background:#1b2029; color:#e7ecf4; }
+    .knw-nm, .knw-note{ color:#9aa4b6; }
+    .knw-warn{ background:#3a2c12; color:#ffc56b; }
+    .knw-btns button{ border-color:rgba(255,255,255,.2); }
+  }
+
+  /* Nested groups (like a Windows submenu, but unrolling in place). The body is a one-row grid
+     that animates 0fr → 1fr, so it rolls open at its real height with no measuring. */
+  .app-menu-group{ display:flex; flex-direction:column; }
+  .app-menu-grouphead{ display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box;
+    padding:10px 12px; border:0; border-radius:8px; background:transparent; box-shadow:none;
+    font:inherit; font-size:15px; color:#333; text-align:left; cursor:pointer; user-select:none; }
+  .app-menu-grouphead:hover{ background:#f3f3f3; transform:none; box-shadow:none; }
+  .app-menu-grouplabel{ flex:1; }
+  .app-menu-groupcaret{ color:#999; font-size:12px; transition:transform .22s ease; }
+  .app-menu-group.is-open > .app-menu-grouphead .app-menu-groupcaret{ transform:rotate(90deg); }
+  .app-menu-groupbody{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .22s ease; }
+  .app-menu-group.is-open > .app-menu-groupbody{ grid-template-rows:1fr; }
+  .app-menu-groupinner{ min-height:0; overflow:hidden; visibility:hidden; transition:visibility 0s linear .22s; }
+  .app-menu-group.is-open > .app-menu-groupbody > .app-menu-groupinner{ visibility:visible; transition-delay:0s; }
+  .app-menu-grouppad{ display:flex; flex-direction:column; gap:6px; margin:0 0 6px 18px; padding:2px 0 2px 10px; border-left:2px solid #eee; }
+  .app-menu-grouppad .app-menu-item{ font-size:14px; padding:8px 10px; }
+  .app-menu-grouppad .app-menu-grouphead{ font-size:14px; padding:7px 8px; }
+  @media (prefers-reduced-motion: reduce){
+    .app-menu-groupbody, .app-menu-groupcaret, .app-menu-groupinner{ transition:none; }
+  }
+  /* Developer: shown in nerd mode, or whenever it holds a row that is not nerd-gated (the
+     IP-admin row, or the kchanges rows kchanges.js reveals to admin accounts) */
+  .app-menu-devgroup{ display:none; }
+  body.nerd .app-menu-devgroup,
+  .app-menu-devgroup:has(.app-menu-item:not([hidden]):not(.nerd-only)){ display:flex; }
+  body.nerd .app-menu-item.nerd-only{ display:flex; }
+  /* one weight for every row: button rows (You, Send feedback) took the global button weight
+     and read bolder than the link rows and group heads around them */
+  .app-menu button.app-menu-item{ font-family:inherit; font-weight:inherit; }
+
+  /* View (board): its settings are plain rows inside the group — no popover any more */
+  .app-menu-settings{ display:flex; flex-direction:column; gap:8px; margin:0; padding:2px 0; }
+  .app-menu-settings .board-settings-label{ font-size:14px; color:#444; }
+  .app-menu-settings .board-settings-label select{ font-size:13px; }
+  .app-menu-settings .app-menu-group .app-menu-grouppad{ margin-left:2px; }
+  .app-menu-grouppad .app-menu-viewrow{ border:0; margin:0; padding:2px 0 4px; justify-content:flex-start; }
+  [data-board-ringonly][hidden]{ display:none !important; }
+  .app-menu-devonly{ display:none !important; }
+  body.nerd .app-menu-devonly{ display:flex !important; }
+</style>
+<!-- DARK-PAGES1 generated by build/dark-css.mjs from the <style> above — do not edit; re-run it -->
+<style>
+@media (prefers-color-scheme: dark){
+.app-menu-kchanges--on{ background-color: rgb(28, 23, 0); }
+.app-menu-netrow{ border-bottom-color: rgb(61, 61, 61); }
+.app-menu-netlabel{ color: rgb(202, 202, 202); }
+.app-menu-net{ border-top-color: rgb(58, 54, 46); border-right-color: rgb(58, 54, 46); border-bottom-color: rgb(58, 54, 46); border-left-color: rgb(58, 54, 46); background-color: rgb(30, 30, 30); }
+.app-menu-net button{ color: rgb(179, 179, 179); }
+.app-menu-net button:hover{ background-color: rgb(22, 22, 22); }
+.app-menu-netpill{ background-color: rgb(19, 19, 19); color: rgb(179, 179, 179); }
+.app-menu-grouphead{ color: rgb(202, 202, 202); }
+.app-menu-grouphead:hover{ background-color: rgb(22, 22, 22); }
+.app-menu-grouppad{ border-left-color: rgb(61, 61, 61); }
+.app-menu-settings .board-settings-label{ color: rgb(194, 194, 194); }
+}
+</style>
+<!-- /DARK-PAGES1 generated -->
+
+<script>
+// BRAND-RINGMARK1: ?mark=o|end chooses where the ring sits and remembers the choice.
+(function(){
+  try{
+    var q = new URLSearchParams(location.search).get("mark")
+    if(q === "o" || q === "end") localStorage.setItem("katomiaMark", q)
+    if((localStorage.getItem("katomiaMark") || "end") === "o") document.documentElement.classList.add("mark-o")
+  }catch(e){}
+})()
+</script>
+
+<div id="notifications"></div>
+
+<div class="app-banner">
+  <div class="app-banner-inner">
+    <h2>
+      <a class="app-home-link" href="/" title="Katomia — home">
+        <!-- BRAND-RINGMARK1 (user 2026-09-04): the 💱🐫 pair gives way to the brand ring
+             (assets/katomia-ring.svg — the same mark as the favicon and Kato's avatar),
+             set at cap height so it reads as a letter, not an icon. Default: after the
+             word. ?mark=o (remembered) swaps it INTO the word — Kat◍mia — which the
+             operator wanted to see before choosing; ?mark=end flips back. -->
+        <span class="app-title">Kat<span class="app-title-o">o</span>mia</span>
+        <span class="app-icons app-ring"><img src="/assets/katomia-ring.svg" alt="" width="30" height="30"></span>
+      </a>
+    </h2>
+    <button id="appMenuBtn" class="app-menu-btn" aria-label="Menu" aria-expanded="false" title="Menu">☰</button>
+  </div>
+
+  <!-- MENU-TIDY1 (user 2026-07-07): the menu holds DESTINATIONS only. Removed:
+       "Create market" (a button on the Markets page — contextual, not navigation)
+       and "Nerd mode" (a preference — lives in Profile → Preferences & diagnostics). -->
+  <nav id="appMenu" class="app-menu hidden">
+                <!-- ENTRY-DEFAULTROOT1 (user 2026-07-29): Home first — always a way back to the
+         welcome page (which is now the default root); Markets moved to /markets.
+         MENU-SPEC1: not on Home itself — "selecting home when you're on the home page does
+         nothing". From a circle it leaves the circle; your accounts stay seated. -->
+    <a class="app-menu-item" href="/">🏠 Home</a>
+            <!-- S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026, on the communal t-prop board: "we need a
+         button in Katomia just to do like new circle … without [all] the options"). One tap
+         makes a circle with the basic form's defaults (unlisted, default theme) and lands on
+         its board. The network is the one you're on: this circle's, or the Home choice
+         (the click handler in the MENU-NET1 script adds it). The options form is still the
+         Home page's "Create your own" button; Back from the new board lands on it.
+         B101 (owner: "with the usual settings — what do we mean by the usual settings?"): the
+         tooltip now says what it makes and where to change it afterwards. -->
+    <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
+       title="Make a new circle now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New circle</a>
+            <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
+         proposal-only index, labelled with the configured term. 🏛️ Markets kept the
+         bank emoji and the word "markets" — both wrong once the product calls these
+         circles — so it moves behind nerd mode as the raw, unfiltered grid.
+         MENU-SPEC1: not inside a circle (owner: on a board the menu is Home, View, You),
+         and not on the list itself, by the same rule as Home on Home. -->
+    <a class="app-menu-item" href="/circles">⭕ Circles</a>
+        <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
+         options … feels off". New order groups by what the rows ARE:
+           places (Home, Circles) → this-circle controls (View, Settings, Host options)
+           → you (Profile, Send feedback) → internal (nerd + admin rows, bottom).
+         Profile moved DOWN next to Send feedback — both are about the person, not the
+         place — and the nerd/admin diagnostics sink below everything a normal user sees. -->
+    <!-- KBUNDLE-STRIP:kea -->
+    <!-- NO 🤖 Execution agent menu item (user 2026-08-17, KATUI3 feedback pass):
+         admin-only visibility was correct, but the profile modal's KEA section is now
+         the ONLY door — "keep it in the profile menu and not bother showing it in the
+         hamburger menu". Supersedes BUNDLE-STRIP1's re-add of the menu entry; the
+         admin-gated profile section (profile-modal.php) is unchanged. Comment sits
+         inside strip markers: the purity gate scans shipped bundles for ANY mention
+         of the feature (incl. the words "execution agent"), so it must not ship —
+         failed builds 13:55 and 14:2x taught this the hard way. -->
+    <!-- /KBUNDLE-STRIP:kea -->
+    <!-- ENTRY-DARKMODE1 R2 (user 2026-07-29): the dark-mode toggle is NOT in this menu —
+         it belongs only to the welcome page's nerd-mode theme-test row (landing.php),
+         since that's the one place it's actually useful. The engine (window.kdarkToggle,
+         a DarkReader wrapper matching kpay.uk's log.php widget) still loads from here so
+         any page can drive it, and a stored preference is re-applied on load. -->
+
+        <!-- HOSTMENU-STATIC1 (user 2026-09-07: "I'm on a circle I just created and I'm not seeing
+         the Host options in the hamburger"). This item and its reveal script used to sit
+         inside `if ($katomiaGameId)`, a build-time $_GET — and the static bundle renders
+         board.php ONCE with no ?game=, so on every deploy served from build/dist the item was
+         compiled out and could never appear. The game id only ever exists client-side there
+         (getGameId(), katomia-core.js). So: always rendered, hidden; the script below sets the
+         link and reveals it from the client-derived id. -->
+    <!-- CIRCLE-HOSTPAGE1 R2 (user 2026-08-08, revising the previous global entry): "when
+         you are in a game, let's have the host menu only available ... if you are the
+         host, then the hamburger can show host options. But if you're not the host of
+         that game, don't show that option." So this is the ONLY route into the host
+         console from the UI, it is game-scoped, and it deep-links to this circle.
+         Rendered hidden and revealed by the script below — host-ness is a client-side
+         key comparison, so PHP cannot know it. Failing closed (hidden) is the right
+         default: a non-host who never sees it loses nothing, and the page + backend
+         both re-check ownership anyway. -->
+    <a class="app-menu-item" id="katomiaHostOptions" hidden
+       href="/host">🎪 Host options</a>
+    <!-- MENU-SPEC1 (owner 2026-10-09): "Profile" reads as "You" — the modal is about the
+         person (wallet, reputation, preferences), the word now says so. -->
+    <button type="button" class="app-menu-item" data-menu-profile>👤 You</button>
+    <!-- KAT-FEEDBACK1-ENTRYPOINT1: explicit route to the feedback modal for users who
+         don't know the long-press (falls back to the standalone page if the widget
+         script isn't on this page for any reason) -->
+    <button type="button" class="app-menu-item"
+            onclick="if(window.KFeedbackWidget){KFeedbackWidget.open()}else{location.href='/m/feedback/?product=katomia'}"
+            title="Tell us anything — you can also long-press anywhere on the page.">💬 Send feedback</button>
+    <!-- MENU-SPEC1 (owner 2026-10-09): nerd mode no longer lengthens the menu row by row —
+         its rows nest under ONE 🧪 Developer group (the lab2 shape). Shown in nerd mode, or
+         when it holds a row that is not nerd-gated (the IP-admin row; the kchanges rows
+         kchanges.js reveals to admin accounts) — CSS :has() in the style block above. -->
+    <div class="app-menu-group app-menu-devgroup" data-menu-group="dev">
+      <button type="button" class="app-menu-grouphead" aria-expanded="false"><span class="app-menu-groupicon">🧪</span><span class="app-menu-grouplabel">Developer</span><span class="app-menu-groupcaret" aria-hidden="true">▸</span></button>
+      <div class="app-menu-groupbody"><div class="app-menu-groupinner"><div class="app-menu-grouppad">
+          <a class="app-menu-item nerd-only" href="/markets">🏛️ All markets (raw)</a>
+          <!-- QA entry (user 2026-08-03): nerd mode surfaces the QA layer — docs, config,
+               results — in the main menu rather than behind the admin gate; the pages are
+               effectively public anyway. If parts of QA later need gating, do a split pass
+               (internal vs public layers) — noted in katomia task QA-PUBLICSPLIT1. -->
+          <a class="app-menu-item nerd-only" href="/qa/" target="_blank" rel="noopener">🧪 QA</a>
+                    <!-- KBUNDLE-STRIP:kchanges -->
+          <!-- KCHANGES1 (feedback tango-delta-81, 2026-09-06): "a development visibility toggle
+               in the hamburger menu, at the root of the menu, the last item — on/off for
+               post-it notes of every change on the screen". Rendered hidden; kchanges.js
+               reveals it for a browser authenticated as an admin account (or the IP admin, or
+               ?kchanges=1). Stays open on click — it's a switch, not a destination — hence
+               not .app-menu-item, which the menu closes on. -->
+          <button type="button" class="app-menu-item app-menu-kchanges" data-menu-kchanges hidden
+                  title="Dev: show a 🗒️ tag beside everything on THIS page that changed recently. Tap a tag for what changed and why; ✕ ticks it off. Fades over a week.">🗒️ Show changes</button>
+          <!-- KCHANGES1 round 2 (2026-09-06): "another item on the hamburger menu to a list of
+               all the changes … tap it and it either takes you to the context if there is one,
+               or it opens up there so you can review it". A destination, so it IS an
+               .app-menu-item and the menu closes behind it. -->
+          <button type="button" class="app-menu-item app-menu-kchanges" data-menu-kchanges-list hidden
+                  title="Dev: every recent change in one list — go to the one you want, or read and comment on it here.">📋 Changes</button>
+      <!-- /KBUNDLE-STRIP:kchanges -->
+      </div></div></div>
+    </div>
+  </nav>
+
+</div>
+
+
+<script>
+// BOARD-UISIZE1: apply the Size preference (Small/Normal/Large) as an html
+// class as early as the header runs, so --ui-scale surfaces don't flash at
+// the wrong size. Default = normal.
+try {
+  var _ks = localStorage.getItem("katomiaUiSize")
+  document.documentElement.classList.add("ksize-" + (["small","normal","large"].indexOf(_ks) >= 0 ? _ks : "normal"))
+} catch(e){ document.documentElement.classList.add("ksize-normal") }
+// Feature flags (AUTH-LANG1 note, 2026-07-06): a launch-excluded feature's every
+// affordance is tagged data-feature="<name>" and hidden wholesale when its flag is
+// off. Flip here (or pre-set window.KATOMIA_FEATURES before this script) — no other
+// code changes needed. Per-feature defaults are individually wrapped so a
+// production build can ship without the code or the flag (BUNDLE-STRIP1).
+window.KATOMIA_FEATURES = Object.assign({
+  /* KBUNDLE-STRIP:kea */
+  // kea OFF (user 2026-08-13): Execution agent is out for the alpha launch; on the
+  // dev estate the admin-disclose block above pre-sets it true for admin IPs.
+  kea: false,
+  /* /KBUNDLE-STRIP:kea */
+}, window.KATOMIA_FEATURES || {})
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-feature]").forEach(el => {
+    if(window.KATOMIA_FEATURES[el.dataset.feature] === false) el.style.display = "none"
+  })
+})
+</script>
+
+<script>
+// ENTRY-DARKMODE1: DarkReader loader + toggle. Lazy — the CDN script only loads on
+// first use (or at startup when a stored preference says dark). No system-pref
+// auto-follow while this is a test instrument: explicit toggles only.
+(() => {
+  const KEY = "dark-mode"   // shared with the kpay.uk darkmode.js widget
+  let loading = null
+  const load = () => loading ||= new Promise((res, rej) => {
+    if(window.DarkReader) return res()
+    const s = document.createElement("script")
+    s.src = "https://cdn.jsdelivr.net/npm/darkreader@4.9.95/darkreader.min.js"
+    s.onload = res; s.onerror = rej
+    document.head.appendChild(s)
+  })
+  const apply = on => load().then(() => {
+    on ? DarkReader.enable() : DarkReader.disable()
+    document.querySelectorAll("[data-kdark-btn]").forEach(b => { b.textContent = on ? "☀️" : "🌗" })
+    try { localStorage.setItem(KEY, on ? "1" : "0") } catch {}
+  }).catch(() => notify?.("Dark-mode engine failed to load", "error", { timeout: 3000 }))
+  window.kdarkToggle = () => apply(localStorage.getItem(KEY) !== "1")
+  document.addEventListener("DOMContentLoaded", () => {
+    if(localStorage.getItem(KEY) === "1") apply(true)
+  })
+})()
+</script>
+
+<script>
+// ── KPERF (KATUI3 R9, user 2026-08-17): "we need some kind of switch that if the
+// CPU is low we don't do the animation." Samples real frame cadence ~2.5s after
+// load (past load-time jank); a median rAF gap ≥24ms (≤~42fps) flags the device:
+// body.kperf-low + window.KPERF_LOW + a one-shot "kperf:low" event any animation
+// surface can subscribe to (first consumer: landing.php tears down its ambient
+// card bubbles). Background: the always-on landing bubbles held a phone at
+// ~4.6fps and made a 25ms modal close FEEL like seconds (KATUI3-FEEDBACK1 R8) —
+// hover-incapable devices are excluded statically; this catches weak devices
+// that DO hover (old laptops, cheap tablets with mice). Bails when the tab is
+// hidden (rAF stalls would false-positive).
+window.KPERF_LOW = false
+addEventListener("load", () => setTimeout(() => {
+  if(document.hidden) return
+  const gaps = []; let last = performance.now(); let n = 0
+  const tick = t => {
+    gaps.push(t - last); last = t
+    if(++n < 24){ requestAnimationFrame(tick); return }
+    if(document.hidden) return
+    gaps.sort((a, b) => a - b)
+    const median = Math.round(gaps[12])
+    if(median < 24) return
+    window.KPERF_LOW = true
+    document.body.classList.add("kperf-low")
+    document.dispatchEvent(new CustomEvent("kperf:low", { detail: { medianFrameMs: median } }))
+    window.katomiaDiagSend?.("perf:low-mode", { medianFrameMs: median })
+  }
+  requestAnimationFrame(tick)
+}, 2500))
+</script>
+
+<script>
+// ── MENU-NET1 (owner 2026-10-09): the network is a MODE, chosen in one place — the ☰ on
+// Home — and read everywhere else. Stored per device (katomiaNetwork); testnet until you
+// choose. Playnet only while developer (nerd) mode is on; off again, it reads as testnet.
+// Inside a circle nothing here applies: the circle's own network (gameMeta.network) wins, as
+// it always did (the ☰ there shows it read-only, MENU-NET2). MENU-NET2 also puts the same
+// switch on the Circles page — one setting, so Home and Circles can never disagree. Followers:
+//   · the wallet pickers in the You and Authenticate modals (#authNetwork, #kamNetwork) —
+//     their rows are hidden and a one-line note says which network and where to change it
+//     (static markup, one per modal: lab2 inserted the note on every repaint and it piled up)
+//   · the circles list filters to it (circles.php)
+window.katomiaNet = (() => {
+  const KEY = "katomiaNetwork", NETS = ["testnet", "mainnet"], DEV = ["playnet"], DEF = "testnet"
+  const LABEL = { testnet: "Testnet", mainnet: "Mainnet", playnet: "Playnet" }
+  const read = k => { try { return localStorage.getItem(k) } catch { return null } }
+  const nerd = () => read("katomia.nerd.v1") === "1"
+  const get = () => {
+    const v = read(KEY)
+    if(NETS.includes(v)) return v
+    if(DEV.includes(v) && nerd()) return v
+    return DEF
+  }
+  const paint = () => {
+    const v = get()
+    document.querySelectorAll("[data-menu-network] [data-net]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.net === v)))
+    ;["authNetwork", "kamNetwork"].forEach(id => {
+      const s = document.getElementById(id)
+      if(s && [...s.options].some(o => o.value === v)) s.value = v
+    })
+    // the note names what the wallet will actually use — the picker's value
+    // MENU-NET2: inside a circle the read-only row names the circle's own network
+    const here = window.__katomiaNetwork || (typeof gameMeta !== "undefined" && gameMeta?.network) || ""
+    document.querySelectorAll("[data-menu-network-ro] .app-menu-netpill").forEach(p => {
+      p.dataset.net = here; p.textContent = here ? (LABEL[here] || here) : "…"
+    })
+    document.querySelectorAll("[data-network-note]").forEach(n => {
+      const s = document.getElementById(n.dataset.networkNote)
+      const shown = s ? s.value : v
+      n.textContent = LABEL[shown] || shown
+    })
+  }
+  const set = v => {
+    if(!NETS.includes(v) && !DEV.includes(v)) return
+    const was = get()
+    try { localStorage.setItem(KEY, v) } catch {}
+    paint()
+    if(was !== v) document.dispatchEvent(new CustomEvent("katomia:network", { detail: { network: v, was } }))
+  }
+  // MENU-NETCLOSE1 (owner 2026-10-09: "in order to exit, we need to tap somewhere else … it
+  // feels a little bit backwards"): the network applies on the tap (the page re-filters under
+  // the menu straight away), the picked button blinks twice like a classic menu selection, and
+  // the menu closes ~0.3s later. Re-tapping the current network does the same — it is how you
+  // say "yes, this one" and leave. A second tap inside the blink just restarts it.
+  let pickTimer = 0
+  document.addEventListener("click", e => {
+    const b = e.target.closest?.("[data-menu-network] [data-net]")
+    if(!b) return
+    e.stopPropagation()
+    const want = b.dataset.net
+    b.classList.remove("is-picked"); void b.offsetWidth; b.classList.add("is-picked")
+    clearTimeout(pickTimer)
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    pickTimer = setTimeout(() => { b.classList.remove("is-picked"); window.katomiaMenu?.close() }, reduced ? 150 : 320)
+    switchTo(want)   // NAV-WALL1: a real switch goes through the warning
+  })
+  // S13-NEWCIRCLE1: ➕ New circle makes it on the network you're on — inside a circle that
+  // circle's own (as the read-only row shows), elsewhere the Home choice. Set on the link at
+  // click time so the menu item stays a plain link (middle-click, no JS) that falls back to
+  // the create page's own default (testnet).
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[data-menu-newcircle]")
+    if(!a) return
+    const here = window.__katomiaNetwork || (typeof gameMeta !== "undefined" && gameMeta?.network) || ""
+    const u = new URL(a.getAttribute("href"), location.href)
+    u.searchParams.set("network", here || get())
+    a.href = u.pathname + u.search
+  }, true)
+  document.addEventListener("DOMContentLoaded", paint)
+
+  // ── NAV-WALL1 (owner 2026-11-10, navigation pass part 2: "if you switch networks, you should get that
+  // warning … your tables will be cleared and you'll be exited from all games of that network … you
+  // can play mainnet, you can play testnet, but you can't juggle"). Switching is a clean break: your
+  // accounts leave the old network's tables (POST /leave-network), except a table where a deal you're
+  // in is being signed — that can't be unwound and may be dated days ahead, so it stays, and you're told
+  // you won't get alerts from it while you're away (the owner: "allow people to switch, but make it clear
+  // they're not going to get any alerts"). With nothing in play it switches without asking.
+  // switchTo(v) → Promise<boolean> (true once switched).
+  const API = () => (window.KAPI || "/hapi/katomia")
+  const tok = () => { try { return typeof getOrCreatePlayerToken === "function" ? getOrCreatePlayerToken() : "" } catch { return "" } }
+  const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))
+  async function seatsOn(net){
+    const t = tok(); if(!t) return []
+    const r = await fetch(API() + "/games", { headers: { "x-player-token": t } })
+    if(!r.ok) throw new Error("games " + r.status)
+    const j = await r.json(), g = j && j.games
+    const list = Array.isArray(g) ? g : Object.values(g || {})
+    return list.filter(x => x && x.network === net && x.you && (x.you.accounts > 0 || (x.you.signing || []).length))
+  }
+  function ask(was, v, seats){
+    return new Promise(resolve => {
+      const W = LABEL[was] || was, V = LABEL[v] || v
+      const signing = seats.filter(x => (x.you.signing || []).length), leaving = seats.filter(x => !(x.you.signing || []).length)
+      const row = (x, note) => `<li><b>${esc(x.id)}</b>${x.profile?.name ? ` <span class="knw-nm">${esc(x.profile.name)}</span>` : ""}<br><span class="knw-note">${note}</span></li>`
+      const box = document.createElement("div")
+      box.className = "knw-scrim"
+      box.innerHTML = `<div class="knw-dialog" role="dialog" aria-modal="true" aria-labelledby="knwTitle">
+        <h3 id="knwTitle">Switch to <span class="knw-net" data-net="${esc(v)}">${esc(V)}</span>?</h3>
+        ${leaving.length ? `<p>You're at ${leaving.length} ${esc(W)} table${leaving.length > 1 ? "s" : ""}. Switching takes your accounts out of ${leaving.length > 1 ? "them" : "it"} and withdraws your offers:</p><ul>${leaving.map(x => row(x, `${x.you.accounts} account${x.you.accounts > 1 ? "s" : ""} · you'll leave`)).join("")}</ul>` : ""}
+        ${signing.length ? `<p>${leaving.length ? "And a" : "A"} deal you're in is being signed at ${signing.length > 1 ? "these tables" : "this table"}. It stays as it is:</p><ul>${signing.map(x => row(x, "deal being signed · stays")).join("")}</ul>` : ""}
+        <p class="knw-warn">You won't get any alerts from ${esc(W)} tables while you're on ${esc(V)}.</p>
+        <div class="knw-btns"><button type="button" data-a="no">Stay on ${esc(W)}</button><button type="button" data-a="yes" class="knw-go">${leaving.length ? "Leave them and switch" : "Switch to " + esc(V)}</button></div>
+      </div>`
+      const done = ok => { box.remove(); document.removeEventListener("keydown", onKey); resolve(ok) }
+      const onKey = e => { if(e.key === "Escape") done(false) }
+      box.addEventListener("click", e => { const a = e.target.closest("[data-a]")?.dataset.a; if(a) done(a === "yes"); else if(e.target === box) done(false) })
+      document.addEventListener("keydown", onKey)
+      document.body.appendChild(box)
+      box.querySelector(".knw-go")?.focus()
+    })
+  }
+  // NAV-WALL1 R2: the last tap wins. Reading your seats takes a round trip, so Mainnet then Testnet
+  // tapped quickly used to end on Mainnet (the slow tap landed last). A newer tap abandons an older one.
+  let switchSeq = 0
+  async function switchTo(v){
+    const my = ++switchSeq
+    const was = get()
+    if(!NETS.includes(v) && !DEV.includes(v)) return false
+    if(v === was){ set(v); return true }
+    let seats = []
+    try { seats = await seatsOn(was) } catch(e){ console.warn("[net] could not read your tables", e) }
+    if(my !== switchSeq) return false
+    if(seats.length){
+      if(!(await ask(was, v, seats)) || my !== switchSeq){ paint(); return false }
+      const leaving = seats.filter(x => !(x.you.signing || []).length)
+      if(leaving.length) try {
+        await fetch(API() + "/leave-network", { method: "POST", headers: { "content-type": "application/json", "x-player-token": tok() }, body: JSON.stringify({ network: was }) })
+      } catch(e){ console.warn("[net] leave-network failed", e) }
+      window.kdiag?.("net:switch", { from: was, to: v, left: leaving.map(x => x.id), kept: seats.filter(x => !leaving.includes(x)).map(x => x.id) })
+    }
+    set(v)
+    return true
+  }
+  return { get, set, switchTo, paint, label: v => LABEL[v] || v }
+})()
+</script>
+
+<script>
+// Menu behaviour — self-contained, no dependencies on the page's other scripts.
+// Profile opening itself is wired by katomia-profile.js ([data-menu-profile]).
+(() => {
+  const btn = document.getElementById("appMenuBtn")
+  const menu = document.getElementById("appMenu")
+  if(!btn || !menu) return
+
+  const setOpen = open => {
+    menu.classList.toggle("hidden", !open)
+    btn.setAttribute("aria-expanded", String(open))
+  }
+  window.katomiaMenu = { close: () => setOpen(false) }   // MENU-NETCLOSE1: the network pick closes it
+
+  // MENU-VIEW1 (owner 2026-10-09): the ⚙ Settings popover is gone — its controls live in the
+  // menu's 👁 View group (board pages only). Whenever the menu or a View group opens, the
+  // controls are re-read from the board's live state (boardSyncPrefsUI, katomia-board.js) and
+  // the Round-Table-only rows follow the layout select.
+  const syncView = () => {
+    if(typeof boardSyncPrefsUI === "function") boardSyncPrefsUI()
+    if(typeof boardMarkView === "function") boardMarkView()
+    const skin = document.getElementById("boardSkinSelect")
+    document.querySelectorAll("[data-board-ringonly]").forEach(el => { el.hidden = !!skin && skin.value === "carousel" })
+  }
+  document.getElementById("boardSkinSelect")?.addEventListener("change", syncView)
+  document.addEventListener("katomia:menugroup", e => { if(/^view/.test(e.detail?.group || "")) syncView() })
+
+  btn.onclick = e => {
+    e.stopPropagation()
+    // R7's 1.5s post-modal-close suppression REMOVED (R9, user 2026-08-17): it
+    // guarded against frustration re-taps punching through a SLOW close, but R8
+    // fixed the slowness (closes paint in 10-17ms on the user's phone) and the
+    // kdiag showed the guard then eating DELIBERATE menu taps at 630-1425ms —
+    // "there's a delay before the hamburger menu opens" was this very guard.
+    // No timing guards remain anywhere on this path (user's instruction): dead
+    // taps are prevented at the source by touch-action:none on ✕ and ☰.
+    if(menu.classList.contains("hidden")){
+      window.katomiaMenu.foldIfIdle?.()   // MENU-GROUPIDLE1: away a while → it opens folded
+      window.katomiaNet?.paint()   // MENU-NET1: nerd mode may have changed since
+      if(document.getElementById("boardSettingsPanel")) syncView()
+    }
+    setOpen(menu.classList.contains("hidden"))
+  }
+
+  // any item click closes the menu (MENU-TIDY1: the nerd toggle moved out, so the old
+  // stay-open special case for it is gone)
+  menu.addEventListener("click", e => {
+    if(e.target.closest("[data-menu-kchanges]")) return   // KCHANGES1: a switch, the menu stays
+    if(e.target.closest(".app-menu-item")) setOpen(false)
+  })
+
+  // MENU-SPEC1: nested groups unroll in place (CSS animates the body's grid row). A group
+  // head is not an .app-menu-item, so tapping it keeps the menu open. Each group remembers
+  // whether you left it open, per device.
+  const GROUP_KEY = "katomiaMenuGroup:"
+  const setGroup = (g, open, remember) => {
+    g.classList.toggle("is-open", open)
+    g.querySelector(":scope > .app-menu-grouphead")?.setAttribute("aria-expanded", String(open))
+    if(remember) try { localStorage.setItem(GROUP_KEY + g.dataset.menuGroup, open ? "1" : "0") } catch {}
+    if(open) document.dispatchEvent(new CustomEvent("katomia:menugroup", { detail: { group: g.dataset.menuGroup } }))
+  }
+  // MENU-GROUPIDLE1 (owner 2026-11-07: "if you haven't been to the menu for a while … or you've
+  // jumped from home and you're on a new game … collapse it again. The only reason we'd want to
+  // leave it open is if you're … changing quite a few things in one go"). An open group is
+  // remembered only for a RUN of changes: any tap or change inside the menu restarts a 2-minute
+  // clock, tied to this page. Past it — or on another page (a new circle, home) — the menu
+  // opens with every group folded.
+  const USE_KEY = "katomiaMenuUsed", IDLE_MS = 2 * 60 * 1000
+  const markUse = () => { try { localStorage.setItem(USE_KEY, JSON.stringify({ at: Date.now(), path: location.pathname })) } catch {} }
+  const inRun = () => {
+    try { const u = JSON.parse(localStorage.getItem(USE_KEY) || "null"); return !!u && Date.now() - u.at < IDLE_MS && u.path === location.pathname }
+    catch { return false }
+  }
+  const foldAll = () => menu.querySelectorAll(".app-menu-group.is-open[data-menu-group]").forEach(g => setGroup(g, false, true))
+  const runOnLoad = inRun()
+  menu.querySelectorAll(".app-menu-group[data-menu-group]").forEach(g => {
+    let was = null
+    try { was = localStorage.getItem(GROUP_KEY + g.dataset.menuGroup) } catch {}
+    if(was === "1" && runOnLoad) setGroup(g, true, false)
+    g.querySelector(":scope > .app-menu-grouphead")?.addEventListener("click", () =>
+      setGroup(g, !g.classList.contains("is-open"), true))
+  })
+  ;["click", "change", "input"].forEach(t => menu.addEventListener(t, markUse, true))
+  window.katomiaMenu.foldIfIdle = () => { if(!inRun()) foldAll() }
+
+  // Diagnostic tripwire (2026-07-14, after board.php shipped without
+  // katomia-profile.js and Profile silently no-op'd — same failure shape as
+  // KDIAG-BOARDBLIND1: a page missing a script it depends on, no trace of
+  // why). This ALWAYS attaches (header.php loads everywhere); it only ever
+  // fires kdiag when the real listener (installed by initKatomiaProfile in
+  // katomia-profile.js) never showed up, so a future "Profile does nothing"
+  // report has something to check instead of starting from zero.
+  document.querySelectorAll("[data-menu-profile]").forEach(el =>
+    el.addEventListener("click", () => {
+      if(typeof openKatomiaProfile !== "function")
+        window.katomiaDiagSend?.("profile:open-failed",
+          { reason: "openKatomiaProfile undefined — katomia-profile.js not loaded on this page", path: location.pathname })
+    })
+  )
+
+  document.addEventListener("click", e => {
+    if(!menu.classList.contains("hidden") && !menu.contains(e.target)) setOpen(false)
+  })
+
+  // HEADER-UNIFY2 (user 2026-08-13): pin the ☰ top-right once the banner scrolls out —
+  // threshold is the banner's real bottom edge, not a magic number, so any banner
+  // height (wrapped title, future rows) works. Pages that never scroll never stick.
+  const banner = document.querySelector(".app-banner")
+  const stuck = () => document.body.classList.toggle("hdr-stuck",
+    banner ? banner.getBoundingClientRect().bottom <= 0 : window.scrollY > 72)
+  addEventListener("scroll", stuck, { passive: true })
+  stuck()
+})()
+</script>
+
+<script>
+// ── kdebug overlay (lab1 seat note, 2026-08-13): the KATOMIA header crop + chat-dock
+// first-row clip reproduce on the user's device but not in headless probes, so the
+// diagnosis has to happen ON the device. Add ?kdebug to any page URL (or set
+// localStorage.katomiaDebug=1) to outline the header and chat-dock boxes and float a
+// live metrics readout the user can screenshot. Outline (not border) so nothing moves.
+// Tap the readout to dismiss. Zero cost when not enabled — remove once the crop is fixed.
+(() => {
+  let on = /[?&]kdebug\b/.test(location.search)
+  try { on = on || localStorage.getItem("katomiaDebug") === "1" } catch(e){}
+  if(!on) return
+
+  const style = document.createElement("style")
+  style.textContent = `
+    .app-banner{ outline:2px solid #e02020 !important; outline-offset:-2px; }
+    .app-banner-inner{ outline:2px dashed #f08c00 !important; }
+    .app-banner h2{ outline:2px solid #c2a500 !important; }
+    .app-title{ outline:2px dashed #0a8a2a !important; background:rgba(40,200,90,.12) !important; }
+    .app-icons{ outline:2px dotted #0a8a8a !important; }
+    .kchat-dock{ outline:2px solid #e02020 !important; outline-offset:-2px; }
+    .kchat-drag{ outline:2px solid #f08c00 !important; background:rgba(240,140,0,.15) !important; }
+    .kchat-dock-list{ outline:2px solid #2050e0 !important; }
+    .kchat-dock-list .kchat-row:first-child{ outline:2px dashed #8020c0 !important; }
+    .kchat-send{ outline:2px solid #0a8a2a !important; }
+    #kdebugReadout{ position:fixed; top:130px; left:4px; z-index:9999; max-width:75vw;
+      font:10px/1.5 monospace; background:rgba(0,0,0,.78); color:#9f9;
+      padding:6px 8px; border-radius:6px; white-space:pre-wrap; pointer-events:auto; }
+  `
+  document.head.appendChild(style)
+
+  const box = document.createElement("div")
+  box.id = "kdebugReadout"
+  const txt = document.createElement("div")
+  txt.onclick = () => box.remove()
+  box.appendChild(txt)
+
+  // 🧟 Ghost-maker (user 2026-08-13, WC-RELAYHEALTH1): manufacture the lab1 ghost-session
+  // state ON DEMAND — the deterministic repro for "wallet opens, no signing request".
+  // Mechanism: snapshot the page's wc@2:* session storage, do a POLITE disconnect (the
+  // wallet is notified and genuinely forgets), then restore the snapshot and reload —
+  // page remembers a session the wallet no longer has. One tap replaces the fragile
+  // clear-in-wallet-while-offline choreography.
+  const ghost = document.createElement("button")
+  ghost.textContent = "🧟 Ghost wallet link"
+  ghost.style.cssText = "display:block;margin-top:6px;font:11px monospace;padding:5px 9px;border-radius:5px;border:1px solid #6c6;background:#233;color:#9f9"
+  ghost.onclick = async ev => {
+    ev.stopPropagation()
+    try {
+      if(!window.WC?.disconnect){ ghost.textContent = "WC not loaded yet — try again"; return }
+      const keys = Object.keys(localStorage).filter(k => k.startsWith("wc@2:"))
+      if(!keys.length){ ghost.textContent = "no stored session — Connect first, then ghost"; return }
+      const snap = {}
+      keys.forEach(k => { snap[k] = localStorage.getItem(k) })
+      ghost.textContent = "disconnecting (wallet forgets)…"
+      await window.WC.disconnect()
+      Object.entries(snap).forEach(([k, v]) => localStorage.setItem(k, v))
+      ghost.textContent = "👻 ghost armed — reloading"
+      setTimeout(() => location.reload(), 800)
+    } catch(e){ ghost.textContent = ("ghost failed: " + e).slice(0, 70) }
+  }
+  box.appendChild(ghost)
+
+  // 🔄 Page-side reset (user 2026-08-13): the bundle's own resetWalletLink — wipe this
+  // ORIGIN's wc@2:* storage, forced fresh pairing on next Connect. The one-tap unwedge
+  // for any stuck link: never touches the wallet app. Falls back to deleting the keys
+  // directly if the API isn't up yet.
+  const reset = document.createElement("button")
+  reset.textContent = "🔄 Reset wallet link (page side)"
+  reset.style.cssText = ghost.style.cssText
+  reset.onclick = async ev => {
+    ev.stopPropagation()
+    try {
+      reset.textContent = "resetting…"
+      if(window.WC?.resetWalletLink) await window.WC.resetWalletLink()
+      else Object.keys(localStorage).filter(k => k.startsWith("wc@2:")).forEach(k => localStorage.removeItem(k))
+      reset.textContent = "reset — reloading (then Connect fresh)"
+      setTimeout(() => location.reload(), 800)
+    } catch(e){ reset.textContent = ("reset failed: " + e).slice(0, 70) }
+  }
+  box.appendChild(reset)
+  const r = el => { if(!el) return null; const b = el.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}@${Math.round(b.left)},${Math.round(b.top)}` }
+  const upd = () => {
+    const t = document.querySelector(".app-title"), h2 = document.querySelector(".app-banner h2"),
+          ban = document.querySelector(".app-banner"), dock = document.getElementById("boardChatDock"),
+          list = dock && dock.querySelector(".kchat-dock-list"),
+          row1 = list && list.querySelector(".kchat-row")
+    const cs = t && getComputedStyle(t)
+    let poppins = "?"
+    try { poppins = document.fonts.check('800 42px Poppins') ? "yes" : "NO" } catch(e){}
+    const lines = [
+      "kdebug " + innerWidth + "x" + innerHeight + " dpr" + devicePixelRatio,
+      t ? `title ${r(t)} font=${cs.fontSize}/${cs.lineHeight} ${cs.fontFamily.split(",")[0]} poppins-loaded=${poppins}` : "title: none",
+      h2 ? `h2 ${r(h2)} banner ${r(ban)}` : "",
+      t && ban ? `title-vs-banner top∆=${Math.round(t.getBoundingClientRect().top - ban.getBoundingClientRect().top)} bot∆=${Math.round(ban.getBoundingClientRect().bottom - t.getBoundingClientRect().bottom)}` : "",
+      dock ? `dock ${r(dock)} clear-b=${getComputedStyle(document.documentElement).getPropertyValue("--kchat-clear-b") || "unset"}` : "dock: none",
+      list ? `list ${r(list)} scrollH=${list.scrollHeight} clientH=${list.clientHeight} scrollTop=${Math.round(list.scrollTop)} rows=${list.querySelectorAll(".kchat-row").length}` : "",
+      row1 ? `row1 ${r(row1)} clipped-top=${row1.getBoundingClientRect().top < list.getBoundingClientRect().top - 0.5}` : "",
+      `wc@2 keys=${(() => { try { return Object.keys(localStorage).filter(k => k.startsWith("wc@2:")).length } catch(e){ return "?" } })()} WC=${window.WC ? "up" : "absent"}`,
+    ].filter(Boolean)
+    txt.textContent = lines.join("\n")
+  }
+  const start = () => { document.body.appendChild(box); upd(); setInterval(upd, 1000) }
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start()
+})()
+</script>
+
+<script>
+// ── CIRCLE-HOSTPAGE1 R2: reveal "🎪 Host options" only to this circle's host ─────────
+// Host-ness is a comparison between the circle's admin identifier and a key held in
+// THIS browser's localStorage, so the server cannot render this decision — the item ships
+// hidden and is revealed here, or never.
+//
+// TWO SOURCES, because neither covers every case on its own:
+//   gameMeta  — set from the WS payload (katomia-network.js) and carries meta.admin.
+//               The ONLY source that works for a PRIVATE circle, but it arrives async,
+//               hence the short poll rather than a single read.
+//   /hapi/game — works on any page with no websocket (game.php), for public + unlisted.
+//               Returns 403 for private, which is exactly the gap gameMeta closes.
+// Either saying "you're the host" is enough. Neither answering leaves it hidden, which is
+// the safe direction: the host page and the backend both re-check ownership regardless,
+// so a false negative costs discoverability, never access.
+(() => {
+  const item = document.getElementById("katomiaHostOptions")
+  if(!item) return
+  // HOSTMENU-STATIC1: the id comes from the CLIENT — on the static bundle the page was
+  // rendered with none. HOSTMENU-STATIC2 (user 2026-09-07, "still not seeing it"): this
+  // block sits in the header and runs BEFORE katomia-core.js is even loaded, so
+  // getGameId() was "not a function" here, the clean /board/<id> URL has no ?game=, and
+  // the static page has no PHP id — every path gave "", and the early return below fired
+  // before the load handler was ever registered. Only ?game= URLs (the QA harness) worked,
+  // which is how it passed. The id is now resolved AT LOAD, when core is present, with the
+  // same /board/<id> parse as a fallback so the menu never depends on script order again.
+  const idFromPath = () => {
+    const parts = location.pathname.split("/").filter(Boolean)
+    const i = parts.findIndex(p => p === "board" || p === "game")
+    return (i >= 0 && parts[i + 1] && !/\./.test(parts[i + 1])) ? decodeURIComponent(parts[i + 1]) : ""
+  }
+  const resolveGameId = () => (typeof getGameId === "function" ? getGameId() : null)
+    || new URLSearchParams(location.search).get("game")
+    || ""    || idFromPath() || ""
+  let gameId = ""
+
+  const reveal = () => {
+    item.href = "/host?game=" + encodeURIComponent(gameId)
+    item.hidden = false
+  }
+  const mine = () => (typeof katomiaMyIntentKeyHex === "function" ? katomiaMyIntentKeyHex() : "")
+  const isHost = g => (typeof katomiaIsHostOf === "function" ? katomiaIsHostOf(g, mine()) : false)
+
+  window.addEventListener("load", () => {
+    gameId = resolveGameId()
+    if(!gameId) return                       // not on a circle: nothing to host
+    if(!mine()) return                       // no key in this browser: owns nothing
+
+    // A: poll for the WS meta (covers private circles). ~6s at 400ms, then give up —
+    // if the socket hasn't delivered by then the page has bigger problems than a menu.
+    let tries = 0
+    const t = setInterval(() => {
+      const meta = (typeof gameMeta !== "undefined") ? gameMeta : null
+      if(meta && isHost(meta)){ clearInterval(t); reveal(); return }
+      if(++tries > 15) clearInterval(t)
+    }, 400)
+
+    // B: API check in parallel (covers pages with no socket)
+    fetch("/hapi/katomia/game/" + encodeURIComponent(gameId))
+      .then(r => r.json())
+      .then(d => { if(d?.ok && isHost(d.game)){ clearInterval(t); reveal() } })
+      .catch(() => {})
+  })
+})()
+</script>
+
+<!-- KBUNDLE-STRIP:kchanges -->
+<!-- KCHANGES1: the change notes (kchanges.js) + the log they read (kchanges-log.js).
+     kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
+     script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
+     the notes' popovers), so a page that already loads it is unaffected. -->
+<script src="kfeedbits.js?v=1796729772" defer></script>
+<!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
+<script src="katomia-createmodal.js?v=1796729772" defer></script>
+<script src="kchanges-log.js?v=1796729772" defer></script>
+<script src="kchanges.js?v=1796729772" defer></script>
+<!-- /KBUNDLE-STRIP:kchanges -->
+<div id="profileModal" class="profile-modal hidden">
+
+  <div class="profile-card">
+    <!-- KATUI3 feedback pass (user 2026-08-17): the ✕ rides a sticky zero-height row so
+         it stays reachable however far the card scrolls; #profileBusy sits beside it —
+         katomia-auth.js lights it while wallet/network operations are in flight, so a
+         slow connection reads as "working", not "crashed". -->
+    <div class="profile-stickyrow">
+      <div id="profileBusy" class="profile-busy hidden" role="status"></div>
+      <div id="profileModalClose" class="profile-close" title="Close">✕</div>
+    </div>
+
+    <!-- Title is the player's NAME if one is assigned, otherwise blank (user
+         2026-08-17: the old "🔗 Player" header is gone — the 🔗 belonged to the
+         binding section specifically, not to the modal). -->
+    <h2 id="profileTitle"></h2>
+
+    <div id="profileAvatar" class="profile-avatar"></div>
+
+    <!-- ═══ WALLET CONNECTION — WALLET-CONNECT-IA1 Mock A (user-approved 2026-08-17).
+         The three wallet acts as a LADDER, always offering the next rung:
+           Connect (rows below) → Authenticate (headline button) → Commitment (fold).
+         Supersedes the "🔗 Wallet binding" framing: the advanced act no longer wears
+         the section title, and 🔗 survives only on the commitment fold (the binding).
+         The intent-key identity block moved from the top of the modal into that fold
+         (that's where the key↔account binding actually happens); nerd mode keeps the
+         full identity readout in its own section further down. -->
+    <div class="profile-section profile-repute" id="profileBindSection">
+      <div class="profile-section-title">Wallet connection</div>
+      <p class="subtle profile-section-sub">Connect a wallet, then authenticate — one signature that proves the account is yours and unlocks members-only circles.</p>
+
+      <div class="profile-auth">
+
+        <!-- Network picker — ONLY outside a game (no gameMeta to inherit from);
+             inside a game the game's network wins and this row stays hidden. -->
+        <!-- MENU-NET1 (owner 2026-10-09): the picker stays (katomia-auth.js reads it) but is
+             never shown — it FOLLOWS the network chosen from ☰ on Home, and this note says
+             which and where. Hidden inside a circle, where the circle's network wins. -->
+        <div id="authNetworkRow" class="profile-auth-account hidden">
+          <span class="profile-label">Network</span>
+          <select id="authNetwork" class="profile-auth-select">
+            <option value="mainnet">🟣 Mainnet</option>
+            <option value="testnet">🟠 Testnet</option>
+          </select>
+        </div>
+        <div id="authNetworkNote" class="profile-auth-account hidden">
+          <span class="profile-label">Network</span>
+          <span class="profile-netnote"><b data-network-note="authNetwork"></b> <span class="subtle">· change it from ☰ on Home or Circles</span></span>
+        </div>
+
+        <!-- Account picker — KAT-ACCTNORM1 (user 2026-08-05): ONE list, everywhere.
+             Union of WC-connected accounts and this game's manually-added ones (tagged
+             ⌨️); WC is the untagged default. One button, "Remove", for both kinds —
+             "disconnect" is retired as user-facing language, since a connection never
+             proved ownership anyway (ids can be spoofed; only the signed commitment
+             below proves control). Removing a WC account disconnects the wallet
+             session AND takes it off the board. List logic: kauthRenderAccounts. -->
+        <div id="authAccountRow" class="profile-auth-account">
+          <span class="profile-label">Account</span>
+          <select id="authAccount" class="profile-auth-select"></select>
+          <button id="authAccountRemove" type="button" class="profile-auth-x hidden" title="Remove this account — disconnects the wallet session (if connected) and removes it from the game">Remove</button>
+        </div>
+
+        <!-- NO "Repair connection" BUTTON HERE — REMOVED 2026-08-08, and this comment
+             exists so nobody re-adds it. TXSTATUS-CONSOLIDATE1 S8 shipped one (D1:
+             "manual button first"); the user reversed that decision on sight of it,
+             and was right on three counts:
+               1. It was ALWAYS visible, with no idea whether anything was wrong —
+                  a mainnet transaction succeeded on pat and the menu still offered
+                  to "repair". A control that is permanently lit says nothing.
+               2. It asks the USER to fix OUR bug, by destroying their session and
+                  re-adding every account. Remove already exists for the thing a
+                  user legitimately wants to do.
+               3. It called WC.resetWalletLink(), which we have since PROVEN can
+                  wedge WC init permanently with no error (WC-RESETWEDGE1) — so the
+                  repair could leave someone worse off than the fault it treats.
+             The recovery recipe itself is real and stays documented in
+             WC-RESETWEDGE1; the right home for it is an automatic self-heal behind
+             a proven-safe reset, not a button. -->
+
+
+        <!-- ── Ladder status + the next rung's one button (Mock A) ──
+             kauthRenderLadder (katomia-auth.js) drives all three: the status line
+             (nothing / ◆ authenticated / ◈ commitment live — markers from
+             KAUTH_MARKS), the Authenticate button's visibility, and the ⌨️/playnet
+             explainer for accounts that can't sign here. Expiry of a plain
+             authentication is deliberately NOT surfaced (user 2026-08-17, Q8.3 —
+             Katomia's retention call, changeable backend-side without UI noise). -->
+        <div id="authRungStatus" class="profile-auth-status"></div>
+        <button id="authAuthenticateBtn" type="button" class="hidden">◆ Authenticate</button>
+        <div id="authStatus" class="profile-auth-status subtle"></div>
+
+        <!-- ── Commitment — the optional upgrade rung (Mock A fold) ──
+             LAUNCH-PRUNE CANDIDATE (user 2026-08-17): "we might prune it" — the
+             user-facing commitment extras (chosen expiry/scope/publish, reputation
+             framing) lean mostly on ORDER MODE (ORDER-AUTHBADGE*) and the auto-settle
+             agent flow (see the tagged section below — T:KSTRIP-01 keeps its name out
+             of untagged prose like this);
+             proposal mode consumes the intent-key BINDING, which a plain
+             authentication also creates (same challenge shape, same store). If order
+             mode stays hidden at launch, this fold can be feature-flagged off without
+             breaking proposal-mode gating or signed locks. Kept in for now — the
+             Mock A structure is worth having settled either way. -->
+        <details class="profile-commit" id="profileCommitSection">
+          <!-- MENU-YOU1 (owner 2026-10-09): "Raise a commitment" is now REPUTATION, its button just
+               "Commit" — "people don't want wordy long shit anymore". One short line says what it
+               does; the ⓘ unrolls the longer explanation (a tap, so it works on a phone, where a
+               title tooltip never shows). The signed statement below stays in full: that is the
+               part that matters. -->
+          <summary class="profile-section-title" title="Bind your activity to your reputation: put this account behind your intent key for a period you choose.">🔗 Reputation <span class="profile-tag profile-tag-optional" title="Optional. Adds reputation to your intents — authenticating alone already unlocks members-only access.">optional</span></summary>
+          <p class="subtle profile-section-sub">Commit to bind your activity here to this account's reputation.
+            <button type="button" class="profile-info" aria-expanded="false" aria-controls="authCommitMore" title="What does committing do?"
+                    onclick="var m=document.getElementById('authCommitMore');m.hidden=!m.hidden;this.setAttribute('aria-expanded',String(!m.hidden))">ⓘ</button></p>
+          <p class="subtle profile-section-sub" id="authCommitMore" hidden>Committing goes further than authenticating: you put this account behind your <b>intent key</b> — the key this browser signs your proposals with — for a period you choose. Publishing lets others see who stands behind your intents.</p>
+
+          <!-- Commitment options — shown once a signable account is chosen. Flat grid
+               items (not wrapping <label>s) so Expiry sits in the same 64px label
+               column as Network/Account, with Scope beside it getting the wider share. -->
+          <div id="authOptions" class="profile-auth-options hidden">
+            <span class="profile-label">Expiry</span>
+            <select id="authExpiry">
+              <option value="86400000">24 hours</option>
+              <option value="604800000">7 days</option>
+              <option value="2592000000">30 days</option>
+              <option value="">No expiry</option>
+            </select>
+            <span class="profile-label">Scope</span>
+            <select id="authScope">
+              <option value="global">Global — all games</option>
+              <option value="game">This game only</option>
+            </select>
+            <label class="profile-auth-publish">
+              <input type="checkbox" id="authPublish" checked> Publish this binding (public)
+            </label>
+          </div>
+
+          <!-- Plain-English statement of what the user is committing to. -->
+          <p id="authStatement" class="profile-auth-statement hidden"></p>
+
+          <button id="authBtn" type="button">◈ Commit</button>
+          <!-- PROFILE-TIDY1: the signed envelope + copy button are tech detail — nerd-only,
+               and collapsed even then. Normal mode just gets the status line above. -->
+          <details id="authResultDetails" class="profile-nerd-only profile-auth-result hidden">
+            <summary>Signed envelope (technical detail)</summary>
+            <pre id="authOutput" class="profile-auth-output"></pre>
+            <button id="authCopyBtn" type="button">⧉ Copy envelope</button>
+          </details>
+
+          <!-- Intent key, compact — INSIDE the fold (Mock A): this is the key the
+               statement above quotes, i.e. exactly where the key↔account binding is
+               made. The order-mode-flavoured "every order…" copy is retired from
+               normal mode; nerd mode's identity section below keeps the full story. -->
+          <div class="profile-commit-key">
+            <div class="profile-label">Intent key <span class="profile-tag profile-tag-public" title="Public. This browser's signing identity — the commitment binds your account to it.">public</span></div>
+            <div id="profileCommitPubkey" class="profile-mono" title="Your session's Ed25519 intent key. It says WHAT you want — the commitment says WHO you are."></div>
+            <p class="subtle profile-section-sub">This browser's signing identity — it says <em>what</em> you want; the commitment says <em>who</em> you are.</p>
+            <!-- MENU-YOU1: the key's scope, moved here from the old nerd identity section — it
+                 describes this key, so it sits with it -->
+            <div class="profile-nerd-only">
+              <div class="profile-label">Scope</div>
+              <div id="profileScope" class="profile-scope" title="Where this intent key operates: domain | network | game."></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- ═══ FEES AND REWARDS — nerd-only (MENU-YOU1, owner 2026-10-09). This was the IDENTITY
+         readout (nerd-only since WALLET-CONNECT-IA1): intent public key, KVAC, scope. The key
+         showed TWICE in nerd mode — here and in the Reputation fold — "that's fucking
+         confusing", so it lives only in the fold now, with its scope beside it. What is left is
+         the prepaid-access handle, which is about paying fees and earning rewards, not identity:
+         hence the name. (INTENT-RENAME1 and the no-key-rotation ruling of 2026-07-07 are
+         unchanged: the key lives in localStorage katomiaPlayerKeypair.) ═══ -->
+    <details class="profile-section profile-fees profile-nerd-only">
+      <summary class="profile-section-title">Fees and rewards</summary>
+      <div class="profile-list">
+        <!-- KVAC / prepaid access id — NERD ONLY, STUBBED. HKSAT = SHA256(player token):
+             the PUBLIC handle for prepaid fees (KSAT/KVAC model — see kpay.uk/kvac). The
+             player token (KSAT) itself stays private in the browser. Balance + top-up are
+             display-only stubs for now; wiring is FEE1 / a backend HKSAT balance lookup. -->
+        <div class="profile-label">Access token · KVAC <span class="profile-tag profile-tag-public" title="Public hash (HKSAT = SHA256 of your player token). The handle you'd top up to prepay fees. Your player token itself stays private in this browser.">public</span></div>
+        <div id="profileKvac" class="profile-mono" title="HKSAT — public hash of your player token (KSAT). Used as a prepaid balance handle (KSAT/KVAC fee model). STUB: balance + top-up not wired yet."></div>
+        <div class="profile-kvac-balance subtle">
+          Balance: <span id="profileKvacBalance">— (stub)</span>
+          <button id="profileKvacTopupBtn" type="button" class="profile-ghost" disabled title="Prepaid top-up — not wired yet (KSAT/KVAC, FEE1)">Top up…</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- KBUNDLE-STRIP:kea -->
+    <!-- ═══ EXECUTION AGENT — KEA (QR → link → copy). Collapsed by default so the
+         wallet-binding flow gets priority. AUTH-LANG1: this is the DELEGATION act —
+         approval happens BEFORE the transaction (a standing policy), not after (a
+         signing prompt) — which is why KEA never appears on the signing modal.
+         data-feature="kea": hidden wholesale when KATOMIA_FEATURES.kea is off — the
+         first release ships without KEA visible; later this whole section should be
+         excludable from the bundle (BUNDLE1). ═══ -->
+    <!-- (BUNDLE1, user 2026-08-13: KEA is out for alpha — flag off in header.php
+         today; the bundle build strips everything between the markers above/below) -->
+    <!-- BUNDLE-STRIP1: PHP admin gate on top of the flag — non-admin visitors get
+         nothing in the DOM at all on the dev estate; admins (VPN) see it badged. -->
+        <!-- /KBUNDLE-STRIP:kea -->
+
+    <!-- Board preferences lived here briefly (BOARD-HEADERINT1) — moved same
+         day to header.php's #boardSettingsPanel popover (user: too tucked
+         away in the modal, and the modal covered the board it was adjusting). -->
+
+    <!-- ═══ PREFERENCES — MENU-YOU1 (owner 2026-10-09): split from the old "Preferences &
+         diagnostics". Only switches that change what HAPPENS for you live here; how the board
+         LOOKS is the board's ☰ → 👁 View. Collapsed by default. ═══ -->
+    <details class="profile-section profile-debug-section profile-prefs">
+      <summary class="profile-section-title">Preferences</summary>
+      <div class="profile-debug">
+        <!-- ENTRY-AUTOADD1 (user-approved 2026-08-05): normal-mode preference, ON by
+             default — connected accounts join a game automatically with all assets.
+             Unticked, the ➕ Add account composer stays the only path (connected
+             accounts are already listed there as one-tap candidates). -->
+        <label class="profile-debug-label">
+          <input type="checkbox" id="kprefAutoAdd">
+          Automatically add my connected accounts when I join a game
+        </label>
+        <!-- ORDER-AUTOSIGN1 (user 2026-08-05): matched orders push the signature
+             request straight to the wallet (no pop-up here; the wallet prompts, or
+             auto-approves if the user enabled that wallet-side). Default ON. -->
+        <label class="profile-debug-label">
+          <input type="checkbox" id="kprefAutoSignReq">
+          Auto-request signatures for matched orders
+        </label>
+        <!-- BAR-ACTONLY1 (owner 2026-10-09): the board's bar lists only the accounts that need
+             to lock or sign, and hides the button when there is nothing to do. Default ON;
+             unticked = the old bar (every account, the button always there), kept for A/B. -->
+        <label class="profile-debug-label">
+          <input type="checkbox" id="kprefBarActOnly">
+          Board bar: only show accounts that need to lock or sign
+        </label>
+        <!-- MENU-VIEW1 (owner 2026-10-09): the three board switches that change what HAPPENS,
+             not how it looks, moved here from the old ⚙ Settings popover — everything left on
+             the board's ☰ is now 👁 View. Same ids, so katomia-board.js boardSyncPrefsUI()
+             wires them on a board; katomia-profile.js wires them off one.
+             Pickable is the exception to "preferences are yours everywhere": it is a server
+             setting for YOUR SEAT IN ONE CIRCLE (game_setPref allowPick, the only per-player
+             key the backend has — PLAYER_PREF_KEYS). So it says so, and off a circle it is
+             shown but disabled. (Owner: it may become per account later; not used much yet.) -->
+        <label class="profile-debug-label" id="kprefPickableRow">
+          <input type="checkbox" id="boardPrefPickable" title="Allow other players to pick assets straight from your store (they shop, you agreed in advance). Applies to the circle you are in.">
+          <span>Pickable <span class="profile-pref-scope" id="kprefPickableScope">— this circle only</span></span>
+        </label>
+        <!-- SIGN-EXTGATE1 (user 2026-09-04): the external signing page (/m/sign — every wallet
+             option incl. KSIG offline multi-sig, and the index for coming back to a future-dated
+             tx) stays a LAB feature: alpha testers sign with WalletConnect from the board. Off by
+             default; on = the countdown hub and the per-tx dots open /m/sign in a new tab. -->
+        <label class="profile-debug-label profile-nerd-only">
+          <input type="checkbox" id="boardPrefExtSign" title="Lab: the countdown and the per-transaction dots open the full signing page (/m/sign) in a new tab — WalletConnect, WhatsApp (parked) and KSIG offline signing for multi-sig and future-dated deals. Off (default) = sign from the board with WalletConnect only.">
+          🧪 Advanced signing page (multi-sig)
+        </label>
+        <!-- PROP-TICKETS1 phase-5a (user 2026-08-20): lab switch for priced tickets in
+             proposal circles — same effect as the ?tickets=1 dev flag, default off. -->
+        <label class="profile-debug-label profile-nerd-only">
+          <input type="checkbox" id="boardPrefTickets" title="Lab: allow priced tickets in proposal circles — price an asset from its card, anyone can take the ticket. Same as the ?tickets=1 URL flag; default off.">
+          🎟 Allow tickets (proposal circles)
+        </label>
+        <!-- HOME-NERDPREFS1 (owner 2026-10-09: "on the homepage, if we're in dev mode, we've got
+             this option to change the page skin … and a light dark mode toggle, and a little
+             expandable section below that. Let's get rid of that from the homepage … move all
+             of that to You → Preferences … only if you're in nerd mode"). Moved as they were:
+             ENTRY-SKINS1's skin picker (still URL-carried — it reloads Home with ?skin=, so a
+             variant is shareable and initialises cleanly), ENTRY-DARKMODE1's theme test (its only
+             home since it left the hamburger), and ENTRY-CIRCLES1's per-browser entry-transition
+             tuning. Wired by katomia-profile.js; nerd-only like the two rows above. -->
+        <div class="profile-nerd-only kpref-design">
+          <label class="profile-debug-label" title="Design exploration: Home in different skins. Opens Home with ?skin= — the URL carries the choice, so it can be shared.">
+            🎨 Home page skin
+            <select id="kprefHomeSkin">
+              <option value="paper">📄 Paper (default)</option>
+              <option value="liquid">🫧 Liquid glass</option>
+              <option value="clay">🏺 Soft clay</option>
+              <option value="bubble">💠 Bubble everything</option>
+            </select>
+          </label>
+          <label class="profile-debug-label" title="Toggle DarkReader dark mode (a test instrument: explicit toggle only, no system-theme follow)">
+            <button type="button" data-kdark-btn onclick="window.kdarkToggle?.()">🌗</button>
+            Dark mode (test)
+          </label>
+          <details class="kpref-tuner">
+            <summary>⚙ Entry transition — my settings</summary>
+            <p>Overrides the circle-entry bubble <b>for this browser only</b>. Same knob names as the
+              <a href="/kdemo/bubble-open.html">bubble-open lab</a> — tune there, paste here. Empty = site defaults.</p>
+            <textarea id="kprefTuneBox" spellcheck="false" placeholder='{ "ms": 800, "style": "iridescent" }'></textarea>
+            <div class="kpref-tuner-row">
+              <button type="button" id="kprefTuneApply">▶ Apply</button>
+              <button type="button" id="kprefTuneClear">↺ Site defaults</button>
+              <span class="kpref-tuner-msg" id="kprefTuneMsg"></span>
+            </div>
+          </details>
+        </div>
+      </div>
+    </details>
+
+    <!-- ═══ TECH — MENU-YOU1: the other half of the old "Preferences & diagnostics" — nerd mode,
+         remote logging, the local diagnostics copy and the build stamp. Not nerd-gated: the
+         nerd-mode switch itself lives here. ═══ -->
+    <details class="profile-section profile-debug-section profile-tech">
+      <summary class="profile-section-title">Tech</summary>
+      <div class="profile-debug">
+        <label class="profile-debug-label nerd-control">
+          <input type="checkbox" id="katomia-nerd-toggle" class="nerd-toggle-input">
+          🤓 Nerd mode
+        </label>
+        <label class="profile-debug-label">
+          <input type="checkbox" id="kdiagRemoteToggle">
+          Remote diagnostic logging
+        </label>
+        <button id="profileCopyDiagBtn" type="button" title="Copy local diagnostics to clipboard">⧉ Copy local diagnostics</button>
+        <!-- KAT-BUILDSTAMP1 (user 2026-08-06): "when I'm inspecting the app through profile
+             or nerd settings, I can see exactly what build we're on". Deploys are a
+             blue/green symlink flip, so "did my change actually land, and is this slot the
+             one I just pushed?" was previously only answerable by curling build-info.json
+             from a terminal. Reads the same file the deploy writes, so it cannot drift from
+             what was shipped. Unbundled (swap/labs) has no build-info.json — say so plainly
+             rather than showing a blank or a stale value. -->
+        <div class="profile-debug-label profile-build-stamp" id="profileBuildStamp"
+             title="Which bundle this browser is actually running">build …</div>
+      </div>
+    </details>
+  </div>
+
+</div>
+<div id="kamModal" class="profile-modal hidden">
+  <div class="profile-card">
+    <div id="kamClose" class="profile-close">✕</div>
+
+    <h2>🔐 Authenticate</h2>
+
+    <p id="kamMessage" class="subtle hidden"></p>
+
+    <div class="profile-auth">
+
+      <!-- Network picker — only outside a game (same rule as the binding section). -->
+      <div id="kamNetworkRow" class="profile-auth-account hidden">
+        <span class="profile-label">Network</span>
+        <select id="kamNetwork" class="profile-auth-select">
+          <option value="mainnet">🟣 Mainnet</option>
+          <option value="testnet">🟠 Testnet</option>
+        </select>
+      </div>
+      <!-- MENU-NET1: the picker above follows ☰ on Home and is never shown; this says which -->
+      <div id="kamNetworkNote" class="profile-auth-account hidden">
+        <span class="profile-label">Network</span>
+        <span class="profile-netnote"><b data-network-note="kamNetwork"></b> <span class="subtle">· change it from ☰ on Home or Circles</span></span>
+      </div>
+
+      <div class="profile-auth-account">
+        <span class="profile-label">Account</span>
+        <select id="kamAccount" class="profile-auth-select"></select>
+        <button id="kamRemove" type="button" class="profile-auth-x hidden" title="Remove this account — disconnects the wallet session and removes it from the game">Remove</button>
+      </div>
+
+      <!-- Plain-English statement — deliberately NOT the commitment wording: you are
+           confirming control of the account, not authorising the intent key to trade. -->
+      <p id="kamStatement" class="profile-auth-statement hidden"></p>
+
+      <button id="kamBtn" type="button">🔐 Authenticate</button>
+      <div id="kamStatus" class="profile-auth-status subtle"></div>
+    </div>
+  </div>
+</div>
+
+<div class="tb-wrap">
+  <p class="tb-kicker" id="tbCircle"></p>
+
+  <div class="tb-card" id="tradeBox">
+    <div class="tb-top">
+      <h1 id="tbTitle">Trade</h1>
+      <span class="tb-net" id="tbNet"></span>
+    </div>
+
+    <!-- every message lands here: never an alert(), never a toast over a control -->
+    <div class="tb-status" id="tbStatus" role="status" aria-live="polite" hidden></div>
+
+    <div id="tbForm" hidden>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="tb-pair" id="tbPairRow" hidden>
+          <label for="tbPair">Pair</label>
+          <select id="tbPair"></select>
+        </div>
+
+        <div class="tb-leg">
+          <label for="tbPayAmt">You give</label>
+          <div class="tb-row">
+            <input class="tb-amt" id="tbPayAmt" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="tbPayId">
+            <span class="tb-asset" id="tbPayAsset"></span>
+          </div>
+          <span class="tb-id" id="tbPayId"></span>
+        </div>
+
+        <button class="tb-flip" id="tbFlip" type="button" aria-label="Swap what you give and what you get">⇅</button>
+
+        <div class="tb-leg">
+          <span class="tb-lab">You get, about</span>
+          <div class="tb-row">
+            <span class="tb-amt" id="tbGetAmt" aria-live="polite">–</span>
+            <span class="tb-asset" id="tbGetAsset"></span>
+          </div>
+          <span class="tb-id" id="tbGetId"></span>
+        </div>
+
+        <div class="tb-rate">
+          <b id="tbRate"></b>
+          <span id="tbFrom"></span>
+          <span id="tbRateInv"></span>
+        </div>
+
+        <div class="tb-other" id="tbOtherRow" hidden>
+          <span class="tb-lab">Other side</span>
+          <div id="tbOther"></div>
+        </div>
+
+        <div class="tb-note" id="tbNote" hidden></div>
+
+        <!-- rung 1 is look only: the button is here so the page has its final shape, and it is off -->
+        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbSoon">Trade now</button>
+        <p class="tb-soon" id="tbSoon">Look only for now. Trading from this page comes next.</p>
+      </div>
+    </div>
+
+    <div class="tb-links">
+      <a id="tbBook" href="/markets">All markets</a>   <!-- becomes this circle's order book once the circle is known -->
+    </div>
+  </div>
+
+  <p class="tb-fresh"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
+  <p class="tb-about">An estimate from the offers resting right now. The other side's price is exact; the amount you get can shift a little when your order meets theirs.</p>
+
+  <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" class="kfb-item"></div>
+</div>
+
+<script>  window.CONFIG = {
+    HAPI_BASE: "api.katomia.com/hapi"
+  }
+</script>
+
+<script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
+<script src="katomia-core.js?v=1796729772"></script>
+<script src="katomia-helpers.js?v=1796729772"></script>
+<script src="kemoji.js?v=1796729772"></script>
+<script src="katomia-profile.js?v=1796729772"></script>
+<script src="katomia-trade.js?v=1796732735"></script>   <!-- TRADE-BOX1: reads the book over HTTP; no socket, no seat -->
+<script src="https://api.katomia.com/hapi/feedback-widget.js"
+        data-product="katomia"
+        data-screenshot="0"></script>
+<script src="kfeedbits.js?v=1796729772"></script>
+</body>
+</html>

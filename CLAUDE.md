@@ -8,7 +8,7 @@ register is `topshef/kmigrate` (record `katomia-labs`); log changes there as oth
   `bash build/dist-fresh.sh` is the gate. It rebuilds dist, so never run it at the same time
   as the QA suites.
 - **Katomia is served at the hostname root (ROOT-MOVE1, 2026-10-31).** lab1.katomia.com/ is
-  Home, `/board/<id>`, `/circles`, `/KEA/`, `/qa/`. The files still live under `m/katomia/` in
+  Home, `/board/<id>`, `/trade/<id>`, `/circles`, `/KEA/`, `/qa/`. The files still live under `m/katomia/` in
   the bundle; `build/router.js` maps the root URLs onto them, falls back to `m/katomia/` for any
   file a root page asks for relatively, and redirects every old `/m/katomia/<page>` address to
   the root (302 while lab1 is on trial: `OLDPAGE_CODE`, flip to 301 once the owner keeps it).
@@ -35,6 +35,8 @@ register is `topshef/kmigrate` (record `katomia-labs`); log changes there as oth
   `qa/sign` (`node run.mjs`), `node qa/decode/strict-decode.test.mjs` (the widget decoder refuses
   bytes the network could read differently, WIDGET-STRICT1; it also reads 138 real records as before),
   `node qa/kea/bytes-gate.test.mjs` (the browser KEA signs only the body its checks judged, KEA-BYTES2),
+  `node qa/trade/trade-box.test.mjs` (the simple trade view's numbers are the book's, and the page stays
+  look only until its next rung, TRADE-BOX1),
   `node qa/board/nftpile.mjs` (a store of 2,000 NFT serials paints fast as one chip per collection,
   and "none" on it repaints once, B95-NFTPILE1).
 - **Other sessions share the live testnet** (lab1, the backend, the demo bots). Read kmigrate

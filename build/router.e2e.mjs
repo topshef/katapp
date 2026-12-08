@@ -58,6 +58,11 @@ if (process.argv.includes('--serve')) {
     ['/advisor',                  'Katomia'],
     ['/game/AbC123',              'HAPI_BASE: "api.katomia.com/hapi"'],
     ['/board/AbC123',             'HAPI_BASE: "api.katomia.com/hapi"'],
+    // TRADE-BOX1: the simple trade view, its script (which must stay look-only) and a sibling asset
+    ['/trade/t-fx-brlgbp',        'id="tradeBox"'],
+    ['/trade/t-fx-brlgbp',        'id="tbCta" type="button" disabled'],
+    ['/trade/katomia-trade.js',   'restingOffers'],
+    ['/trade/kemoji.js',          ''],
     ['/KEA/',                     '<html'],
     ['/qa/',                      'data/tests.json'],
     ['/qa/tests.html',            '<html'],
@@ -90,13 +95,13 @@ if (process.argv.includes('--serve')) {
     assert.ok(!/<\?php|<\?=/.test(body), `${p}: unrendered PHP`);
   }
   // every page shell references the alias, never a backend host and never lab22
-  for (const p of ['/', '/create', '/board/x', '/game/x', '/circles', '/host', '/m/sign/']) {
+  for (const p of ['/', '/create', '/board/x', '/game/x', '/trade/x', '/circles', '/host', '/m/sign/']) {
     const body = await (await call(p)).text();
     assert.ok(!/hapi2\.hbar\.live|lab22\.kpay\.uk|127\.0\.0\.1/.test(body), `${p}: leaks a backend/lab/render host`);
   }
   // ROOT-MOVE1: the root pages link the root and call the API by its root name — no page
   // link, asset or API call is left pointing under /m/katomia (only the both-layouts path tests)
-  for (const p of ['/', '/create', '/board/x', '/game/x', '/circles', '/host', '/learn', '/markets']) {
+  for (const p of ['/', '/create', '/board/x', '/game/x', '/trade/x', '/circles', '/host', '/learn', '/markets']) {
     const body = (await (await call(p)).text()).replace(/location\.pathname\.startsWith\("\/m\/katomia"\)[^\n]*/g, '').replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, '');
     assert.ok(!/["'`(]\/m\/katomia/.test(body), `${p}: still links under /m/katomia: ${(body.match(/.{0,60}["'`(]\/m\/katomia.{0,40}/) || [''])[0]}`);
   }

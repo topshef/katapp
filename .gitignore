@@ -38,6 +38,9 @@ zz*
 # BOARD-ARRANGE1 (2026-07-17): harness move scripts (scripted demo/replay
 # inputs) are authored test content — same source-of-truth rationale.
 !/public_html/m/katomia/qa/harness/moves/*.json
+# TRADE-BOX1 (2026-12-08): the trade box test reads a real snapshot of a public order book. The
+# blanket *.json rule above swallowed it on the first commit, which would have failed the test in CI.
+!/qa/trade/fixtures/*.json
 # KWC-SNAPMETA1 (2026-09-05): the WalletConnect snapshot's build.json/release.json are
 # part of the shipped bundle — build-static.sh refuses to build without them, and the
 # katui `fresh` guard compares them. The blanket *.json rule above swallowed both, so

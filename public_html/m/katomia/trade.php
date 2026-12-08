@@ -1,0 +1,196 @@
+<?php
+require_once __DIR__ . '/kasset.php';
+require_once __DIR__ . '/site-config.php';
+require_once __DIR__ . '/config.php';
+// trade.php — TRADE-BOX1 rung 1 (owner 2026-12-08, Monty B139): the simple trade view, LOOK ONLY.
+//
+// One pair, two numbers, one button: "I give this, I want that, what would I get?", worked out from
+// the live order book of the circle named in the address (/trade/<id>, router.js IDPAGE). It is the
+// Order Book Field Guide's trade box and the first rung of the Simple Trade Ladder
+// (https://claude.ai/artifact/VFyPKRhNAeeyHfPp7n3dmH; KIX klab-2 #9132, #2726).
+//
+// A NEW PAGE, NOT A CHANGE TO THE ORDER BOOK. kmigrate DIRECTION.md §3a (owner 2026-11-08): new ideas
+// arrive as new views; game.php stays as the reference and is not edited. Both pages read one book.
+//
+// LOOK ONLY. Nothing on this page can place an order or seat an account: katomia-trade.js reads the
+// public view over HTTP and never opens the game socket (its header says why). "Trade now" is shown
+// switched off so the page already has its final shape; rung 2 turns it on.
+//
+// A STATIC SHELL like every Katomia page: build/build-static.sh renders it once, and the script
+// reads the circle id from the address.
+//
+// DARK MODE IS HAND-WRITTEN HERE (the tokens below), so this page is deliberately NOT in
+// build/dark-css.mjs PAGES: that generator is for the older pages that were written light-only.
+$siteConfig = katomiaSiteConfig();
+$brand = $siteConfig['landing']['title'] ?? 'Katomia';
+?>
+<!DOCTYPE html>
+<html data-kfb-product="katomia">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="<?= kasset('kfade.js') ?>"></script>
+<link rel="stylesheet" href="<?= kasset('katomia.css') ?>">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="<?= kasset('katomia-dark.css') ?>">
+<?= kicon() ?>
+<title><?= htmlspecialchars($brand, ENT_QUOTES, 'UTF-8') ?> — trade</title>
+<style>
+  /* every colour is a token, light first, dark under the media query: no rule below names a colour */
+  .tb-page{
+    --tb-bg:#f7f9fc; --tb-card:#ffffff; --tb-ink:#2b3038; --tb-muted:#667080; --tb-line:#dfe4ec;
+    --tb-well:#f1f4f9; --tb-accent:#4a55b8; --tb-accent-soft:#e8eafb; --tb-testnet:#c2410c;
+    --tb-good:#1f7a4d; --tb-warn:#8a5a00; --tb-warn-soft:#fff3d6; --tb-bad:#b3372c; --tb-bad-soft:#fde8e6;
+    --tb-off:#c9cfda; --tb-off-ink:#5b6472;
+  }
+  @media (prefers-color-scheme: dark){
+    .tb-page{
+      --tb-bg:#171717; --tb-card:#1e1e1e; --tb-ink:#c5ccd6; --tb-muted:#9aa4b4; --tb-line:#383b41;
+      --tb-well:#252629; --tb-accent:#a9b1ff; --tb-accent-soft:#272c4a; --tb-testnet:#ff8a4d;
+      --tb-good:#62c794; --tb-warn:#f2c35b; --tb-warn-soft:#3a2f12; --tb-bad:#ff8f87; --tb-bad-soft:#3d1b19;
+      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4;
+    }
+  }
+  /* owner 2026-11-16: no tap flash, on any site */
+  html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
+  body.tb-page{ background:var(--tb-bg); color:var(--tb-ink); }
+  .tb-wrap{ max-width: 440px; margin: 22px auto 60px; padding: 0 16px; line-height: 1.5; }
+  .tb-kicker{ font-size: 12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0 0 6px; overflow-wrap:anywhere; }
+  .tb-card{ background:var(--tb-card); border:1px solid var(--tb-line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .tb-top{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .tb-top h1{ font-size: 22px; margin:0; letter-spacing:-.2px; }
+  .tb-net{ font:600 11px/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--tb-muted); border:1.5px solid currentColor; border-radius:4px; padding:3px 6px; white-space:nowrap; }
+  .tb-net[data-net="testnet"]{ color:var(--tb-testnet); }
+  .tb-net:empty{ display:none; }
+  .tb-leg{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; background:var(--tb-well); display:flex; flex-direction:column; gap:2px; }
+  .tb-leg label, .tb-leg .tb-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .tb-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tb-amt{ font:600 24px/1.25 ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; color:var(--tb-ink); min-width:0; overflow-wrap:anywhere; }
+  input.tb-amt{ width:100%; background:transparent; border:0; border-bottom:1.5px dashed var(--tb-line); border-radius:0; padding:0 0 2px; }
+  input.tb-amt:focus-visible{ outline:none; border-bottom-color:var(--tb-accent); }
+  .tb-asset{ font-weight:700; font-size:14px; background:var(--tb-accent-soft); color:var(--tb-accent); padding:4px 11px; border-radius:999px; white-space:nowrap; }
+  .tb-id{ font:12px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-muted); }
+  .tb-leg .tb-id{ align-self:flex-end; }
+  .tb-flip{ align-self:center; width:36px; height:36px; border-radius:50%; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); font-size:16px; margin:-16px 0; z-index:1; cursor:pointer; justify-content:center; padding:0; }
+  .tb-flip:hover, .tb-flip:active{ background:var(--tb-well); color:var(--tb-ink); border-color:var(--tb-accent); }
+  .tb-flip:focus-visible, .tb-links a:focus-visible, .tb-pair select:focus-visible{ outline:2px solid var(--tb-accent); outline-offset:2px; }
+  .tb-rate{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-rate b{ color:var(--tb-ink); font-weight:600; }
+  #tbRateInv{ flex-basis:100%; }   /* the rate the other way round always sits on its own line */
+  .tb-other{ border:1px dashed var(--tb-line); border-radius:10px; padding:8px 10px; font-size:13.5px; display:flex; flex-direction:column; gap:4px; }
+  .tb-other .tb-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .tb-party{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; align-items:baseline; }
+  .tb-party b{ font-weight:600; overflow-wrap:anywhere; min-width:0; }
+  .tb-note{ font-size:13.5px; background:var(--tb-warn-soft); color:var(--tb-warn); border-radius:10px; padding:8px 10px; }
+  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; }
+  /* katomia.css styles every button (inline-flex, a hover lift): the switched-off button must not look pressable */
+  .tb-cta:hover, .tb-cta:active{ background:var(--tb-off); color:var(--tb-off-ink); border:0; transform:none; box-shadow:none; }
+  .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
+  .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
+  .tb-links a{ color:var(--tb-accent); }
+  .tb-status{ font-size:14px; border-radius:10px; padding:10px 12px; background:var(--tb-well); color:var(--tb-ink); }
+  .tb-status[data-kind="warn"]{ background:var(--tb-warn-soft); color:var(--tb-warn); }
+  .tb-status[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
+  .tb-fresh{ font-size:12.5px; color:var(--tb-muted); margin:10px 2px 0; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .tb-fresh a{ color:var(--tb-accent); }
+  .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
+  .tb-about{ font-size:13.5px; color:var(--tb-muted); margin:14px 2px 0; }
+  .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
+  @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body class="tb-page">
+<?php
+  define('KATOMIA_PAGE', 'trade');   // MENU-SPEC1: header.php shapes the ☰ by page (not a circle page: no seat here)
+  require __DIR__ . '/header.php';
+  require __DIR__ . '/profile-modal.php';
+?>
+
+<div class="tb-wrap">
+  <p class="tb-kicker" id="tbCircle"></p>
+
+  <div class="tb-card" id="tradeBox">
+    <div class="tb-top">
+      <h1 id="tbTitle">Trade</h1>
+      <span class="tb-net" id="tbNet"></span>
+    </div>
+
+    <!-- every message lands here: never an alert(), never a toast over a control -->
+    <div class="tb-status" id="tbStatus" role="status" aria-live="polite" hidden></div>
+
+    <div id="tbForm" hidden>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="tb-pair" id="tbPairRow" hidden>
+          <label for="tbPair">Pair</label>
+          <select id="tbPair"></select>
+        </div>
+
+        <div class="tb-leg">
+          <label for="tbPayAmt">You give</label>
+          <div class="tb-row">
+            <input class="tb-amt" id="tbPayAmt" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="tbPayId">
+            <span class="tb-asset" id="tbPayAsset"></span>
+          </div>
+          <span class="tb-id" id="tbPayId"></span>
+        </div>
+
+        <button class="tb-flip" id="tbFlip" type="button" aria-label="Swap what you give and what you get">⇅</button>
+
+        <div class="tb-leg">
+          <span class="tb-lab">You get, about</span>
+          <div class="tb-row">
+            <span class="tb-amt" id="tbGetAmt" aria-live="polite">–</span>
+            <span class="tb-asset" id="tbGetAsset"></span>
+          </div>
+          <span class="tb-id" id="tbGetId"></span>
+        </div>
+
+        <div class="tb-rate">
+          <b id="tbRate"></b>
+          <span id="tbFrom"></span>
+          <span id="tbRateInv"></span>
+        </div>
+
+        <div class="tb-other" id="tbOtherRow" hidden>
+          <span class="tb-lab">Other side</span>
+          <div id="tbOther"></div>
+        </div>
+
+        <div class="tb-note" id="tbNote" hidden></div>
+
+        <!-- rung 1 is look only: the button is here so the page has its final shape, and it is off -->
+        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbSoon">Trade now</button>
+        <p class="tb-soon" id="tbSoon">Look only for now. Trading from this page comes next.</p>
+      </div>
+    </div>
+
+    <div class="tb-links">
+      <a id="tbBook" href="/markets">All markets</a>   <!-- becomes this circle's order book once the circle is known -->
+    </div>
+  </div>
+
+  <p class="tb-fresh"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
+  <p class="tb-about">An estimate from the offers resting right now. The other side's price is exact; the amount you get can shift a little when your order meets theirs.</p>
+
+  <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" class="kfb-item"></div>
+</div>
+
+<script><?php require_once('config.php'); ?>
+  window.CONFIG = {
+    HAPI_BASE: "<?= htmlspecialchars($hapi_base, ENT_QUOTES, 'UTF-8') ?>"
+  }
+</script>
+
+<script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
+<script src="<?= kasset('katomia-core.js') ?>"></script>
+<script src="<?= kasset('katomia-helpers.js') ?>"></script>
+<script src="<?= kasset('kemoji.js') ?>"></script>
+<script src="<?= kasset('katomia-profile.js') ?>"></script>
+<script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: reads the book over HTTP; no socket, no seat -->
+<script src="<?= htmlspecialchars($hapi_widget_src, ENT_QUOTES, 'UTF-8') ?>"
+        data-product="katomia"
+        data-screenshot="0"></script>
+<script src="<?= kasset('kfeedbits.js') ?>"></script>
+</body>
+</html>
