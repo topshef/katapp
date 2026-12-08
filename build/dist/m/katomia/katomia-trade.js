@@ -1,4 +1,5 @@
-/* katomia-trade.js — TRADE-BOX1 rung 1 (owner 2026-12-08, Monty B139): the simple trade view, LOOK ONLY.
+/* katomia-trade.js — TRADE-BOX1 (owner 2026-12-08, Monty B139): the simple trade view.
+ * Rung 1: look only. Rung 2 (same day, green light): "Trade now".
  *
  * WHAT IT IS
  *   One question, answered from the live order book: "I give this, I want that, what would I get?"
@@ -10,16 +11,23 @@
  *   (game.php) stays as the reference and is not edited. So this file shares nothing with
  *   katomia-render-orders.js, and loads on trade.php only.
  *
- * WHY IT READS OVER HTTP AND NOT THE SOCKET
+ * LOOKING READS OVER HTTP AND NEVER THE SOCKET
  *   Looking must not seat anyone. The shared socket code (katomia-network.js) joins the circle as a
  *   player and auto-adds a connected wallet's accounts (ENTRY-AUTOADD1). On a book the demo bots and
  *   other sessions share, a page that only shows a rate should leave no trace. GET /game/<id> is the
  *   public view the backend built for this (RECENT-TRADES2, owner 2026-11-09: "the API can do it rather
- *   than load the websocket"). Rung 2 (Trade now) will need the socket; the maths below stays.
+ *   than load the websocket").
  *
- * NOTHING HERE CAN PLACE AN ORDER. The button is switched off on purpose until rung 2.
+ * TRADING STARTS ONLY AT A PRESS OF "Trade now"
+ *   That press, and nothing before it, opens the game socket, seats the chosen wallet account, sends
+ *   ONE order that fills now or is dropped (IOC), and asks the wallet to sign the matched
+ *   transaction. The messages are the ones the order-book page sends (game_join, game_addAccount,
+ *   game_orderCreate; /future txRead and txSave), written out again here rather than shared, so
+ *   game.php and its scripts stay untouched (DIRECTION.md §3a). katomia-tickets.js set that precedent.
+ *   The order is signed by the browser's intent key in the existing format 049f1b69; no backend change.
  *
- * The first half is pure maths (no DOM), exported for qa/trade/trade-box.test.mjs.
+ * The first half is pure maths (no DOM), exported for qa/trade/trade-box.test.mjs. The browser flow
+ * is driven end to end, with a stand-in socket and wallet, by qa/board/tradebox.mjs.
  */
 (function(root){
   "use strict"
@@ -78,15 +86,18 @@
         if(!isFungibleId(ga) || !isFungibleId(wa) || ga === wa) continue
         if(order.expiresAt && Number(order.expiresAt) <= now) continue
         if(!seated.has(String(give.accountId))) continue
+        const giveOrig = -Number(give.amount), wantOrig = Number(want.amount)
+        if(!Number.isSafeInteger(giveOrig) || !Number.isSafeInteger(wantOrig)) continue   // raw units are whole numbers; anything else is not a real order
         const left = 1 - usedRatio(orderId, order, game.txPending)
         // round against the taker: a little less on offer, a little more asked
-        const giveRaw = Math.floor(-Number(give.amount) * left), wantRaw = Math.ceil(Number(want.amount) * left)
+        const giveRaw = Math.floor(giveOrig * left), wantRaw = Math.ceil(wantOrig * left)
         if(giveRaw <= 0 || wantRaw <= 0) continue
         out.push({
           orderId: String(orderId), playerId, playerName: String((player && player.name) || ""),
           accountId: String(give.accountId),
-          give: { asset: ga, raw: giveRaw }, want: { asset: wa, raw: wantRaw },
-          price: Number(want.amount) / -Number(give.amount)   // raw units wanted per raw unit given
+          // raw = what is left; orig = the order as signed (the matcher compares prices on the originals)
+          give: { asset: ga, raw: giveRaw, orig: giveOrig }, want: { asset: wa, raw: wantRaw, orig: wantOrig },
+          price: wantOrig / giveOrig   // raw units wanted per raw unit given
         })
       }
     }
@@ -153,7 +164,80 @@
     return x.toFixed(Math.min(decimals, 18)).replace(/\.?0+$/, "")
   }
 
-  const pure = { HBAR, isFungibleId, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, roundDown1, plainNumber }
+  // ── rung 2: the one order "Trade now" sends, and how to follow it ───────────────────────────────
+
+  // The order signature format in use on the order book (backend katomiaOrderSig.js, the first of
+  // its two registered lists). The id is the first 8 hex of sha256 of this list; the test recomputes it.
+  const SIG_FIELDS = ["specVersion", "gameId", "network", "clientOrderId", "issuedAt", "bundleHash", "timeInForce", "minFill"]
+  const SIG_SPEC = "049f1b69"
+  // exactly what the intent key signs: these fields, in this order, JSON.stringify'd. The backend
+  // rebuilds the same object from the stored order, so a field out of place is a failed signature.
+  function sigPayload(f){
+    const full = { specVersion: SIG_SPEC, gameId: f.gameId, network: f.network, clientOrderId: f.clientOrderId, issuedAt: f.issuedAt,
+      bundleHash: f.bundleHash, timeInForce: f.timeInForce, minFill: f.minFill === undefined ? null : f.minFill }
+    const out = {}
+    for(const k of SIG_FIELDS) out[k] = full[k]
+    return out
+  }
+
+  // The taker's order: GIVE AT MOST what the quote would spend, WANT AT LEAST what the WORST offer
+  // the quote reached would pay for that. Why the worst and not the average: the matcher lets two
+  // orders meet only if the taker's price is as good as the maker's (katomiaMarket.js priceCrosses),
+  // so an order priced at the average would be refused by the last, dearer maker and under-fill.
+  // Each fill still happens at that maker's own price, so cheaper makers give more than this minimum.
+  // Whole-number maths (BigInt), rounded down: the order never asks for a unit the maker did not offer.
+  // My own resting offers are left out: the matcher never crosses an account with itself.
+  function takerOrder(offers, payAsset, getAsset, payRaw, accountId){
+    const mine = String(accountId)
+    const q = quote(offers.filter(o => o.accountId !== mine), payAsset, getAsset, payRaw)
+    if(!q.fills.length || q.paidRaw <= 0) return null
+    const worst = offers.find(o => o.orderId === q.fills[q.fills.length - 1].orderId)
+    const want = (BigInt(q.paidRaw) * BigInt(worst.give.orig)) / BigInt(worst.want.orig)
+    if(want <= 0n) return null
+    return {
+      // give line first, then want line, keys in this order: the signature covers this exact JSON
+      bundle: [{ accountId: mine, asset: payAsset, amount: -q.paidRaw }, { accountId: mine, asset: getAsset, amount: Number(want) }],
+      payRaw: q.paidRaw, wantRaw: Number(want), estimateRaw: q.getRaw, makers: q.fills.length, worstOrderId: worst.orderId
+    }
+  }
+
+  // following the order in the circle's state (the socket's game_state)
+  function myOrderIn(state, playerId, clientOrderId){
+    const orders = (state && state.players && state.players[playerId] && state.players[playerId].orders) || {}
+    for(const [id, o] of Object.entries(orders)) if(o && o.clientOrderId === clientOrderId) return { orderId: String(id), order: o }
+    return null
+  }
+  // transactions waiting for signatures that this order is part of
+  function myPending(state, clientOrderId){
+    return ((state && state.tx && state.tx.pending) || []).filter(tx =>
+      Object.values((tx && tx.source && tx.source.orders) || {}).some(o => o && o.clientOrderId === clientOrderId))
+  }
+  function settledTx(state, txid){
+    return ((state && state.tx && state.tx.recent) || []).find(r => r && r.txid === txid && r.lifecycle && r.lifecycle.status === "SUCCESS") || null
+  }
+  // what one account gives (negative) and gets (positive) in a transaction, per asset, in raw units
+  function myLegs(pchbasis, accountId){
+    const acct = String(accountId), out = {}, t = (pchbasis && pchbasis.transfers) || {}
+    for(const h of t.hbarTransfers || []) if(String(h.accountId) === acct) out[HBAR] = (out[HBAR] || 0) + Number(h.amount)
+    for(const k of t.tokenTransfers || []) if(String(k.accountId) === acct) out[String(k.tokenId)] = (out[String(k.tokenId)] || 0) + Number(k.amount)
+    return out
+  }
+  // when a transaction's signing window closes (ms since 1970), read from its id "payer@seconds.nanos"
+  function txWindowEnd(tx){
+    const m = /@(\d+)\.\d+$/.exec(String((tx && tx.txid) || ""))
+    const secs = Number(tx && tx.validDurationSeconds)
+    return m && secs > 0 ? (Number(m[1]) + secs) * 1000 : null
+  }
+  function hexToBytes(hex){
+    const h = String(hex || "").replace(/^0x/, "")
+    if(!h || h.length % 2 || /[^0-9a-f]/i.test(h)) return null
+    const out = new Uint8Array(h.length / 2)
+    for(let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16)
+    return out
+  }
+
+  const pure = { HBAR, isFungibleId, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, roundDown1, plainNumber,
+    SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
 
@@ -181,8 +265,15 @@
     pay: null, get: null,           // asset ids, the direction on screen
     typed: false,                   // true once the person has typed an amount: never overwrite it
     meta: {},                       // asset id → { symbol, name, decimals }
-    lastOk: 0, fails: 0, tick: 0, lastTrade: null, timer: null
+    lastOk: 0, fails: 0, tick: 0, lastTrade: null, timer: null,
+    // rung 2
+    accounts: [], account: null,    // wallet accounts on this circle's network, and the one trading
+    balances: {}, balancesAt: 0,    // account's holdings (raw), from the backend's read-only preview
+    walletTried: false,
+    phase: "idle",                  // idle | wallet | seat | order | sign | settle | done | failed
+    said: "", saidKind: "", receipt: null
   }
+  const BUSY = new Set(["wallet", "seat", "order", "sign", "settle"])
 
   // token details. HBAR is fixed; the rest come from the backend's cached mirror read. Names on
   // Hedera are not unique, so the page always shows the id beside the symbol.
@@ -222,6 +313,7 @@
     const want = new URLSearchParams(location.search).get("pair")   // optional ?pair=0.0.a|0.0.b
     const has = p => S.pairs.some(x => x.assets.join("|") === p.join("|"))
     if(S.pair && has(S.pair)) return
+    if(BUSY.has(S.phase)) return   // never swap the pair under a trade in flight
     const asked = want ? want.split("|").sort() : null
     S.pair = asked && has(asked) ? asked : (S.pairs[0] ? S.pairs[0].assets : null)
     if(S.pair){ S.pay = S.pair[0]; S.get = S.pair[1]; S.typed = false }
@@ -241,6 +333,9 @@
       sel.appendChild(o)
     }
   }
+
+  // the offers a trade from this account could meet (never the account's own)
+  function offersForMe(){ return S.account ? S.offers.filter(o => o.accountId !== S.account) : S.offers }
 
   function render(){
     const g = S.game
@@ -269,15 +364,18 @@
     $("tbPayAsset").textContent = mp.symbol;  $("tbPayId").textContent = S.pay === HBAR ? "HBAR" : S.pay
     $("tbGetAsset").textContent = mg.symbol;  $("tbGetId").textContent = S.get === HBAR ? "HBAR" : S.get
 
+    const busy = BUSY.has(S.phase)
     const input = $("tbPayAmt")
+    input.disabled = busy; $("tbFlip").disabled = busy; $("tbPair").disabled = busy; $("tbAcct").disabled = busy
+    const offers = offersForMe()
     // opening amount: what the best offer can fill, to one figure, so the first number shown is real
-    if(!S.typed && document.activeElement !== input){
-      const first = quote(S.offers, S.pay, S.get, 0).best
+    if(!S.typed && !busy && document.activeElement !== input){
+      const first = quote(offers, S.pay, S.get, 0).best
       const open = first ? roundDown1(toDisplay(first.want.raw, mp.decimals)) : 0
       input.value = plainNumber(Number(open.toPrecision(1)), mp.decimals)
     }
     const payRaw = toRaw(input.value, mp.decimals)
-    const q = quote(S.offers, S.pay, S.get, payRaw)
+    const q = quote(offers, S.pay, S.get, payRaw)
 
     $("tbGetAmt").textContent = q.getRaw > 0 ? fmtAmount(q.getRaw, mg.decimals) : "–"
     if(q.best){
@@ -315,8 +413,65 @@
       show(note, true)
     } else show(note, false)
 
+    renderAccount(mp)
+    renderCta(mp, payRaw, q)
     status("", "")
     renderFresh()
+  }
+
+  // the account that would trade, and what it holds of the asset being given
+  function renderAccount(mp){
+    const sel = $("tbAcct")
+    show($("tbAcctRow"), S.accounts.length > 0)
+    if(!S.accounts.length) return
+    if(sel.options.length !== S.accounts.length || [...sel.options].some((o, i) => o.value !== S.accounts[i])){
+      sel.textContent = ""
+      for(const a of S.accounts){ const o = document.createElement("option"); o.value = a; o.textContent = a; sel.appendChild(o) }
+    }
+    sel.value = S.account || ""
+    const have = S.balances[S.pay]
+    $("tbBal").textContent = have == null ? "" : "has " + fmtAmount(have, mp.decimals) + " " + mp.symbol
+  }
+
+  // one button, whose label is the next step (Order Book Field Guide). It is never left looking
+  // pressable when a press would do nothing, and never shows a step that is not really happening.
+  function renderCta(mp, payRaw, q){
+    const b = $("tbCta"), hint = $("tbHint")
+    const have = S.balances[S.pay]
+    let label = "Trade now", on = true, text = "Fills now or not at all. Your wallet will ask you to sign once."
+    if(S.phase === "wallet"){ label = "Opening your wallet…"; on = false; text = "Approve the connection in your wallet." }
+    else if(S.phase === "seat"){ label = "Taking a seat…"; on = false; text = "Adding " + (S.account || "your account") + " to this circle." }
+    else if(S.phase === "order"){ label = "Placing your order…"; on = false; text = "Waiting for the book to match it." }
+    else if(S.phase === "sign"){ label = "Check your wallet"; on = false; text = "Matched. Sign the transaction in your wallet; nothing moves until you do." }
+    else if(S.phase === "settle"){ label = "Signed. Settling…"; on = false; text = "Waiting for the other side's signature and the network." }
+    else if(!root.WC){ label = "Wallet not available"; on = false; text = "The wallet connector did not load on this page. Reload, or trade from the full order book." }
+    else if(!S.account){ label = "Connect wallet"; text = "Looking needs no wallet. Connect one to trade." }
+    else if(!(payRaw > 0)){ on = false; text = "Type the amount you want to give." }
+    else if(!q.fills.length){ on = false; text = "Nothing on offer for that right now." }
+    else if(have != null && payRaw > have){ on = false; text = S.account + " has " + fmtAmount(have, mp.decimals) + " " + mp.symbol + ", which is less than this amount." }
+    else if(S.phase === "done") label = "Trade again"
+    else if(S.phase === "failed") label = "Try again"
+    b.textContent = label
+    b.disabled = !on
+    // while a step is running the hint is the step; otherwise the last outcome (if any) stays readable
+    hint.textContent = text
+    const out = $("tbSaid")
+    out.textContent = S.said
+    out.dataset.kind = S.saidKind
+    show(out, !!S.said && !BUSY.has(S.phase))
+    renderReceipt()
+  }
+
+  function renderReceipt(){
+    const box = $("tbReceipt"), r = S.receipt
+    show(box, !!r)
+    if(!r) return
+    $("tbRcGave").textContent = r.gave
+    $("tbRcGot").textContent = r.got
+    $("tbRcWith").textContent = r.withWhom
+    const a = $("tbRcLink")
+    a.href = r.link
+    show(a, /^https:\/\/hashscan\.io\//.test(r.link))
   }
 
   function renderFresh(){
@@ -360,10 +515,11 @@
 
   async function tick(){
     clearTimeout(S.timer)
-    if(document.visibilityState === "hidden") return          // a hidden tab reads nothing; it resumes on return
+    if(document.visibilityState === "hidden" && !BUSY.has(S.phase)) return   // a hidden tab reads nothing; it resumes on return
     try {
       await readBook()
       if(S.tick++ % TRADES_EVERY === 0) await readLastTrade()
+      if(!S.walletTried && S.game && root.WC){ S.walletTried = true; findWallet() }   // once the network is known; never blocks the page
       render()
     } catch(e){
       if(e && e.final){ show($("tbForm"), false); status(e.message, "error"); return }   // no retry: the id is wrong or private
@@ -373,6 +529,298 @@
       renderFresh()
     }
     S.timer = setTimeout(tick, S.fails >= 3 ? SLOW_MS : POLL_MS)
+  }
+
+  // ── rung 2: wallet ─────────────────────────────────────────────────────────────────────────────
+  // window.WC is the shared WalletConnect bundle (vendor/walletconnect, loaded by trade.php as
+  // circles.php loads it). It starts on its config network, so the circle's network is set first.
+
+  // A wallet session this browser already has is picked up quietly, so a returning trader sees
+  // "Trade now" and a balance straight away. Nothing is asked of the wallet here.
+  async function findWallet(){
+    const wc = root.WC, net = S.game && S.game.network
+    if(!wc || !net || BUSY.has(S.phase)) return
+    try {
+      await wc.ensureNetwork(net)
+      const ids = (await wc.getAccounts()) || []
+      if(!ids.length) return
+      let active = null
+      try { active = await wc.getAccount() } catch(_){}
+      setAccounts(ids, active)
+    } catch(_){ /* no session, or the connector is not ready: the button says Connect wallet */ }
+  }
+
+  function setAccounts(ids, preferred){
+    S.accounts = ids.map(String)
+    const keep = S.account && S.accounts.includes(S.account) ? S.account : null
+    S.account = keep || (preferred && S.accounts.includes(String(preferred)) ? String(preferred) : S.accounts[S.accounts.length - 1] || null)
+    loadBalances()
+    render()
+  }
+
+  // What the account holds: the backend's read-only preview of an account (the same list the
+  // add-account box shows). It is a POST because the old proxy dropped query strings; it changes nothing.
+  async function loadBalances(force){
+    const acct = S.account, net = S.game && S.game.network
+    if(!acct || !net) return
+    if(!force && S.balancesFor === acct && Date.now() - S.balancesAt < 30000) return
+    try {
+      const r = await fetch(API + "/assets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ network: net, account: acct }) })
+      const d = await r.json()
+      if(S.account !== acct) return          // the person switched account while this was in flight
+      S.balances = (d && d.ok && d.assets) || {}
+      S.balancesFor = acct; S.balancesAt = Date.now()
+      render()
+    } catch(_){ S.balances = {} }             // unknown balance: the trade is not blocked, the network decides
+  }
+
+  async function connectWallet(){
+    const wc = root.WC, net = S.game.network
+    S.phase = "wallet"; S.said = ""; render()
+    try {
+      await wc.ensureNetwork(net)
+      let ids = (await wc.getAccounts()) || []
+      if(!ids.length){
+        // the WalletConnect modal must sit above the page chrome (same line the profile panel uses)
+        document.documentElement.style.setProperty("--wcm-z-index", "2147483000")
+        try { root.kauthPruneWcModals && root.kauthPruneWcModals() } catch(_){}
+        await wc.connect()
+        ids = (await wc.getAccounts()) || []
+      }
+      if(!ids.length) throw new Error("no account")
+      let active = null
+      try { active = await wc.getAccount() } catch(_){}
+      S.phase = "idle"
+      setAccounts(ids, active)
+    } catch(e){
+      S.phase = "idle"
+      say("The wallet did not connect. Nothing was placed.", "warn")
+    }
+  }
+
+  function say(text, kind){ S.said = text || ""; S.saidKind = kind || ""; render() }
+
+  // ── rung 2: the circle's socket, opened only by a trade ────────────────────────────────────────
+  const K = { ws: null, open: null, state: null, meta: null, me: null, spectator: false, reason: "", refused: null, keep: null, wake: new Set() }
+
+  function wsUrl(){
+    const base = root.CONFIG && root.CONFIG.HAPI_BASE
+    return base ? "wss://" + base + "/ws" : "wss://" + location.host + "/hapi/ws"
+  }
+  function wsSend(o){ K.ws.send(JSON.stringify(o)) }
+  function playerToken(){ return root.getOrCreatePlayerToken() }   // katomia-core.js: the same seat the order-book page uses
+
+  function joinCircle(){
+    if(K.open) return K.open
+    K.open = new Promise((resolve, reject) => {
+      let settled = false
+      const fail = msg => { if(!settled){ settled = true; K.open = null; reject(new Error(msg)) } }
+      const ws = K.ws = new WebSocket(wsUrl())
+      const t = setTimeout(() => { fail("The circle did not answer."); try { ws.close() } catch(_){} }, 15000)
+      ws.onopen = async () => {
+        let key = null
+        try { key = root.getKatomiaOrderPubkeyHex ? await root.getKatomiaOrderPubkeyHex() : null } catch(_){}
+        const join = { type: "game_join", gameId: S.id, playerToken: playerToken(), playerName: "anon" }
+        if(key) join.intentPublicKey = key
+        try { wsSend(join) } catch(_){ fail("The circle did not answer.") }
+      }
+      ws.onmessage = ev => {
+        let d
+        try { d = JSON.parse(ev.data) } catch(_){ return }
+        if(!d || (d.gameId && d.gameId !== S.id)) return
+        if(d.type === "game_error"){
+          const m = (d.messages || []).find(x => x && x.message)
+          K.refused = String((m && m.message) || "The circle refused that.")
+          if(!settled){ clearTimeout(t); fail(K.refused) }
+        } else if(d.type === "game_state"){
+          K.state = d.state || null; K.meta = d.meta || null; K.me = d.myPlayerId || null; K.stateAt = Date.now()
+          K.spectator = !!d.spectator; K.reason = String(d.spectatorReason || "")
+          if(!settled){ settled = true; clearTimeout(t); resolve() }
+        } else return
+        for(const w of [...K.wake]) w()
+      }
+      ws.onclose = () => {
+        clearTimeout(t); clearInterval(K.keep)
+        K.ws = null; K.open = null
+        fail("The circle did not answer.")
+        for(const w of [...K.wake]) w()
+      }
+      ws.onerror = () => {}   // onclose follows and carries the outcome
+      // the order-book page sends this every 45 s so proxies keep an idle socket open
+      K.keep = setInterval(() => { try { if(ws.readyState === 1) wsSend({ type: "keepalive" }) } catch(_){} }, 45000)
+    })
+    return K.open
+  }
+
+  // Wait until test() is true on some later state. Rejects on a refusal from the circle, a lost
+  // socket, or the time limit: each with a code, so the caller can say exactly what happened.
+  function until(test, ms){
+    return new Promise((resolve, reject) => {
+      const t0 = Date.now()
+      K.refused = null
+      const done = (fn, v) => { K.wake.delete(check); clearInterval(iv); fn(v) }
+      const check = () => {
+        let v
+        try { v = test() } catch(e){ return done(reject, e) }
+        if(v) return done(resolve, v)
+        if(K.refused) return done(reject, Object.assign(new Error(K.refused), { code: "refused" }))
+        if(!K.ws) return done(reject, Object.assign(new Error("lost"), { code: "lost" }))
+        if(Date.now() - t0 > ms) return done(reject, Object.assign(new Error("timeout"), { code: "timeout" }))
+      }
+      const iv = setInterval(check, 500)
+      K.wake.add(check)
+      check()
+    })
+  }
+
+  async function sha256Hex(text){
+    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+    return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("")
+  }
+
+  // ── rung 2: one trade, start to finish ─────────────────────────────────────────────────────────
+  // Every way out says, in plain words, whether anything was placed and whether anything moved.
+  async function trade(){
+    const net = S.game.network, acct = S.account, pay = S.pay, get = S.get
+    const mp = S.meta[pay], mg = S.meta[get]
+    const typedRaw = toRaw($("tbPayAmt").value, mp.decimals)
+    S.receipt = null; S.said = ""
+    let placed = false, signed = false
+    const stop = (text, kind) => { S.phase = "failed"; say(text, kind || "warn") }
+    try {
+      // 1. a seat. Joining is what the order-book page does on load; here it waits for this press.
+      S.phase = "seat"; render()
+      try { await joinCircle() } catch(e){ return stop((e && e.message || "The circle did not answer.") + " Nothing was placed.") }
+      if(K.spectator) return stop("This circle only lets listed accounts trade" + (K.reason ? " (" + K.reason + ")" : "") + ". Nothing was placed.")
+      const seatKey = () => K.me && K.state && K.state.accounts && K.state.accounts[K.me + ":" + acct]
+      if(!seatKey()){
+        wsSend({ type: "game_addAccount", gameId: S.id, playerToken: playerToken(), label: acct })
+        try { await until(seatKey, 20000) }
+        catch(e){ return stop(e.code === "refused" ? e.message + " Nothing was placed." : "Could not add " + acct + " to this circle. Nothing was placed.") }
+      }
+      // the matcher only books pairs on the network's list; say so now rather than send an order that cannot match
+      const allowed = (K.meta && K.meta.config && K.meta.config.allowedPairs) || null
+      if(allowed && !allowed.some(p => (p.base === pay && p.quote === get) || (p.base === get && p.quote === pay)))
+        return stop("This pair cannot be matched in this circle. Nothing was placed.")
+
+      // 2. the order, priced from the freshest book this page has
+      S.phase = "order"; render()
+      const o = takerOrder(S.offers, pay, get, typedRaw, acct)
+      if(!o) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
+      if(!root.WC) return stop("The wallet connector is not available. Nothing was placed.")
+      try { await root.WC.ensureNetwork(net); root.WC.setActiveAccount(acct) }
+      catch(_){ return stop("Your wallet is not connected as " + acct + " on " + net + ". Nothing was placed.") }
+      const clientOrderId = crypto.randomUUID(), issuedAt = Date.now()
+      const kp = await root.getOrCreatePlayerKeypair()   // katomia-core.js: this browser's intent key (it cannot be copied out)
+      const payload = sigPayload({ gameId: S.id, network: net, clientOrderId, issuedAt, bundleHash: await sha256Hex(JSON.stringify(o.bundle)), timeInForce: "IOC", minFill: null })
+      const intentSignature = await root.signOrder(payload, kp.privateKey, kp.publicKeyJwk)
+      // minFill null: no minimum, so several small makers can each fill a part. expiresAt null: an IOC never rests.
+      wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: "IOC", expiresAt: null,
+        clientOrderId, issuedAt, matchConditions: null, intentSignature, orderType: "simple-ft" } })
+      placed = true
+      const sentAt = Date.now()
+
+      // 3. matched? The backend builds the transaction BEFORE it drops an IOC's unfilled part, so
+      //    "my order is gone and no transaction names it" means nothing filled. Normally the order
+      //    is seen resting for one state first; if that state never reaches this page, eight quiet
+      //    seconds with fresh states and no transaction say the same thing.
+      let seen = false
+      const handled = new Set()
+      const next = () => {
+        const txs = myPending(K.state, clientOrderId).filter(tx => !handled.has(tx.txid))
+        if(txs.length) return { tx: txs[0] }
+        const mine = myOrderIn(K.state, K.me, clientOrderId)
+        if(mine) seen = true
+        else if(seen) return { gone: true }
+        else if(K.stateAt > sentAt && Date.now() - sentAt > 8000) return { gone: true }
+        return null
+      }
+      let step
+      try { step = await until(next, 25000) }
+      catch(e){
+        if(e.code === "refused") return stop("The circle refused the order: " + e.message + " Nothing moved.")
+        return stop("This page lost sight of your order, so it cannot say if it matched. Nothing is signed, so nothing has moved; check the full order book.", "error")
+      }
+      if(step.gone) return stop("Nothing filled: the offers moved before your order arrived. The numbers above are fresh; nothing moved.")
+
+      // 4. sign. One prompt per transaction; almost always there is exactly one.
+      const txids = []
+      while(step && step.tx){
+        const tx = step.tx
+        handled.add(tx.txid)
+        S.phase = "sign"; render()
+        const end = txWindowEnd(tx)
+        if(end && Date.now() > end) return stop("The signing window closed before your wallet was asked. Nothing moved.")
+        let bytes = hexToBytes(tx.txhex)
+        if(!bytes){
+          const r = await fetch("/future/?action=txRead&network=" + encodeURIComponent(net) + "&txid=" + encodeURIComponent(tx.txid))
+          const j = await r.json()
+          bytes = hexToBytes((j && j.result && j.result.hex2) || (j && j.hex2))
+        }
+        if(!bytes) return stop("Could not read the matched transaction, so there was nothing to sign. Nothing moved.", "error")
+        let signedHex
+        try { ({ signedTransactionHex: signedHex } = await root.WC.signTx({ accountId: acct, transactionBytes: bytes })) }
+        catch(_){ return stop(signed ? "The wallet did not sign the second part. The first part may still settle; check the full order book." : "The wallet did not sign, so nothing moved. The matched offer goes back on the book when its window closes.") }
+        const out = hexToBytes(signedHex)
+        if(!out) return stop("The wallet returned nothing to send. Nothing moved.", "error")
+        if(end && Date.now() > end) return stop("The signing window closed while your wallet was open. Nothing moved.")
+        const save = await fetch("/future/?action=txSave", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ network: net, comment: "trade page", response: { signedTransaction: Array.from(out) } }) })
+        if(!save.ok) return stop("Your signature could not be handed in (" + save.status + "). Nothing moved.", "error")
+        signed = true
+        txids.push(tx.txid)
+        // another transaction for the same order (rare: more than nine parties) or done signing
+        step = myPending(K.state, clientOrderId).filter(t => !handled.has(t.txid)).map(t => ({ tx: t }))[0] || null
+      }
+
+      // 5. settled? The transaction leaves "pending": into "recent" on success, nowhere on failure.
+      S.phase = "settle"; render()
+      const results = []
+      for(const txid of txids){
+        const verdict = () => {
+          const ok = settledTx(K.state, txid)
+          if(ok) return { ok }
+          const still = ((K.state && K.state.tx && K.state.tx.pending) || []).some(t => t.txid === txid)
+          return still ? null : { failed: true }
+        }
+        let v
+        try { v = await until(verdict, 150000) }
+        catch(_){ return stop("You signed, but this page lost sight of the transaction before it settled. Check it on the full order book.", "error") }
+        results.push({ txid, ...v })
+      }
+      const good = results.filter(r => r.ok)
+      if(!good.length) return stop("You signed, but it did not settle: the other side did not sign in time, or the network refused it. Nothing moved.")
+
+      // 6. the receipt, from the transaction itself, not from the estimate
+      let gave = 0, got = 0
+      const others = new Set()
+      for(const r of good){
+        const legs = myLegs(r.ok.pchbasis, acct)
+        gave += -(legs[pay] || 0); got += legs[get] || 0
+        const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
+        for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
+      }
+      S.receipt = {
+        gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
+        withWhom: [...others].join(", "),
+        link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid)
+      }
+      S.phase = "done"; S.typed = false
+      say(good.length < results.length ? "Part of it settled; the rest did not." : "Settled.", "good")
+      loadBalances(true)
+    } catch(e){
+      // anything unforeseen: say what is known for certain and no more
+      stop(signed ? "Something went wrong after you signed. Check the full order book to see if it settled."
+        : placed ? "Something went wrong after your order was placed. Nothing is signed, so nothing has moved."
+        : "Something went wrong before any order was placed. Nothing moved.", "error")
+      try { console.error("[trade]", e) } catch(_){}
+    }
+  }
+
+  function onCta(){
+    if(BUSY.has(S.phase) || !S.game) return
+    if(!S.account) return connectWallet()
+    trade()
   }
 
   function start(){
@@ -388,6 +836,8 @@
       const net = S.game && S.game.network
       Promise.all(S.pair.map(a => loadMeta(a, net))).then(render, () => status("Can't read those token details just now.", "warn"))
     })
+    $("tbAcct").addEventListener("change", e => { S.account = String(e.target.value); S.balances = {}; S.balancesFor = null; loadBalances(true); render() })
+    $("tbCta").addEventListener("click", onCta)
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") tick() })
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
     status("Reading the book…", "info")

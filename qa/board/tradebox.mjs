@@ -1,0 +1,285 @@
+// qa/board/tradebox.mjs — TRADE-BOX1 rung 2 (owner 2026-12-08, Monty B139): "Trade now", in a real browser.
+//
+//   node qa/board/tradebox.mjs          PW_CHROMIUM=/path/to/chromium node qa/board/tradebox.mjs
+//
+// The simple trade view (/trade/<id>) over the BUILT bundle (build/dist), served through the real
+// route map (build/router.js). Nothing here touches the network or the live testnet:
+//   - the Katomia API is answered by this file, from a REAL snapshot of t-fx-brlgbp (8 Dec 2026)
+//     with its expiry times moved forward;
+//   - the game socket is a stand-in that plays the backend's part and CHECKS what the page sends:
+//     the order's shape, that the signature verifies exactly as backend katomiaOrderSig.js verifies
+//     it (format 049f1b69), and that every offer the page counted on would meet the order;
+//   - the wallet is a stand-in window.WC that records what it is asked to sign.
+// It lives in qa/board to share that suite's Playwright (the katui workflow's board job runs it).
+//
+// What it holds:
+//   1. looking leaves no trace: no game socket, nothing sent but reads, until Trade now is pressed;
+//   2. Connect wallet → Trade now → sign → Settled, with a receipt read from the transaction;
+//   3. nothing filled, a wallet that refuses, and an amount above the balance each end in plain
+//      words that say whether anything moved, and never hand in a signature.
+import { chromium } from 'playwright'
+import { readFileSync, existsSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import crypto from 'node:crypto'
+import { route } from '../../build/router.js'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const DIST = resolve(ROOT, process.env.DIST || 'build/dist')
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
+let failed = 0, total = 0
+const ok = (c, m, x) => { total++; if (c) console.log('  PASS ' + m); else { failed++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : '')) } }
+
+const ID = 'qa-trade', ME = '0.0.4242', KBRL = '0.0.2340890', KGBP = '0.0.2335968'
+const TOKENS = { [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' } }
+
+// the book: the real snapshot, renamed, with every order alive for the length of the run
+function freshGame() {
+  const g = JSON.parse(readFileSync(join(ROOT, 'qa/trade/fixtures/t-fx-brlgbp.2026-12-08.json'), 'utf8')).game
+  g.id = ID
+  for (const p of Object.values(g.players)) for (const o of Object.values(p.orders)) { o.expiresAt = Date.now() + 3600e3; o.issuedAt = Date.now() - 60e3 }
+  return g
+}
+
+// ── one scenario's world: the API, the socket's backend part, and what the page did ─────────────
+function world(scenario) {
+  const w = { scenario, game: freshGame(), http: [], ws: [], sockets: 0, saved: [], checks: [], route: null, seq: 0, myOrders: {}, pending: [], recent: [] }
+  w.balances = { HBAR: 5_000_000_000, [KGBP]: 5_000_000, [KBRL]: 9_000_000 }
+  w.state = () => ({
+    players: { ...w.game.players, p9: { id: 'p9', name: 'anon', orders: w.myOrders } },
+    accounts: w.seated ? { ...w.game.accounts, ['p9:' + ME]: { id: 'p9:' + ME, accountId: ME, label: ME, playerId: 'p9', assets: w.balances, basket: [], mode: 'shop' } } : w.game.accounts,
+    tx: { pending: w.pending, recent: w.recent }, chat: [] })
+  w.push = () => w.route && w.route.send(JSON.stringify({ type: 'game_state', gameId: ID, seq: ++w.seq, myPlayerId: 'p9', spectator: false,
+    meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 }] } }, state: w.state() }))
+
+  // the backend's part on the socket
+  w.onSocket = ws => {
+    w.sockets++; w.route = ws
+    ws.onMessage(raw => {
+      let m; try { m = JSON.parse(raw) } catch { return }
+      w.ws.push(m)
+      if (m.type === 'game_join') return w.push()
+      if (m.type === 'game_addAccount') { w.seated = true; return w.push() }
+      if (m.type !== 'game_orderCreate') return
+      const o = m.order
+      // 1. the signature, verified the way katomiaOrderSig.js does: rebuild the payload from the
+      //    stored order and the game's own id and network, then Ed25519 over JSON.stringify of it
+      const payload = { specVersion: o.intentSignature.spec, gameId: ID, network: 'testnet', clientOrderId: o.clientOrderId, issuedAt: o.issuedAt,
+        bundleHash: crypto.createHash('sha256').update(JSON.stringify(o.bundle)).digest('hex'), timeInForce: o.timeInForce, minFill: o.minFill }
+      let sigOk = false
+      try {
+        const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(o.intentSignature.pubkeyHex, 'hex').toString('base64url') }, format: 'jwk' })
+        sigOk = crypto.verify(null, Buffer.from(JSON.stringify(payload)), key, Buffer.from(o.intentSignature.sig, 'base64'))
+      } catch {}
+      w.checks.push(['the order is signed by the intent key in format 049f1b69 and the signature verifies', sigOk && o.intentSignature.spec === '049f1b69' && o.intentSignature.alg === 'Ed25519'])
+      // 2. the shape: two lines, one account, give then want, whole numbers, fill now or drop, no minimum
+      const [give, want] = o.bundle
+      w.checks.push(['the order is a two-line swap for the connected account, fill-now-or-drop, with no minimum',
+        o.bundle.length === 2 && give.accountId === ME && want.accountId === ME && give.amount < 0 && want.amount > 0 && Number.isInteger(give.amount) && Number.isInteger(want.amount)
+        && JSON.stringify(Object.keys(give)) === '["accountId","asset","amount"]' && o.timeInForce === 'IOC' && o.minFill === null && o.expiresAt === null && o.matchConditions === null, o])
+      // 3. the matcher's rule (katomiaMarket.js priceCrosses, on original amounts): the best maker on
+      //    the other side must meet this order, or it could never fill
+      const makers = Object.entries(w.game.players).flatMap(([pid, p]) => Object.entries(p.orders).map(([id, mo]) => ({ id, pid, mo })))
+        .map(x => ({ ...x, g: x.mo.bundle.find(l => l.amount < 0), wnt: x.mo.bundle.find(l => l.amount > 0) }))
+        .filter(x => x.g.asset === want.asset && x.wnt.asset === give.asset)
+        .sort((a, b) => a.wnt.amount / -a.g.amount - b.wnt.amount / -b.g.amount)
+      const best = makers[0]
+      const meets = best && BigInt(-give.amount) * BigInt(-best.g.amount) >= BigInt(best.wnt.amount) * BigInt(want.amount)
+      w.checks.push(['the best resting offer on the other side meets the order (the matcher would cross them)', !!meets])
+      w.order = o
+      // the order rests for one state, as the backend broadcasts it before clearing
+      w.myOrders = { 900: { ...o, createdAt: Date.now(), sigOk, sigSpec: o.intentSignature.spec } }
+      w.push()
+      if (scenario === 'nofill') { setTimeout(() => { w.myOrders = {}; w.push() }, 300); return }   // IOC remainder dropped, no transaction
+      // a fill at the maker's price for the whole of the taker's give: the maker's bundle scaled, truncated
+      const pay = -give.amount, get = Math.trunc(-best.g.amount * pay / best.wnt.amount)
+      const secs = Math.floor(Date.now() / 1000)
+      w.tx = { txid: `${ME}@${secs}.000000001`, pch: 'c0ffee'.repeat(10) + 'c0ff', createdAt: Date.now(), validDurationSeconds: 60, lifecycle: { status: 'pending', isFinalStatus: false },
+        pchbasis: { network: 'testnet', type: 'TransferTransaction', transfers: { hbarTransfers: [], nftTransfers: [], tokenTransfers: [
+          { accountId: ME, tokenId: give.asset, amount: -pay }, { accountId: best.g.accountId, tokenId: give.asset, amount: pay },
+          { accountId: best.g.accountId, tokenId: want.asset, amount: -get }, { accountId: ME, tokenId: want.asset, amount: get }] } },
+        source: { fills: [{ fillId: 1, orderId: best.id, takerOrderId: '900', numerator: pay, denominator: best.wnt.amount, takerNumerator: 1, takerDenominator: 1 }],
+          orders: { [best.id]: best.mo, 900: w.myOrders[900] }, offers: [], context: { gameId: ID, network: 'testnet' } } }
+      w.got = get; w.paid = pay; w.maker = best.g.accountId
+      setTimeout(() => { w.pending = [w.tx]; w.push() }, 300)
+    })
+  }
+  // the signature handed in: the transaction settles (or, in 'expire', leaves pending and goes nowhere)
+  w.onSave = body => {
+    w.saved.push(body)
+    setTimeout(() => {
+      w.pending = []
+      if (scenario !== 'expire') w.recent = [{ ...w.tx, lifecycle: { status: 'SUCCESS', isFinalStatus: true }, settledAt: Date.now() }]
+      w.push()
+    }, 300)
+  }
+  return w
+}
+
+// ── the server: build/dist through the real route map; the API answered here ────────────────────
+let W = null
+const body = req => new Promise(r => { let b = ''; req.on('data', c => b += c); req.on('end', () => r(b)) })
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1')
+  const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
+  const file = p => { const f = join(DIST, p); if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) return false
+    res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); res.end(readFileSync(f)); return true }
+  // the wallet bundle and its deep-link helper are replaced by the stand-in window.WC (below)
+  if (/\/vendor\/walletconnect\/|kwc-deeplink\.js/.test(url.pathname)) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end('/* stand-in wallet in this test */') }
+  const r = route(url)
+  if (r && r.kind === 'alias') {
+    const b = req.method === 'GET' ? '' : await body(req)
+    W && W.http.push(req.method + ' ' + r.path + (url.searchParams.get('txid') ? ' txid' : ''))
+    if (r.path === '/hapi/katomia/game/' + ID) return json({ ok: true, eligible: true, game: { ...W.game, txPending: {} } })
+    if (r.path === '/hapi/katomia/game/' + ID + '/trades') return json({ ok: true, trades: [] })
+    if (r.path === '/hapi/katomia/enrich') return json({ token_class: TOKENS[url.searchParams.get('tokenId')] || {} })
+    if (r.path === '/hapi/katomia/assets' && req.method === 'POST') return json({ ok: true, assets: W.balances })
+    if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd' } })
+    if (r.path === '/hapi/kpool/txSave' && req.method === 'POST') { W.onSave(JSON.parse(b)); return json({ ok: true }) }
+    return json({ ok: false, error: 'not in this test' }, 404)
+  }
+  if (r && r.kind === 'asset' && file(r.path)) return
+  if (r && r.kind === 'empty') { res.writeHead(204); return res.end() }
+  if (!r && (file(url.pathname) || file('/m/katomia' + url.pathname))) return
+  res.writeHead(404); res.end()
+})
+await new Promise(r => server.listen(0, '127.0.0.1', r))
+const BASE = `http://127.0.0.1:${server.address().port}`
+const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
+
+// the stand-in wallet: records what it is asked, signs unless told to refuse
+const walletStub = ({ connected, refuse }) => {
+  const st = window.__wc = { calls: [], accounts: connected ? ['0.0.4242'] : [], net: 'mainnet', refuse }
+  const real = {
+    ensureNetwork: async n => { if (n) st.net = n; return st.net },
+    getAccounts: async () => st.accounts.slice(), getAccount: async () => st.accounts[st.accounts.length - 1] || null,
+    getActiveAccount: () => st.accounts[st.accounts.length - 1] || null,
+    connect: async () => { st.calls.push('connect'); st.accounts = ['0.0.4242']; return '0.0.4242' },
+    setActiveAccount: id => { if (!st.accounts.includes(id)) throw new Error('not connected'); st.active = id },
+    signTx: async ({ accountId, transactionBytes }) => {
+      st.calls.push('signTx ' + accountId + ' ' + Array.from(transactionBytes).map(b => b.toString(16).padStart(2, '0')).join(''))
+      if (st.refuse) throw new Error('User rejected')
+      return { signedTransactionHex: 'beef' + Array.from(transactionBytes).map(b => b.toString(16).padStart(2, '0')).join('') }
+    }
+  }
+  // anything else the shared scripts ask of the wallet answers "nothing", quietly
+  window.WC = new Proxy(real, { get: (t, k) => k in t ? t[k] : (typeof k === 'string' ? async () => null : undefined) })
+}
+
+async function open(scenario, wallet) {
+  W = world(scenario)
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
+  const page = await ctx.newPage()
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+  await page.addInitScript(walletStub, wallet)
+  await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))   // wss://<alias>/ws, never reaching the real one
+  await page.goto(`${BASE}/trade/${ID}`, { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !document.getElementById('tbForm').hidden && document.getElementById('tbCta').textContent, null, { timeout: 20000 })
+  return { page, ctx, errs, w: W }
+}
+const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: tbSaid.hidden ? '' : tbSaid.textContent, kind: tbSaid.dataset.kind || '',
+  acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
+  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcLink.hidden ? '' : tbRcLink.href },
+  wc: window.__wc.calls.slice(), inputOff: tbPayAmt.disabled }))
+const label = (page, re, ms = 20000) => page.waitForFunction(s => new RegExp(s).test(document.getElementById('tbCta').textContent), re.source, { timeout: ms })
+const writes = w => w.http.filter(h => !h.startsWith('GET '))
+// SHOT=<dir> saves pictures of the states a person would see, for a look by eye
+const shot = async (page, name) => { if (!process.env.SHOT) return; await page.mouse.move(5, 5); await page.waitForTimeout(400); await page.screenshot({ path: join(process.env.SHOT, name + '.png'), fullPage: true }) }
+
+// ── 1. looking leaves no trace ───────────────────────────────────────────────
+console.log('1. looking leaves no trace')
+{
+  const { page, ctx, errs, w } = await open('fill', { connected: false })
+  // long enough to see the book read a second time (a fixed sleep was flaky on a busy machine)
+  for (let i = 0; i < 40 && w.http.filter(h => h === 'GET /hapi/katomia/game/' + ID).length < 2; i++) await page.waitForTimeout(500)
+  const u = await ui(page)
+  ok(u.cta === 'Connect wallet' && !u.off, 'with no wallet the button says Connect wallet', u)
+  ok(w.sockets === 0 && w.ws.length === 0, 'no game socket was opened', { sockets: w.sockets })
+  ok(writes(w).length === 0, 'nothing was sent but reads', writes(w))
+  ok(w.http.filter(h => h === 'GET /hapi/katomia/game/' + ID).length >= 2, 'the book was read again while looking')
+  ok(u.pay !== '' && u.payAsset && u.getAsset && !u.acct, 'the rate and amounts show without an account')
+
+  console.log('2. connect, then trade, sign and settle')
+  await page.click('#tbCta'); await label(page, /^Trade now$/)
+  // the balance arrives a moment after the label changes: wait for it rather than race it
+  await page.waitForFunction(() => document.getElementById('tbBal').textContent !== '', null, { timeout: 10000 })
+  let v = await ui(page)
+  ok(v.wc.includes('connect') && v.acct === ME, 'Connect wallet asked the wallet and shows the account', v)
+  ok(/has 5 KGBP|has 9 KBRL/.test(v.bal), 'and what that account holds of the asset given', v.bal)
+  ok(w.sockets === 0 && JSON.stringify(writes(w)) === '["POST /hapi/katomia/assets"]', 'connecting opened no game socket; the one POST is the read-only balance preview', writes(w))
+  await shot(page, 'connected')
+  const typed = v.payAsset === 'KGBP' ? '0.001' : '0.01'
+  await page.fill('#tbPayAmt', typed)
+  await page.click('#tbCta'); await label(page, /^Trade again$/, 30000)
+  v = await ui(page)
+  ok(w.sockets === 1, 'Trade now opened the game socket, once')
+  ok(JSON.stringify(w.ws.map(m => m.type)) === '["game_join","game_addAccount","game_orderCreate"]', 'it joined, seated the account, and sent one order', w.ws.map(m => m.type))
+  ok(w.ws[0].gameId === ID && typeof w.ws[0].playerToken === 'string' && w.ws[0].playerToken.length > 10 && !('wantDelta' in w.ws[0]), 'the join names this circle and asks for whole states')
+  ok(w.ws[1].label === ME && w.ws[1].gameId === ID, 'the seat is for the connected account')
+  for (const [name, pass, extra] of w.checks) ok(pass, name, extra)
+  ok(-w.order.bundle[0].amount === Math.round(Number(typed) * 1e6), 'the order gives exactly the amount typed', w.order.bundle)
+  ok(v.wc.some(c => c === 'signTx ' + ME + ' 0a02abcd'), 'the wallet was asked once, for the bytes the pool returned', v.wc)
+  ok(w.saved.length === 1 && w.saved[0].network === 'testnet' && JSON.stringify(w.saved[0].response.signedTransaction) === JSON.stringify([0xbe, 0xef, 0x0a, 0x02, 0xab, 0xcd]), 'the signature was handed in once, as the wallet returned it', w.saved)
+  ok(v.said === 'Settled.' && v.kind === 'good', 'the page says Settled', v)
+  const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
+  ok(v.receipt && v.receipt.gave === `${amt(w.paid)} ${sym(w.order.bundle[0].asset)}` && v.receipt.got === `${amt(w.got)} ${sym(w.order.bundle[1].asset)}`, 'the receipt shows what the transaction moved, not the estimate', v.receipt)
+  ok(v.receipt && v.receipt.withWhom === w.maker && v.receipt.link === 'https://hashscan.io/testnet/transaction/' + encodeURIComponent(w.tx.txid), 'with whom, and a HashScan link to that transaction', v.receipt)
+  ok(!v.inputOff && !v.off, 'the box is ready for another trade')
+  await shot(page, 'settled')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+// ── 3. the ways it can end without a trade ───────────────────────────────────
+console.log('3. nothing filled')
+{
+  const { page, ctx, errs, w } = await open('nofill', { connected: true })
+  await label(page, /^Trade now$/)
+  ok(w.sockets === 0, 'a wallet already connected is picked up without opening the game socket')
+  await page.click('#tbCta'); await label(page, /^Try again$/, 30000)
+  const v = await ui(page)
+  ok(/^Nothing filled/.test(v.said) && /nothing moved/.test(v.said), 'it says nothing filled and nothing moved', v.said)
+  await shot(page, 'nofill')
+  ok(!v.wc.some(c => c.startsWith('signTx')) && w.saved.length === 0 && !v.receipt, 'the wallet was never asked and nothing was handed in')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+console.log('4. the wallet refuses')
+{
+  const { page, ctx, errs, w } = await open('fill', { connected: true, refuse: true })
+  await label(page, /^Trade now$/)
+  await page.click('#tbCta'); await label(page, /^Try again$/, 30000)
+  const v = await ui(page)
+  ok(/did not sign, so nothing moved/.test(v.said), 'it says the wallet did not sign and nothing moved', v.said)
+  ok(v.wc.some(c => c.startsWith('signTx')) && w.saved.length === 0 && !v.receipt, 'the wallet was asked, and no signature was handed in')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+console.log('5. signed, but it does not settle')
+{
+  const { page, ctx, errs, w } = await open('expire', { connected: true })
+  await label(page, /^Trade now$/)
+  await page.click('#tbCta'); await label(page, /^Try again$/, 30000)
+  const v = await ui(page)
+  ok(/^You signed, but it did not settle/.test(v.said) && /Nothing moved/.test(v.said), 'it says it did not settle and nothing moved', v.said)
+  ok(w.saved.length === 1 && !v.receipt, 'no receipt is shown for a trade that did not happen')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+console.log('6. more than the account holds')
+{
+  const { page, ctx, errs, w } = await open('fill', { connected: true })
+  await label(page, /^Trade now$/)
+  await page.fill('#tbPayAmt', '50')
+  await page.waitForFunction(() => document.getElementById('tbCta').disabled, null, { timeout: 10000 })
+  const v = await ui(page)
+  ok(v.off && /less than this amount/.test(v.hint), 'the button is off and says the account holds less', v.hint)
+  ok(w.sockets === 0 && w.ws.length === 0, 'and nothing was opened or sent')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+await browser.close(); server.close()
+console.log(`\ntrade box in the browser: ${total - failed}/${total} passed`)
+process.exit(failed ? 1 : 0)

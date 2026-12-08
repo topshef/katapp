@@ -35,8 +35,9 @@ register is `topshef/kmigrate` (record `katomia-labs`); log changes there as oth
   `qa/sign` (`node run.mjs`), `node qa/decode/strict-decode.test.mjs` (the widget decoder refuses
   bytes the network could read differently, WIDGET-STRICT1; it also reads 138 real records as before),
   `node qa/kea/bytes-gate.test.mjs` (the browser KEA signs only the body its checks judged, KEA-BYTES2),
-  `node qa/trade/trade-box.test.mjs` (the simple trade view's numbers are the book's, and the page stays
-  look only until its next rung, TRADE-BOX1),
+  `node qa/trade/trade-box.test.mjs` (the simple trade view's numbers are the book's, its one order is one
+  the matcher will meet, and looking stays traceless, TRADE-BOX1) and `node qa/board/tradebox.mjs` (Trade now
+  in a real browser with a stand-in socket and wallet; `PW_CHROMIUM=<path>` picks the browser),
   `node qa/board/nftpile.mjs` (a store of 2,000 NFT serials paints fast as one chip per collection,
   and "none" on it repaints once, B95-NFTPILE1).
 - **Other sessions share the live testnet** (lab1, the backend, the demo bots). Read kmigrate

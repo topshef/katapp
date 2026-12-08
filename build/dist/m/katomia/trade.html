@@ -14,14 +14,14 @@
     --tb-bg:#f7f9fc; --tb-card:#ffffff; --tb-ink:#2b3038; --tb-muted:#667080; --tb-line:#dfe4ec;
     --tb-well:#f1f4f9; --tb-accent:#4a55b8; --tb-accent-soft:#e8eafb; --tb-testnet:#c2410c;
     --tb-good:#1f7a4d; --tb-warn:#8a5a00; --tb-warn-soft:#fff3d6; --tb-bad:#b3372c; --tb-bad-soft:#fde8e6;
-    --tb-off:#c9cfda; --tb-off-ink:#5b6472;
+    --tb-off:#c9cfda; --tb-off-ink:#5b6472; --tb-go:#4a55b8; --tb-go-ink:#ffffff; --tb-good-soft:#e3f4ea;
   }
   @media (prefers-color-scheme: dark){
     .tb-page{
       --tb-bg:#171717; --tb-card:#1e1e1e; --tb-ink:#c5ccd6; --tb-muted:#9aa4b4; --tb-line:#383b41;
       --tb-well:#252629; --tb-accent:#a9b1ff; --tb-accent-soft:#272c4a; --tb-testnet:#ff8a4d;
       --tb-good:#62c794; --tb-warn:#f2c35b; --tb-warn-soft:#3a2f12; --tb-bad:#ff8f87; --tb-bad-soft:#3d1b19;
-      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4;
+      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4; --tb-go:#a9b1ff; --tb-go-ink:#14162b; --tb-good-soft:#173326;
     }
   }
   /* owner 2026-11-16: no tap flash, on any site */
@@ -55,9 +55,20 @@
   .tb-party{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; align-items:baseline; }
   .tb-party b{ font-weight:600; overflow-wrap:anywhere; min-width:0; }
   .tb-note{ font-size:13.5px; background:var(--tb-warn-soft); color:var(--tb-warn); border-radius:10px; padding:8px 10px; }
-  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; }
-  /* katomia.css styles every button (inline-flex, a hover lift): the switched-off button must not look pressable */
-  .tb-cta:hover, .tb-cta:active{ background:var(--tb-off); color:var(--tb-off-ink); border:0; transform:none; box-shadow:none; }
+  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-go); color:var(--tb-go-ink); cursor:pointer; }
+  .tb-cta:hover, .tb-cta:active{ background:var(--tb-go); color:var(--tb-go-ink); border:0; }
+  .tb-cta:focus-visible{ outline:2px solid var(--tb-ink); outline-offset:2px; }
+  /* katomia.css styles every button (inline-flex, a hover lift): a switched-off button must not look pressable */
+  .tb-cta:disabled, .tb-cta:disabled:hover, .tb-cta:disabled:active{ background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; transform:none; box-shadow:none; }
+  .tb-acct{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-acct select{ font:13px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
+  .tb-said{ font-size:14px; border-radius:10px; padding:9px 11px; background:var(--tb-warn-soft); color:var(--tb-warn); }
+  .tb-said[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); font-weight:600; }
+  .tb-said[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
+  .tb-receipt{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
+  .tb-receipt dt{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); padding-top:2px; }
+  .tb-receipt dd{ margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .tb-receipt a{ grid-column:1 / -1; color:var(--tb-accent); }
   .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
   .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
   .tb-links a{ color:var(--tb-accent); }
@@ -1315,9 +1326,25 @@ window.katomiaNet = (() => {
 
         <div class="tb-note" id="tbNote" hidden></div>
 
-        <!-- rung 1 is look only: the button is here so the page has its final shape, and it is off -->
-        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbSoon">Trade now</button>
-        <p class="tb-soon" id="tbSoon">Look only for now. Trading from this page comes next.</p>
+        <!-- the account that would trade: shown once a wallet is connected -->
+        <div class="tb-acct" id="tbAcctRow" hidden>
+          <label for="tbAcct">From</label>
+          <select id="tbAcct"></select>
+          <span id="tbBal"></span>
+        </div>
+
+        <!-- one button; its label is the next step. Nothing joins the circle until it is pressed. -->
+        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbHint">Trade now</button>
+        <p class="tb-soon" id="tbHint" aria-live="polite"></p>
+
+        <!-- the outcome of the last trade, in words, and its receipt from the transaction itself -->
+        <div class="tb-said" id="tbSaid" role="status" aria-live="polite" hidden></div>
+        <dl class="tb-receipt" id="tbReceipt" hidden>
+          <dt>You gave</dt><dd id="tbRcGave"></dd>
+          <dt>You got</dt><dd id="tbRcGot"></dd>
+          <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
+          <a id="tbRcLink" href="#" target="_blank" rel="noopener" hidden>See the transaction on HashScan</a>
+        </dl>
       </div>
     </div>
 
@@ -1342,7 +1369,14 @@ window.katomiaNet = (() => {
 <script src="katomia-helpers.js?v=1796729772"></script>
 <script src="kemoji.js?v=1796729772"></script>
 <script src="katomia-profile.js?v=1796729772"></script>
-<script src="katomia-trade.js?v=1796732735"></script>   <!-- TRADE-BOX1: reads the book over HTTP; no socket, no seat -->
+<script src="katomia-auth.js?v=1796729772"></script>
+<!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
+<script type="text/javascript" data-mode="headless" src="/vendor/walletconnect/snapshots/925d5d2/kwc.iife.js" data-config="/vendor/walletconnect/config.json"></script>
+<!-- WC-ANDROIDLINK3 (2026-11-07): on Android, sends each request's "bring the wallet forward" link
+     to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
+<script src="/assets/js/kwc-deeplink.js"></script>
+
+<script src="katomia-trade.js?v=1796733870"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="https://api.katomia.com/hapi/feedback-widget.js"
         data-product="katomia"
         data-screenshot="0"></script>

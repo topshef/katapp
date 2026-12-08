@@ -51,7 +51,7 @@ jobs:
       - run: node build/router.test.mjs
       - run: node build/router.e2e.mjs
       - run: node --test qa/kwc/deaf.test.mjs   # WC-DEAFSOCKET1 F1: the deaf-link rules
-      - run: node qa/trade/trade-box.test.mjs    # TRADE-BOX1: the trade box's numbers are the book's, and the page stays look only
+      - run: node qa/trade/trade-box.test.mjs    # TRADE-BOX1: the trade box's numbers are the book's, its order is one the matcher meets, looking stays traceless
 
   fresh:
     runs-on: ubuntu-latest
@@ -103,6 +103,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: BOARD-REGRESSION1
         run: node qa/board/run.mjs
+      # TRADE-BOX1 rung 2: the simple trade view's Trade now, with a stand-in socket and wallet.
+      # It shares this job's Playwright, which is why it lives in qa/board.
+      - name: TRADE-BOX1
+        run: node qa/board/tradebox.mjs
 
   # WC-ANDROID-QA1 (owner 2026-11-07): the real KWC bundle + this commit's kwc-deeplink.js on the
   # lab1 origin, posing as an Android phone, paired through the REAL WalletConnect relay with the

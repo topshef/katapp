@@ -1,19 +1,24 @@
-// qa/trade/trade-box.test.mjs — TRADE-BOX1 rung 1 (owner 2026-12-08, Monty B139).
+// qa/trade/trade-box.test.mjs — TRADE-BOX1 (owner 2026-12-08, Monty B139), rungs 1 and 2.
 //
 //   node qa/trade/trade-box.test.mjs
 //
 // The simple trade view (/trade/<id>) answers "I give this, I want that, what would I get?" from the
-// order book. These checks hold the two promises of rung 1:
+// order book, and since rung 2 its button places that trade. These checks hold three promises:
 //   1. THE NUMBERS ARE THE BOOK'S. Run against a real public view of t-fx-brlgbp (30 bot orders, read
 //      8 Dec 2026), and against hand-made books for the cases a live snapshot rarely holds: an order
 //      partly filled, a fill waiting for signatures, an expired order, an order for an account that
 //      is not seated, an NFT, a three-line bundle.
-//   2. THE PAGE IS LOOK ONLY. The script must not be able to place an order, open the game socket or
-//      sign anything. Rung 2 will change that check on purpose; until then a slip fails here.
+//   2. THE ORDER IS ONE THE MATCHER WILL MEET, AND NO MORE THAN WAS SHOWN. It gives at most the amount
+//      typed, wants at least what the dearest offer reached would pay, and is signed in the live
+//      format 049f1b69. The matcher's own crossing rule (backend katomiaMarket.js priceCrosses) is
+//      re-stated here and every offer the quote reached must pass it.
+//   3. LOOKING STAYS TRACELESS. The game socket and every message on it are reachable only from the
+//      press of "Trade now". (qa/board/tradebox.mjs proves the same in a real browser.)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import crypto from 'node:crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
@@ -128,17 +133,88 @@ eq([T.roundDown1(0.0148), T.roundDown1(250), T.roundDown1(0)], [0.01, 200, 0], '
 eq([T.plainNumber(1e-7, 8), T.plainNumber(0.002, 6), T.plainNumber(200, 6), T.plainNumber(0, 6)], ['0.0000001', '0.002', '200', ''], 'the box never shows an exponent')
 ok(T.isFungibleId('HBAR') && T.isFungibleId('0.0.2340890') && !T.isFungibleId('0.0.3626892#26') && !T.isFungibleId('x'), 'HBAR and token ids are tradeable here; an NFT serial is not')
 
-// ── 3. look only ────────────────────────────────────────────────────────────────────────────────
-console.log('look only (rung 1)')
+// ── 3. the order "Trade now" sends ──────────────────────────────────────────────────────────────
+console.log('the order')
+// the matcher's rule, re-stated without sides: a taker giving p for g meets a maker giving mg for mp
+// when p/g >= mp/mg, i.e. p*mg >= mp*g, on the orders' ORIGINAL amounts (katomiaMarket.js priceCrosses)
+const meets = (o, maker) => BigInt(-o.bundle[0].amount) * BigInt(maker.give.orig) >= BigInt(maker.want.orig) * BigInt(o.bundle[1].amount)
+{
+  const g = book({ 7: order('0.0.5', 'HBAR', 100, KGBP, 50), 8: order('0.0.6', 'HBAR', 100, KGBP, 40) })
+  const o = T.restingOffers(g, NOW)
+  const t = T.takerOrder(o, KGBP, 'HBAR', 60, '0.0.9')
+  eq(t.bundle, [{ accountId: '0.0.9', asset: KGBP, amount: -60 }, { accountId: '0.0.9', asset: 'HBAR', amount: 120 }], 'gives what was typed, wants what the dearest maker reached would pay for it')
+  eq([t.payRaw, t.wantRaw, t.estimateRaw, t.makers, t.worstOrderId], [60, 120, 140, 2, '7'], 'the estimate (140) is above the minimum asked (120): cheaper makers give more')
+  ok(o.every(m => meets(t, m)), 'both makers meet that order')
+  const avg = { bundle: [{ amount: -60 }, { amount: 140 }] }
+  ok(!meets(avg, o.find(m => m.orderId === '7')), 'an order priced at the average would NOT meet the dearer maker (why the worst price is used)')
+  eq(T.takerOrder(o, KGBP, 'HBAR', 60, '0.0.5').bundle.map(l => l.amount), [-40, 100], 'my own resting offer is left out: only the other maker is priced, and only for what it can take (40 for 100)')
+  eq(T.takerOrder(o, KGBP, 'HBAR', 1000, '0.0.9').payRaw, 90, 'never asks to give more than the book can take')
+  eq([T.takerOrder(o, KGBP, 'HBAR', 0, '0.0.9'), T.takerOrder(o, 'HBAR', KBRL, 50, '0.0.9'), T.takerOrder([], KGBP, 'HBAR', 50, '0.0.9')], [null, null, null], 'no amount, no offers on that side, or an empty book: no order')
+  eq(T.takerOrder(T.restingOffers(book({ 1: order('0.0.5', 'HBAR', 1, KGBP, 1000) }), NOW), KGBP, 'HBAR', 5, '0.0.9'), null, 'an amount too small to buy one unit makes no order')
+}
+{ // the real book, both ways, at three depths
+  for (const [pay, get, label] of [[KGBP, KBRL, 'KGBP for KBRL'], [KBRL, KGBP, 'KBRL for KGBP']]) {
+    const side = offers.filter(o => o.give.asset === get && o.want.asset === pay).sort((a, b) => a.price - b.price)
+    for (const n of [1, 3, side.length]) {
+      const amount = side.slice(0, n).reduce((s, o) => s + o.want.raw, 0)
+      const t = T.takerOrder(offers, pay, get, amount, '0.0.4242')
+      const reached = t ? side.filter(o => T.quote(offers, pay, get, amount).fills.some(f => f.orderId === o.orderId)) : []
+      ok(t && reached.length === n && reached.every(m => meets(t, m)), `real book, ${label}, ${n} offer${n > 1 ? 's' : ''} deep: every offer reached meets the order`)
+      ok(t && -t.bundle[0].amount === amount && t.bundle[1].amount > 0 && t.bundle[1].amount <= t.estimateRaw, `real book, ${label}, ${n} deep: gives exactly the amount, asks no more than the estimate`)
+      ok(t && Number.isSafeInteger(t.bundle[0].amount) && Number.isSafeInteger(t.bundle[1].amount) && t.bundle[0].accountId === t.bundle[1].accountId, `real book, ${label}, ${n} deep: whole raw units, one account`)
+    }
+  }
+}
+// the signature: these fields, this order, this id
+eq(crypto.createHash('sha256').update(JSON.stringify(T.SIG_FIELDS)).digest('hex').slice(0, 8), T.SIG_SPEC, 'the format id is the hash of the field list (049f1b69, the live order-book format)')
+eq(JSON.stringify(T.sigPayload({ minFill: null, timeInForce: 'IOC', bundleHash: 'h', issuedAt: 5, clientOrderId: 'c', network: 'testnet', gameId: 'g', extra: 1 })),
+  '{"specVersion":"049f1b69","gameId":"g","network":"testnet","clientOrderId":"c","issuedAt":5,"bundleHash":"h","timeInForce":"IOC","minFill":null}', 'what is signed: exactly these fields in exactly this order, nothing extra')
+ok(JSON.stringify(T.sigPayload({ gameId: 'g' })).includes('"minFill":null'), 'a missing minimum is signed as null, never dropped (the backend rebuilds it as null)')
+
+// following the order: a real settled trade of t-fx-brlgbp (GET /trades, 8 Dec 2026)
+console.log('following a trade')
+const trade = JSON.parse(fs.readFileSync(path.join(here, 'fixtures/trade.2026-12-08.json'), 'utf8'))
+eq(T.myLegs(trade.pchbasis, '0.0.10363020'), { [KGBP]: -754, [KBRL]: 5620 }, 'the buyer gave 754 KGBP units and got 5620 KBRL units')
+eq(T.myLegs(trade.pchbasis, '0.0.10363021'), { [KGBP]: 754, [KBRL]: -5620 }, 'and the seller the reverse')
+eq(T.myLegs(trade.pchbasis, '0.0.1'), {}, 'an account that is not in the transaction has no legs')
+eq(T.myLegs({ transfers: { hbarTransfers: [{ accountId: '0.0.5', amount: -7 }, { accountId: '0.0.5', amount: 2 }] } }, '0.0.5'), { HBAR: -5 }, 'HBAR legs are netted too')
+{
+  const mine = { bundle: [], clientOrderId: 'cid-1' }
+  const pending = { txid: '0.0.4242@1796731697.669000000', validDurationSeconds: 60, source: { orders: { 900: mine, 7: { bundle: [] } } } }
+  const st = { players: { p9: { orders: { 900: mine } }, p1: { orders: { 7: { clientOrderId: 'x' } } } }, tx: { pending: [pending, { txid: 'other', source: { orders: { 8: { clientOrderId: 'y' } } } }], recent: [{ txid: 'done', lifecycle: { status: 'SUCCESS' } }, { txid: 'bad', lifecycle: { status: 'FAILED' } }] } }
+  eq(T.myOrderIn(st, 'p9', 'cid-1').orderId, '900', 'my order is found by its client id among my own orders')
+  eq([T.myOrderIn(st, 'p1', 'cid-1'), T.myOrderIn(st, 'p9', 'nope'), T.myOrderIn(null, 'p9', 'cid-1')], [null, null, null], 'not under another player, not under another id, not in an empty state')
+  eq(T.myPending(st, 'cid-1').map(t => t.txid), ['0.0.4242@1796731697.669000000'], 'the transaction that names my order is mine to sign; the other is not')
+  eq([!!T.settledTx(st, 'done'), T.settledTx(st, 'bad'), T.settledTx(st, 'missing'), T.settledTx({}, 'done')], [true, null, null, null], 'settled means listed as SUCCESS; failed or absent does not')
+  eq(T.txWindowEnd(pending), (1796731697 + 60) * 1000, 'the signing window ends at the start in the id plus the valid seconds')
+  eq([T.txWindowEnd({ txid: 'x' }), T.txWindowEnd({ txid: '0.0.1@5.1' })], [null, null], 'an unreadable id or no window gives no deadline, never a wrong one')
+}
+eq([[...T.hexToBytes('0aFF')], T.hexToBytes(''), T.hexToBytes('abc'), T.hexToBytes('zz'), T.hexToBytes(undefined)], [[10, 255], null, null, null, null], 'hex to bytes, and nothing for bad hex')
+
+// ── 4. looking stays traceless; trading is one press ────────────────────────────────────────────
+console.log('looking stays traceless')
 const code = fs.readFileSync(SRC, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')   // comments may name what the code must not do
-for (const word of ['WebSocket', 'socket.send', 'game_join', 'game_orderCreate', 'game_orderFill', 'game_addAccount', 'signOrder', 'signTx', 'txSave', 'addSig', "method: 'POST'", 'method: "POST"', 'method:"POST"'])
+const count = re => (code.match(re) || []).length
+eq(count(/new WebSocket\(/g), 1, 'the script opens a socket in exactly one place')
+eq(count(/\bjoinCircle\(\)/g), 2, 'that place (joinCircle) is defined once and called once')
+ok(/async function trade\(\)\{[\s\S]*?await joinCircle\(\)/.test(code), 'and the one call is inside trade()')
+eq(count(/\btrade\(\)/g), 2, 'trade() is defined once and called once')
+ok(/function onCta\(\)\{[\s\S]*?\btrade\(\)\s*\}/.test(code), 'and the one call is the button press')
+eq(count(/addEventListener\("click", onCta\)/g), 1, 'the press is wired to the Trade now button only')
+for (const verb of ['game_join', 'game_addAccount', 'game_orderCreate'])
+  eq(count(new RegExp('"' + verb + '"', 'g')), 1, `${verb} is sent from one place`)
+eq((code.match(/method: "POST"/g) || []).length, 2, 'two POSTs only: the read-only balance preview and handing in the signature')
+ok(/\/assets", \{ method: "POST"/.test(code) && /action=txSave", \{ method: "POST"/.test(code), 'and they are those two')
+for (const word of ['game_orderCancel', 'game_orderFill', 'game_removeAccount', 'wantDelta', 'executeDeal', 'authenticate('])
   ok(!code.includes(word), `the script never says ${word}`)
 const page = fs.readFileSync(path.join(root, 'public_html/m/katomia/trade.php'), 'utf8')
-ok(/id="tbCta" type="button" disabled/.test(page), 'Trade now is in the page and switched off')
-for (const js of ['katomia-network.js', 'katomia-render-orders.js', 'katomia-auth.js', 'kwcScriptTag.php', 'kpay-embed.js'])
-  ok(!page.includes(js), `the page does not load ${js}`)
+ok(/id="tbCta" type="button" disabled/.test(page), 'the button starts switched off until the script knows what it would do')
+for (const js of ['katomia-network.js', 'katomia-render-orders.js', 'katomia-modals.js', 'kpay-embed.js'])
+  ok(!new RegExp('<script[^>]*' + js.replace(/\./g, '\\.')).test(page), `the page does not load ${js}`)
+ok(/kwcScriptTag\.php[\s\S]*katomia-trade\.js/.test(page), 'the wallet connector is loaded before the trade script')
 ok(!/alert\(|confirm\(|prompt\(/.test(code), 'no blocking popups')
 ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(code), 'names and symbols from the network are written as text, never as markup')
+ok(/Nothing was placed\./.test(code) && /nothing moved|Nothing moved/.test(code), 'every way out says whether anything was placed or moved')
 
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

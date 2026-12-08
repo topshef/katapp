@@ -1,0 +1,103 @@
+{
+ "txid": "0.0.10363020@1796731697.669000000",
+ "pch": "444caba8654b7caa2ac9f34a65ae36dd6d2572c3fc9a5ee35405ce46e45a6f03",
+ "network": "testnet",
+ "pchbasis": {
+  "network": "testnet",
+  "transfers": {
+   "hbarTransfers": [],
+   "tokenTransfers": [
+    {
+     "accountId": "0.0.10363020",
+     "tokenId": "0.0.2335968",
+     "amount": -754
+    },
+    {
+     "accountId": "0.0.10363021",
+     "tokenId": "0.0.2335968",
+     "amount": 754
+    },
+    {
+     "accountId": "0.0.10363020",
+     "tokenId": "0.0.2340890",
+     "amount": 5620
+    },
+    {
+     "accountId": "0.0.10363021",
+     "tokenId": "0.0.2340890",
+     "amount": -5620
+    }
+   ],
+   "nftTransfers": []
+  }
+ },
+ "source": {
+  "fills": [
+   {
+    "fillId": 2885,
+    "orderId": "1975150",
+    "takerOrderId": "1975165",
+    "numerator": 1405,
+    "denominator": 3726,
+    "takerNumerator": 281,
+    "takerDenominator": 650,
+    "legs": [
+     {
+      "orderId": "1975150",
+      "numerator": 1405,
+      "denominator": 3726
+     },
+     {
+      "orderId": "1975165",
+      "numerator": 281,
+      "denominator": 650
+     }
+    ],
+    "trigger": "1975165"
+   }
+  ],
+  "orders": {
+   "1975150": {
+    "bundle": [
+     {
+      "accountId": "0.0.10363021",
+      "asset": "0.0.2340890",
+      "amount": -14904
+     },
+     {
+      "accountId": "0.0.10363021",
+      "asset": "0.0.2335968",
+      "amount": 2000
+     }
+    ]
+   },
+   "1975165": {
+    "bundle": [
+     {
+      "accountId": "0.0.10363020",
+      "asset": "0.0.2335968",
+      "amount": -1751
+     },
+     {
+      "accountId": "0.0.10363020",
+      "asset": "0.0.2340890",
+      "amount": 13000
+     }
+    ]
+   }
+  },
+  "offers": [],
+  "context": {
+   "gameId": "t-fx-brlgbp",
+   "network": "testnet"
+  }
+ },
+ "lifecycle": {
+  "status": "SUCCESS",
+  "isFinalStatus": true
+ },
+ "createdAt": 1796731697682,
+ "settledAt": 1796731702922,
+ "settledAtIso": "2026-12-08T12:08:22.922Z",
+ "hashscan": "https://hashscan.io/testnet/transaction/0.0.10363020%401796731697.669000000"
+}

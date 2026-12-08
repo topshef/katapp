@@ -2,7 +2,8 @@
 require_once __DIR__ . '/kasset.php';
 require_once __DIR__ . '/site-config.php';
 require_once __DIR__ . '/config.php';
-// trade.php — TRADE-BOX1 rung 1 (owner 2026-12-08, Monty B139): the simple trade view, LOOK ONLY.
+// trade.php — TRADE-BOX1 (owner 2026-12-08, Monty B139): the simple trade view.
+// Rung 1 made it look only; rung 2 (same day) turned on "Trade now".
 //
 // One pair, two numbers, one button: "I give this, I want that, what would I get?", worked out from
 // the live order book of the circle named in the address (/trade/<id>, router.js IDPAGE). It is the
@@ -12,9 +13,13 @@ require_once __DIR__ . '/config.php';
 // A NEW PAGE, NOT A CHANGE TO THE ORDER BOOK. kmigrate DIRECTION.md §3a (owner 2026-11-08): new ideas
 // arrive as new views; game.php stays as the reference and is not edited. Both pages read one book.
 //
-// LOOK ONLY. Nothing on this page can place an order or seat an account: katomia-trade.js reads the
-// public view over HTTP and never opens the game socket (its header says why). "Trade now" is shown
-// switched off so the page already has its final shape; rung 2 turns it on.
+// LOOKING LEAVES NO TRACE. Until "Trade now" is pressed, katomia-trade.js only reads the public view
+// over HTTP: no game socket, no seat (its header says why). The press is what joins the circle, seats
+// the wallet account, places one fill-now-or-drop order and asks the wallet to sign.
+//
+// THE WALLET SCRIPTS are loaded the way circles.php loads them (katomia-auth.js + kwcScriptTag.php),
+// so ☰ → You can connect, switch and disconnect here too. katomia-network.js and
+// katomia-render-orders.js are NOT loaded: this page shares no code with the order-book page.
 //
 // A STATIC SHELL like every Katomia page: build/build-static.sh renders it once, and the script
 // reads the circle id from the address.
@@ -41,14 +46,14 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
     --tb-bg:#f7f9fc; --tb-card:#ffffff; --tb-ink:#2b3038; --tb-muted:#667080; --tb-line:#dfe4ec;
     --tb-well:#f1f4f9; --tb-accent:#4a55b8; --tb-accent-soft:#e8eafb; --tb-testnet:#c2410c;
     --tb-good:#1f7a4d; --tb-warn:#8a5a00; --tb-warn-soft:#fff3d6; --tb-bad:#b3372c; --tb-bad-soft:#fde8e6;
-    --tb-off:#c9cfda; --tb-off-ink:#5b6472;
+    --tb-off:#c9cfda; --tb-off-ink:#5b6472; --tb-go:#4a55b8; --tb-go-ink:#ffffff; --tb-good-soft:#e3f4ea;
   }
   @media (prefers-color-scheme: dark){
     .tb-page{
       --tb-bg:#171717; --tb-card:#1e1e1e; --tb-ink:#c5ccd6; --tb-muted:#9aa4b4; --tb-line:#383b41;
       --tb-well:#252629; --tb-accent:#a9b1ff; --tb-accent-soft:#272c4a; --tb-testnet:#ff8a4d;
       --tb-good:#62c794; --tb-warn:#f2c35b; --tb-warn-soft:#3a2f12; --tb-bad:#ff8f87; --tb-bad-soft:#3d1b19;
-      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4;
+      --tb-off:#3a3d44; --tb-off-ink:#9aa4b4; --tb-go:#a9b1ff; --tb-go-ink:#14162b; --tb-good-soft:#173326;
     }
   }
   /* owner 2026-11-16: no tap flash, on any site */
@@ -82,9 +87,20 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-party{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 10px; align-items:baseline; }
   .tb-party b{ font-weight:600; overflow-wrap:anywhere; min-width:0; }
   .tb-note{ font-size:13.5px; background:var(--tb-warn-soft); color:var(--tb-warn); border-radius:10px; padding:8px 10px; }
-  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; }
-  /* katomia.css styles every button (inline-flex, a hover lift): the switched-off button must not look pressable */
-  .tb-cta:hover, .tb-cta:active{ background:var(--tb-off); color:var(--tb-off-ink); border:0; transform:none; box-shadow:none; }
+  .tb-cta{ border:0; border-radius:12px; padding:13px 16px; font-weight:700; font-size:16px; min-height:46px; justify-content:center; background:var(--tb-go); color:var(--tb-go-ink); cursor:pointer; }
+  .tb-cta:hover, .tb-cta:active{ background:var(--tb-go); color:var(--tb-go-ink); border:0; }
+  .tb-cta:focus-visible{ outline:2px solid var(--tb-ink); outline-offset:2px; }
+  /* katomia.css styles every button (inline-flex, a hover lift): a switched-off button must not look pressable */
+  .tb-cta:disabled, .tb-cta:disabled:hover, .tb-cta:disabled:active{ background:var(--tb-off); color:var(--tb-off-ink); cursor:not-allowed; transform:none; box-shadow:none; }
+  .tb-acct{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13.5px; color:var(--tb-muted); }
+  .tb-acct select{ font:13px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
+  .tb-said{ font-size:14px; border-radius:10px; padding:9px 11px; background:var(--tb-warn-soft); color:var(--tb-warn); }
+  .tb-said[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); font-weight:600; }
+  .tb-said[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
+  .tb-receipt{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
+  .tb-receipt dt{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); padding-top:2px; }
+  .tb-receipt dd{ margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .tb-receipt a{ grid-column:1 / -1; color:var(--tb-accent); }
   .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
   .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
   .tb-links a{ color:var(--tb-accent); }
@@ -159,9 +175,25 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 
         <div class="tb-note" id="tbNote" hidden></div>
 
-        <!-- rung 1 is look only: the button is here so the page has its final shape, and it is off -->
-        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbSoon">Trade now</button>
-        <p class="tb-soon" id="tbSoon">Look only for now. Trading from this page comes next.</p>
+        <!-- the account that would trade: shown once a wallet is connected -->
+        <div class="tb-acct" id="tbAcctRow" hidden>
+          <label for="tbAcct">From</label>
+          <select id="tbAcct"></select>
+          <span id="tbBal"></span>
+        </div>
+
+        <!-- one button; its label is the next step. Nothing joins the circle until it is pressed. -->
+        <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbHint">Trade now</button>
+        <p class="tb-soon" id="tbHint" aria-live="polite"></p>
+
+        <!-- the outcome of the last trade, in words, and its receipt from the transaction itself -->
+        <div class="tb-said" id="tbSaid" role="status" aria-live="polite" hidden></div>
+        <dl class="tb-receipt" id="tbReceipt" hidden>
+          <dt>You gave</dt><dd id="tbRcGave"></dd>
+          <dt>You got</dt><dd id="tbRcGot"></dd>
+          <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
+          <a id="tbRcLink" href="#" target="_blank" rel="noopener" hidden>See the transaction on HashScan</a>
+        </dl>
       </div>
     </div>
 
@@ -187,7 +219,10 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <script src="<?= kasset('katomia-helpers.js') ?>"></script>
 <script src="<?= kasset('kemoji.js') ?>"></script>
 <script src="<?= kasset('katomia-profile.js') ?>"></script>
-<script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: reads the book over HTTP; no socket, no seat -->
+<script src="<?= kasset('katomia-auth.js') ?>"></script>
+<!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
+<?php require_once($_SERVER['DOCUMENT_ROOT'] . "/vendor/walletconnect/kwcScriptTag.php"); ?>
+<script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="<?= htmlspecialchars($hapi_widget_src, ENT_QUOTES, 'UTF-8') ?>"
         data-product="katomia"
         data-screenshot="0"></script>
