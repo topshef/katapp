@@ -178,7 +178,10 @@
       lead.textContent = "Was this clear?";
       host.appendChild(lead);
     }
-    host.appendChild(up); host.appendChild(down); host.appendChild(chat); host.appendChild(msg);
+    host.appendChild(up);
+    // data-kfb-down="off": a page that wants only 👍 and 💬 (owner 2026-12-09, the simple trade view)
+    if (host.getAttribute("data-kfb-down") !== "off") host.appendChild(down);
+    host.appendChild(chat); host.appendChild(msg);
 
     function mark(verdict) {
       up.classList.toggle("on", verdict === "up");

@@ -186,7 +186,7 @@ async function open(scenario, wallet) {
   await page.waitForFunction(() => !document.getElementById('tbForm').hidden && document.getElementById('tbCta').textContent, null, { timeout: 20000 })
   return { page, ctx, errs, w: W }
 }
-const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: tbSaid.hidden ? '' : tbSaid.textContent, kind: tbSaid.dataset.kind || '',
+const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: !tbSaid.hidden ? tbSaid.textContent : (!tbReceipt.hidden ? tbRcHead.dataset.said || '' : ''), saidShown: !tbSaid.hidden, head: tbReceipt.hidden ? '' : tbRcHead.textContent, kind: tbSaid.dataset.kind || '',
   acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
   receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => a.textContent === 'HashScan') || {}).href || '', kpay: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent, consensus: tbRcTime.hidden ? '' : tbRcTime.textContent,
     deal: tbRcDeal.hidden ? null : { text: tbRcDeal.textContent, href: (tbRcDeal.querySelector('a') || {}).href || '', label: tbRcDealT.hidden ? '' : tbRcDealT.textContent } },
@@ -244,6 +244,8 @@ console.log('1. looking leaves no trace')
   ok(v.wc.some(c => c === 'signTx ' + ME + ' 0a02abcd'), 'the wallet was asked once, for the bytes the pool returned', v.wc)
   ok(w.saved.length === 1 && w.saved[0].network === 'testnet' && JSON.stringify(w.saved[0].response.signedTransaction) === JSON.stringify([0xbe, 0xef, 0x0a, 0x02, 0xab, 0xcd]), 'the signature was handed in once, as the wallet returned it', w.saved)
   ok(v.said === 'Settled.' && v.kind === 'good', 'the page says Settled', v)
+  // RESULT-CARD1 (owner 2026-12-09): one card, its header the outcome, the details under it
+  ok(v.head === '✓ Settled' && !v.saidShown, 'the result card\'s header says "✓ Settled", and there is no separate banner', { head: v.head, banner: v.saidShown })
   const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
   ok(v.receipt && v.receipt.gave === `${amt(w.paid)} ${sym(w.order.bundle[0].asset)}` && v.receipt.got === `${amt(w.got)} ${sym(w.order.bundle[1].asset)}`, 'the receipt shows what the transaction moved, not the estimate', v.receipt)
   ok(v.receipt && v.receipt.withWhom === w.maker && v.receipt.link === 'https://hashscan.io/testnet/transaction/' + encodeURIComponent(w.tx.txid)
@@ -259,6 +261,12 @@ console.log('1. looking leaves no trace')
   v = await ui(page)
   ok(v.receipt && v.receipt.consensus === 'Consensus reached in 1.2 s', 'and how long consensus took, from the pool\'s timing (1234 ms)', v.receipt)
   ok(!v.inputOff && !v.off, 'the box is ready for another trade')
+  // owner 2026-12-09: the full order book link only in nerd mode; 👍 and 💬 only, no 👎
+  const look = await page.evaluate(() => ({ book: getComputedStyle(tbBook).display, kfb: [...document.querySelectorAll('.kfb-item .kfb-btn')].map(b => b.textContent) }))
+  ok(look.book === 'none', 'the full order book link is hidden outside nerd mode', look.book)
+  ok(JSON.stringify(look.kfb) === JSON.stringify(['👍', '💬']), 'feedback offers 👍 and 💬, no 👎', look.kfb)
+  const nerdBook = await page.evaluate(() => { localStorage.setItem('katomia.nerd.v1', '1'); loadNerdMode(); const d = getComputedStyle(tbBook).display; localStorage.removeItem('katomia.nerd.v1'); loadNerdMode(); return d })
+  ok(nerdBook !== 'none', 'and shown in nerd mode', nerdBook)
   await shot(page, 'settled')
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()

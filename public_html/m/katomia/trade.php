@@ -97,7 +97,11 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-said{ font-size:14px; border-radius:10px; padding:9px 11px; background:var(--tb-warn-soft); color:var(--tb-warn); }
   .tb-said[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); font-weight:600; }
   .tb-said[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
-  .tb-receipt{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
+  .tb-result{ border:1px solid var(--tb-line); border-radius:12px; overflow:hidden; }
+  .tb-rc-head{ font-size:15px; font-weight:600; padding:9px 12px; background:var(--tb-warn-soft); color:var(--tb-warn); border-bottom:1px solid var(--tb-line); }
+  .tb-rc-head[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); }
+  .tb-rc-head[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
+  .tb-receipt{ padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
   .tb-receipt dt{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); padding-top:2px; }
   .tb-receipt dd{ margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
   .tb-receipt a{ color:var(--tb-accent); }
@@ -190,9 +194,13 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
         <button class="tb-cta" id="tbCta" type="button" disabled aria-describedby="tbHint">Trade now</button>
         <p class="tb-soon" id="tbHint" aria-live="polite"></p>
 
-        <!-- the outcome of the last trade, in words, and its receipt from the transaction itself -->
+        <!-- the outcome of the last trade, in words, and its receipt from the transaction itself.
+             RESULT-CARD1 (owner 2026-12-09): once there is a receipt, the outcome is the card's header ("✓ Settled")
+             and the details sit under it, as the signing modal does; the separate banner is for outcomes with none. -->
         <div class="tb-said" id="tbSaid" role="status" aria-live="polite" hidden></div>
-        <dl class="tb-receipt" id="tbReceipt" hidden>
+        <div class="tb-result" id="tbReceipt" hidden>
+        <div class="tb-rc-head" id="tbRcHead" role="status" aria-live="polite"></div>
+        <dl class="tb-receipt">
           <dt>You gave</dt><dd id="tbRcGave"></dd>
           <dt>You got</dt><dd id="tbRcGot"></dd>
           <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
@@ -204,6 +212,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dd class="tb-rc-tx" id="tbRcTime" hidden></dd>
           <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
+        </div>
       </div>
     </div>
 
@@ -214,7 +223,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 
   <p class="tb-fresh"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
 
-  <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" class="kfb-item"></div>
+  <!-- owner 2026-12-09: 👍 and 💬 are enough here, no 👎 -->
+  <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
 </div>
 
 <script><?php require_once('config.php'); ?>

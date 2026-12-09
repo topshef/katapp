@@ -410,6 +410,9 @@
     $("tbBook").textContent = "Full order book"
 
     const isBook = g.config && g.config.tradingMode === "orderBook"
+    // owner 2026-12-09: with the trade box showing, the full order book link is for nerd mode only. It stays
+    // for everyone when it is the way on: a circle with no order book, or a book with nothing resting.
+    $("tbBook").classList.toggle("nerd-only", !!(isBook && S.pair))
     show($("tbForm"), isBook && !!S.pair)
     if(!isBook){
       status("This circle trades by proposals, not an order book, so there is no rate to show.", "info")
@@ -538,7 +541,7 @@
     const out = $("tbSaid")
     out.textContent = S.said
     out.dataset.kind = S.saidKind
-    show(out, !!S.said && !BUSY.has(S.phase))
+    show(out, !!S.said && !BUSY.has(S.phase) && !S.receipt)   // RESULT-CARD1: with a receipt, the card's header says it
     renderReceipt()
   }
 
@@ -546,6 +549,11 @@
     const box = $("tbReceipt"), r = S.receipt
     show(box, !!r)
     if(!r) return
+    // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it
+    const head = $("tbRcHead"), said = String(S.said || "")
+    head.textContent = (S.saidKind === "good" ? "✓ " : "") + said.replace(/\.$/, "")
+    head.dataset.kind = S.saidKind || ""
+    head.dataset.said = said
     $("tbRcGave").textContent = r.gave
     $("tbRcGot").textContent = r.got
     $("tbRcWith").textContent = r.withWhom
@@ -994,6 +1002,7 @@
     })
     $("tbAcct").addEventListener("change", e => { S.account = String(e.target.value); S.balances = {}; S.balancesFor = null; loadBalances(true); render() })
     $("tbCta").addEventListener("click", onCta)
+    if(typeof root.loadNerdMode === "function") root.loadNerdMode()   // the saved nerd mode (katomia-profile.js), for nerd-only bits
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") tick() })
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
     status("Reading the book…", "info")
