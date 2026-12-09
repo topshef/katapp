@@ -262,7 +262,11 @@ console.log('1. looking leaves no trace')
   ok(v.receipt && v.receipt.consensus === 'Consensus reached in 1.2 s', 'and how long consensus took, from the pool\'s timing (1234 ms)', v.receipt)
   ok(!v.inputOff && !v.off, 'the box is ready for another trade')
   // owner 2026-12-09: the full order book link only in nerd mode; 👍 and 💬 only, no 👎
-  const look = await page.evaluate(() => ({ book: getComputedStyle(tbBook).display, kfb: [...document.querySelectorAll('.kfb-item .kfb-btn')].map(b => b.textContent) }))
+  const look = await page.evaluate(() => ({ book: getComputedStyle(tbBook).display, kfb: [...document.querySelectorAll('.kfb-item .kfb-btn')].map(b => b.textContent),
+    fresh: getComputedStyle(document.querySelector('.tb-fresh')).display, cardBorder: getComputedStyle(tradeBox).borderTopWidth, cardBg: getComputedStyle(tradeBox).backgroundColor }))
+  // DECLUTTER1 (owner 2026-12-09): no outer card; the circle's last-trade line is for nerds
+  ok(look.cardBorder === '0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(look.cardBg), 'no outer card around the trade box', look)
+  ok(look.fresh === 'none', 'the book-read / last-trade line is hidden outside nerd mode', look.fresh)
   ok(look.book === 'none', 'the full order book link is hidden outside nerd mode', look.book)
   ok(JSON.stringify(look.kfb) === JSON.stringify(['👍', '💬']), 'feedback offers 👍 and 💬, no 👎', look.kfb)
   const nerdBook = await page.evaluate(() => { localStorage.setItem('katomia.nerd.v1', '1'); loadNerdMode(); const d = getComputedStyle(tbBook).display; localStorage.removeItem('katomia.nerd.v1'); loadNerdMode(); return d })

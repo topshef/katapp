@@ -61,7 +61,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   body.tb-page{ background:var(--tb-bg); color:var(--tb-ink); }
   .tb-wrap{ max-width: 440px; margin: 22px auto 60px; padding: 0 16px; line-height: 1.5; }
   .tb-kicker{ font-size: 12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0 0 6px; overflow-wrap:anywhere; }
-  .tb-card{ background:var(--tb-card); border:1px solid var(--tb-line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  /* DECLUTTER1 (owner 2026-12-09: "I absolutely hate nested cards, especially on mobile"): no outer card. The page
+     is the surface; only the things that are a unit (each leg, the other side, the result) keep a box of their own. */
+  .tb-card{ display:flex; flex-direction:column; gap:12px; }
   .tb-top{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
   .tb-top h1{ font-size: 22px; margin:0; letter-spacing:-.2px; }
   .tb-net{ font:600 11px/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--tb-muted); border:1.5px solid currentColor; border-radius:4px; padding:3px 6px; white-space:nowrap; }
@@ -113,7 +115,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-status{ font-size:14px; border-radius:10px; padding:10px 12px; background:var(--tb-well); color:var(--tb-ink); }
   .tb-status[data-kind="warn"]{ background:var(--tb-warn-soft); color:var(--tb-warn); }
   .tb-status[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
-  .tb-fresh{ font-size:12.5px; color:var(--tb-muted); margin:10px 2px 0; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .tb-fresh{ font-size:12.5px; color:var(--tb-muted); margin:14px 2px 0; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  /* DECLUTTER1: feedback well clear of any link above it, and its buttons clear of each other (fat fingers) */
+  .tb-page .kfb-item{ display:flex; align-items:center; gap:14px; margin-top:32px; }
   .tb-fresh a{ color:var(--tb-accent); }
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
   .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
@@ -221,7 +225,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
     </div>
   </div>
 
-  <p class="tb-fresh"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
+  <!-- DECLUTTER1: when the book was read and the circle's last trade (anyone's, not yours): nerd mode only -->
+  <p class="tb-fresh nerd-only"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
 
   <!-- owner 2026-12-09: 👍 and 💬 are enough here, no 👎 -->
   <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
