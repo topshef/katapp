@@ -273,6 +273,14 @@
     return out
   }
 
+  // SETTLED-AGO2 (owner 2026-12-09: "the ticking of seconds is distracting"): three plain bands, only to say the
+  // result is recent. Under 10 s "just now", under a minute "moments ago", after that nothing: plain "Settled".
+  function settledWhen(settledAt, now){
+    const s = (now - settledAt) / 1000
+    if(!(settledAt > 0) || !(s < 60)) return ""
+    return s < 10 ? "just now" : "moments ago"
+  }
+
   // NET-RATE1 (owner 2026-12-09): the rate the trade actually got, and how it compares with the quote the
   // person saw ("You get, at least": the order's own minimum). The order cannot fill worse, so it reads
   // "as quoted" or "N% better than quoted"; a worse figure is said plainly all the same, never hidden.
@@ -297,7 +305,7 @@
     return "Consensus reached in " + (ms / 1000).toFixed(1) + " s"
   }
 
-  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -566,13 +574,13 @@
   }
 
   // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it.
-  // SETTLED-AGO1 (owner 2026-12-09): and how long ago, so coming back from the wallet app it is plain whether
-  // this is the trade just made: "just now", then seconds, then minutes (ago(), as the page says elsewhere).
+  // SETTLED-AGO1/2 (owner 2026-12-09): and whether it is recent, so coming back from the wallet app it is plain
+  // this is the trade just made: "Settled just now", "Settled moments ago", then plain "Settled" (settledWhen).
   function renderHead(){
     const r = S.receipt
     if(!r) return
     const head = $("tbRcHead"), said = String(S.said || ""), good = S.saidKind === "good"
-    const when = r.settledAt ? ago(r.settledAt) : ""
+    const when = settledWhen(r.settledAt, Date.now())
     const text = (good ? "✓ " : "") + said.replace(/\.$/, "") + (when ? (good ? " " : " · ") + when : "")
     if(head.textContent !== text) head.textContent = text
     head.dataset.kind = S.saidKind || ""
@@ -1047,8 +1055,9 @@
     if(typeof root.loadNerdMode === "function") root.loadNerdMode()   // the saved nerd mode (katomia-profile.js), for nerd-only bits
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") tick() })
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
-    // SETTLED-AGO1: the result's "N s ago" counts while the page is in view; coming back to it updates at once
-    setInterval(() => { if(S.receipt && document.visibilityState === "visible") renderHead() }, 1000)
+    // SETTLED-AGO2: the header moves between its bands while the page is in view (it changes twice at most);
+    // coming back to the page updates it at once
+    setInterval(() => { if(S.receipt && document.visibilityState === "visible") renderHead() }, 5000)
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") renderHead() })
     status("Reading the book…", "info")
     tick()

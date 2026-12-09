@@ -119,8 +119,11 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-status[data-kind="warn"]{ background:var(--tb-warn-soft); color:var(--tb-warn); }
   .tb-status[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
   .tb-fresh{ font-size:12.5px; color:var(--tb-muted); margin:14px 2px 0; display:flex; flex-wrap:wrap; gap:2px 10px; }
-  /* DECLUTTER1: feedback well clear of any link above it, and its buttons clear of each other (fat fingers) */
-  .tb-page .kfb-item{ display:flex; align-items:center; gap:14px; margin-top:32px; }
+  /* DECLUTTER1: feedback well clear of any link above it, and its buttons clear of each other (fat fingers).
+     FEEDBACK-LEAD1 (owner 2026-12-09): a few words say what the buttons are for. */
+  .tb-fb{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin-top:32px; }
+  .tb-fb-lead{ font-size:14px; color:var(--tb-muted); }
+  .tb-page .kfb-item{ display:flex; align-items:center; gap:14px; }
   .tb-fresh a{ color:var(--tb-accent); }
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
   .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
@@ -237,8 +240,11 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   <!-- DECLUTTER1: when the book was read and the circle's last trade (anyone's, not yours): nerd mode only -->
   <p class="tb-fresh nerd-only"><span id="tbFresh"></span> <a id="tbLastTx" href="#" target="_blank" rel="noopener" hidden>see it on HashScan</a></p>
 
-  <!-- owner 2026-12-09: 👍 and 💬 are enough here, no 👎 -->
-  <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
+  <!-- owner 2026-12-09: 👍 and 💬 are enough here, no 👎; FEEDBACK-LEAD1: and a few words to say what they are for -->
+  <div class="tb-fb">
+    <span class="tb-fb-lead">How did we do?</span>
+    <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
+  </div>
 </div>
 
 <script><?php require_once('config.php'); ?>

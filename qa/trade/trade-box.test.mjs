@@ -268,6 +268,14 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(T.ago(now - 20000) === '20 s ago' && T.ago(now - 5 * 60000) === '5 min ago' && T.ago(now - 3 * 3600000) === '3 h ago', 'ago: seconds, then minutes, then hours')
 }
 
+// SETTLED-AGO2 (owner 2026-12-09): three plain bands, no counting
+{
+  const t0 = 1_000_000
+  ok(T.settledWhen(t0, t0) === 'just now' && T.settledWhen(t0, t0 + 9000) === 'just now' && T.settledWhen(t0, t0 - 2000) === 'just now', 'settled: under 10 s (or a clock a little behind) is "just now"')
+  ok(T.settledWhen(t0, t0 + 10000) === 'moments ago' && T.settledWhen(t0, t0 + 59000) === 'moments ago', 'settled: under a minute is "moments ago"')
+  ok(T.settledWhen(t0, t0 + 60000) === '' && T.settledWhen(t0, t0 + 3600000) === '' && T.settledWhen(0, t0) === '', 'settled: after a minute, or unknown, nothing: plain "Settled"')
+}
+
 // TX-TIMING1: the consensus line, from the pool's own clock
 {
   ok(T.consensusText({ submitToReceiptMs: 1234 }) === 'Consensus reached in 1.2 s', 'consensus: 1234 ms reads "Consensus reached in 1.2 s"')
