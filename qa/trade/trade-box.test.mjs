@@ -250,5 +250,15 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(/id="tbRcDealT" hidden/.test(page) && /id="tbRcDeal" hidden/.test(page), 'the receipt row for it is hidden until there is a deal to show')
 }
 
+// TX-TIMING1: the consensus line, from the pool's own clock
+{
+  ok(T.consensusText({ submitToReceiptMs: 1234 }) === 'Consensus reached in 1.2 s', 'consensus: 1234 ms reads "Consensus reached in 1.2 s"')
+  ok(T.consensusText({ submitToReceiptMs: 9400 }) === 'Consensus reached in 9.4 s', 'consensus: under 10 s still shows')
+  ok(T.consensusText({ submitToReceiptMs: 10000 }) === '' && T.consensusText({ submitToReceiptMs: 0 }) === '' && T.consensusText({ submitToReceiptMs: -5 }) === '', 'consensus: 10 s or more, zero or negative shows nothing')
+  ok(T.consensusText(null) === '' && T.consensusText({ submitToReceiptMs: null }) === '' && T.consensusText({}) === '', 'consensus: unknown shows nothing')
+  const page = fs.readFileSync(path.join(here, '../../public_html/m/katomia/trade.php'), 'utf8')
+  ok(/id="tbRcTime" hidden/.test(page), 'consensus: the line is hidden until there is a time to show')
+}
+
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

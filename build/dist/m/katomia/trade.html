@@ -1351,6 +1351,8 @@ window.katomiaNet = (() => {
           <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
           <!-- "See receipt <txid>": the id opens its kpay.uk receipt, with HashScan beside it (owner, B160 and 9 Dec:
                "see receipt [txid] … link both kpay and hashscan") -->
+          <!-- TX-TIMING1: "Consensus reached in 1.2 s", from the pool's submit to the network's receipt -->
+          <dd class="tb-rc-tx" id="tbRcTime" hidden></dd>
           <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
       </div>
@@ -1383,7 +1385,7 @@ window.katomiaNet = (() => {
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1796832673"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-trade.js?v=1796835362"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="https://api.katomia.com/hapi/feedback-widget.js"
         data-product="katomia"
         data-screenshot="0"></script>

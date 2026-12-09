@@ -141,7 +141,8 @@ const server = createServer(async (req, res) => {
     if (r.path === '/hapi/katomia/game/' + ID + '/trades') return json({ ok: true, trades: [] })
     if (r.path === '/hapi/katomia/enrich') return json({ token_class: TOKENS[url.searchParams.get('tokenId')] || {} })
     if (r.path === '/hapi/katomia/assets' && req.method === 'POST') return json({ ok: true, assets: W.balances })
-    if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd' } })
+    // TX-TIMING1: the pool's timing, as it returns it once a transaction has settled
+    if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd', timing: { lastSigAt: 1, submitAt: 1000, receiptAt: 2234, submitToReceiptMs: 1234, lastSigToSubmitMs: 999 } } })
     if (r.path === '/hapi/kpool/txSave' && req.method === 'POST') { W.onSave(JSON.parse(b)); return json({ ok: true }) }
     return json({ ok: false, error: 'not in this test' }, 404)
   }
@@ -187,7 +188,7 @@ async function open(scenario, wallet) {
 }
 const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: tbSaid.hidden ? '' : tbSaid.textContent, kind: tbSaid.dataset.kind || '',
   acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
-  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => a.textContent === 'HashScan') || {}).href || '', kpay: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent,
+  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => a.textContent === 'HashScan') || {}).href || '', kpay: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent, consensus: tbRcTime.hidden ? '' : tbRcTime.textContent,
     deal: tbRcDeal.hidden ? null : { text: tbRcDeal.textContent, href: (tbRcDeal.querySelector('a') || {}).href || '', label: tbRcDealT.hidden ? '' : tbRcDealT.textContent } },
   wc: window.__wc.calls.slice(), inputOff: tbPayAmt.disabled }))
 const label = (page, re, ms = 20000) => page.waitForFunction(s => new RegExp(s).test(document.getElementById('tbCta').textContent), re.source, { timeout: ms })
@@ -253,6 +254,10 @@ console.log('1. looking leaves no trace')
   v = await ui(page)
   ok(v.receipt && v.receipt.deal && v.receipt.deal.label === 'Their deal' && v.receipt.deal.text === `${w.maker} signs under deal abababab…`
     && v.receipt.deal.href.endsWith('/deal/?id=' + 'ab'.repeat(32)), "and the published deal the other side signs under, linked to the deal page", v.receipt)
+  // TX-TIMING1 (owner 2026-12-09): how long consensus took, from the pool's own timing
+  await page.waitForFunction(() => !document.getElementById('tbRcTime').hidden, null, { timeout: 10000 }).catch(() => {})
+  v = await ui(page)
+  ok(v.receipt && v.receipt.consensus === 'Consensus reached in 1.2 s', 'and how long consensus took, from the pool\'s timing (1234 ms)', v.receipt)
   ok(!v.inputOff && !v.off, 'the box is ready for another trade')
   await shot(page, 'settled')
   ok(errs.length === 0, 'no page errors', errs)

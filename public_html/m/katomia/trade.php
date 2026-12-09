@@ -200,6 +200,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
           <!-- "See receipt <txid>": the id opens its kpay.uk receipt, with HashScan beside it (owner, B160 and 9 Dec:
                "see receipt [txid] … link both kpay and hashscan") -->
+          <!-- TX-TIMING1: "Consensus reached in 1.2 s", from the pool's submit to the network's receipt -->
+          <dd class="tb-rc-tx" id="tbRcTime" hidden></dd>
           <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
       </div>

@@ -269,7 +269,16 @@
     return out
   }
 
-  const pure = { HBAR, isFungibleId, orderDealsByAccount, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  // TX-TIMING1 (owner 2026-12-09, KIX klab-2 #2278): "Consensus reached in 1.2 s", from the pool's own clock:
+  // when it handed the transaction to the network to when the network's receipt came back. Nothing when that
+  // is unknown, or 10 s or more (the owner's call: real trades take about a second).
+  function consensusText(timing){
+    const ms = timing ? Number(timing.submitToReceiptMs) : NaN
+    if(!(ms > 0 && ms < 10000)) return ""
+    return "Consensus reached in " + (ms / 1000).toFixed(1) + " s"
+  }
+
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -553,6 +562,9 @@
       dd.appendChild(l)
     })
     show(dt, deals.length > 0); show(dd, deals.length > 0)
+    const ct = $("tbRcTime")   // TX-TIMING1
+    ct.textContent = r.consensus || ""
+    show(ct, !!r.consensus)
     // "See receipt <txid> · HashScan": the id opens its kpay.uk receipt, HashScan beside it. Only our own
     // links (kpay.uk, hashscan.io), written as text.
     const tx = $("tbRcTx")
@@ -573,6 +585,20 @@
       tx.appendChild(link(t.link, "HashScan", "The transaction on HashScan"))
     })
     show(tx, txs.length > 0)
+  }
+
+  // TX-TIMING1: the pool's timing for a settled transaction; its receipt may take a moment to be readable
+  async function readConsensus(net, txid){
+    for(let i = 0; i < 4; i++){
+      try {
+        const r = await fetch("/future/?action=txRead&network=" + encodeURIComponent(net) + "&txid=" + encodeURIComponent(txid))
+        const j = await r.json()
+        const t = (j && j.result && j.result.timing) || (j && j.timing) || null
+        if(t && t.submitToReceiptMs != null) return consensusText(t)
+      } catch(_){}
+      await new Promise(res => setTimeout(res, 1500))
+    }
+    return ""
   }
 
   function renderFresh(){
@@ -924,6 +950,12 @@
       }
       // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
       const receipt = S.receipt
+      // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
+      readConsensus(net, good[good.length - 1].txid).then(text => {
+        if(S.receipt !== receipt || !text) return
+        receipt.consensus = text
+        render()
+      })
       loadOrderDeals(net).then(map => {
         if(S.receipt !== receipt) return
         receipt.deals = [...others].filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
