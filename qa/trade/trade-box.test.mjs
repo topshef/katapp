@@ -253,6 +253,21 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(/id="tbRcDealT" hidden/.test(page) && /id="tbRcDeal" hidden/.test(page), 'the receipt row for it is hidden until there is a deal to show')
 }
 
+// NET-RATE1: the rate a trade got, against the quote ("You get, at least" = the order's own minimum)
+{
+  eq(T.netRate(2000, 14792, 6, 6, 2000, 14792), { rate: 7.396, vs: 'as quoted' }, 'net rate: exactly the quoted minimum reads "as quoted"')
+  ok(T.netRate(2000, 14900, 6, 6, 2000, 14792).vs === '0.7% better than quoted', 'net rate: more than the minimum reads "N% better than quoted"')
+  ok(T.netRate(2000, 14600, 6, 6, 2000, 14792).vs === '1.3% worse than quoted', 'net rate: a worse figure is said plainly, never hidden')
+  ok(T.netRate(0, 5, 6, 6, 1, 1) === null && T.netRate(5, 0, 6, 6, 1, 1) === null, 'net rate: nothing given or got, no rate')
+  ok(T.netRate(2000, 14792, 6, 6, 0, 0).vs === '', 'net rate: no quote, no comparison')
+}
+// SETTLED-AGO1: how long ago, as the page says it elsewhere
+{
+  const now = Date.now()
+  ok(T.ago(now) === 'just now' && T.ago(now + 3000) === 'just now', 'ago: now, or a clock a little ahead, is "just now"')
+  ok(T.ago(now - 20000) === '20 s ago' && T.ago(now - 5 * 60000) === '5 min ago' && T.ago(now - 3 * 3600000) === '3 h ago', 'ago: seconds, then minutes, then hours')
+}
+
 // TX-TIMING1: the consensus line, from the pool's own clock
 {
   ok(T.consensusText({ submitToReceiptMs: 1234 }) === 'Consensus reached in 1.2 s', 'consensus: 1234 ms reads "Consensus reached in 1.2 s"')

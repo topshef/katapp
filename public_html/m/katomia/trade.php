@@ -26,6 +26,9 @@ require_once __DIR__ . '/config.php';
 //
 // DARK MODE IS HAND-WRITTEN HERE (the tokens below), so this page is deliberately NOT in
 // build/dark-css.mjs PAGES: that generator is for the older pages that were written light-only.
+//
+// BRAND-NOTE (owner 2026-12-09): this two-party order view may be branded as something other than
+// Katomia and branched off later; the header may change. Nothing to do yet.
 $siteConfig = katomiaSiteConfig();
 $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 ?>
@@ -209,6 +212,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
         <dl class="tb-receipt">
           <dt>You gave</dt><dd id="tbRcGave"></dd>
           <dt>You got</dt><dd id="tbRcGot"></dd>
+          <!-- NET-RATE1: the rate the trade got, and how it compares with the quote -->
+          <dt id="tbRcRateT" hidden>Net rate</dt><dd id="tbRcRate" hidden></dd>
           <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
           <!-- KEA-ORDERS1: the published deal the other side signs under, when there is one -->
           <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
@@ -216,6 +221,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
                "see receipt [txid] … link both kpay and hashscan") -->
           <!-- TX-TIMING1: "Consensus reached in 1.2 s", from the pool's submit to the network's receipt -->
           <dd class="tb-rc-tx" id="tbRcTime" hidden></dd>
+          <!-- RECEIPT-ROW1: "Receipt: KPay", and the transaction id under it, linked to HashScan -->
+          <dt id="tbRcKpayT" hidden>Receipt</dt><dd id="tbRcKpay" hidden></dd>
           <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
         </div>

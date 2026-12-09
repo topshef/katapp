@@ -188,7 +188,7 @@ async function open(scenario, wallet) {
 }
 const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: !tbSaid.hidden ? tbSaid.textContent : (!tbReceipt.hidden ? tbRcHead.dataset.said || '' : ''), saidShown: !tbSaid.hidden, head: tbReceipt.hidden ? '' : tbRcHead.textContent, kind: tbSaid.dataset.kind || '',
   acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
-  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => a.textContent === 'HashScan') || {}).href || '', kpay: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent, consensus: tbRcTime.hidden ? '' : tbRcTime.textContent,
+  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /hashscan\.io/.test(a.href)) || {}).href || '', kpay: tbRcKpay.hidden ? '' : ([...tbRcKpay.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', kpayText: tbRcKpay.hidden ? '' : tbRcKpay.textContent, kpayLabel: tbRcKpayT.hidden ? '' : tbRcKpayT.textContent, rate: tbRcRate.hidden ? '' : tbRcRate.textContent, rateLabel: tbRcRateT.hidden ? '' : tbRcRateT.textContent, txText: tbRcTx.hidden ? '' : tbRcTx.textContent, consensus: tbRcTime.hidden ? '' : tbRcTime.textContent,
     deal: tbRcDeal.hidden ? null : { text: tbRcDeal.textContent, href: (tbRcDeal.querySelector('a') || {}).href || '', label: tbRcDealT.hidden ? '' : tbRcDealT.textContent } },
   wc: window.__wc.calls.slice(), inputOff: tbPayAmt.disabled }))
 const label = (page, re, ms = 20000) => page.waitForFunction(s => new RegExp(s).test(document.getElementById('tbCta').textContent), re.source, { timeout: ms })
@@ -249,12 +249,18 @@ console.log('1. looking leaves no trace')
   ok(w.saved.length === 1 && w.saved[0].network === 'testnet' && JSON.stringify(w.saved[0].response.signedTransaction) === JSON.stringify([0xbe, 0xef, 0x0a, 0x02, 0xab, 0xcd]), 'the signature was handed in once, as the wallet returned it', w.saved)
   ok(v.said === 'Settled.' && v.kind === 'good', 'the page says Settled', v)
   // RESULT-CARD1 (owner 2026-12-09): one card, its header the outcome, the details under it
-  ok(v.head === '✓ Settled' && !v.saidShown, 'the result card\'s header says "✓ Settled", and there is no separate banner', { head: v.head, banner: v.saidShown })
+  ok(/^✓ Settled (just now|\d+ s ago)$/.test(v.head) && !v.saidShown, 'the result card\'s header says "✓ Settled just now", and there is no separate banner', { head: v.head, banner: v.saidShown })
+  // NET-RATE1: the rate the trade got, against the quote (here the maker's price, so as quoted)
+  ok(v.receipt && v.receipt.rateLabel === 'Net rate' && /^1 \S+ = [\d.,]+ \S+ \((as quoted|[\d.]+% better than quoted)\)$/.test(v.receipt.rate), 'the receipt gives the net rate and how it compares with the quote', v.receipt && v.receipt.rate)
+  // SETTLED-AGO1: the header counts on while the page is in view
+  await page.waitForTimeout(6500)
+  const later = await page.evaluate(() => tbRcHead.textContent)
+  ok(/^✓ Settled \d+ s ago$/.test(later), 'a few seconds on, the header says how long ago it settled', later)
   const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
   ok(v.receipt && v.receipt.gave === `${amt(w.paid)} ${sym(w.order.bundle[0].asset)}` && v.receipt.got === `${amt(w.got)} ${sym(w.order.bundle[1].asset)}`, 'the receipt shows what the transaction moved, not the estimate', v.receipt)
   ok(v.receipt && v.receipt.withWhom === w.maker && v.receipt.link === 'https://hashscan.io/testnet/transaction/' + encodeURIComponent(w.tx.txid)
-    && v.receipt.txText === `See receipt ${w.tx.txid} · HashScan`
-    && v.receipt.kpay === 'https://kpay.uk/tx/testnet/' + w.tx.txid.replace('@', '-').replace(/\.(\d+)$/, '-$1'), 'with whom, and "See receipt <txid>": the id opens its kpay.uk receipt, HashScan beside it', v.receipt)
+    && v.receipt.txText === w.tx.txid && v.receipt.kpayLabel === 'Receipt' && v.receipt.kpayText === 'KPay'
+    && v.receipt.kpay === 'https://kpay.uk/tx/testnet/' + w.tx.txid.replace('@', '-').replace(/\.(\d+)$/, '-$1'), 'with whom; "Receipt: KPay" opens the kpay.uk receipt, and the transaction id under it opens HashScan (RECEIPT-ROW1)', v.receipt)
   // KEA-ORDERS1 (owner 2026-12-09, visibility): the receipt names the published deal the other side signs under
   await page.waitForFunction(() => !document.getElementById('tbRcDeal').hidden, null, { timeout: 10000 }).catch(() => {})
   v = await ui(page)

@@ -28,6 +28,10 @@
  *
  * The first half is pure maths (no DOM), exported for qa/trade/trade-box.test.mjs. The browser flow
  * is driven end to end, with a stand-in socket and wallet, by qa/board/tradebox.mjs.
+ *
+ * BRAND-NOTE (owner 2026-12-09): this two-party order view may be branded as something other than
+ * Katomia and branched off later; the header and naming may change. Nothing to do yet; keep it in mind
+ * while tweaking, and keep this view's code self-contained so it can move.
  */
 (function(root){
   "use strict"
@@ -269,6 +273,21 @@
     return out
   }
 
+  // NET-RATE1 (owner 2026-12-09): the rate the trade actually got, and how it compares with the quote the
+  // person saw ("You get, at least": the order's own minimum). The order cannot fill worse, so it reads
+  // "as quoted" or "N% better than quoted"; a worse figure is said plainly all the same, never hidden.
+  function netRate(gaveRaw, gotRaw, payDecimals, getDecimals, quotedPayRaw, quotedWantRaw){
+    const gave = toDisplay(gaveRaw, payDecimals), got = toDisplay(gotRaw, getDecimals)
+    if(!(gave > 0) || !(got > 0)) return null
+    const rate = got / gave
+    const quoted = quotedPayRaw > 0 && quotedWantRaw > 0 ? toDisplay(quotedWantRaw, getDecimals) / toDisplay(quotedPayRaw, payDecimals) : 0
+    if(!(quoted > 0)) return { rate, vs: "" }
+    const pct = (rate / quoted - 1) * 100
+    const vs = Math.abs(pct) < 0.05 ? "as quoted"
+      : pct > 0 ? pct.toFixed(1) + "% better than quoted" : (-pct).toFixed(1) + "% worse than quoted"
+    return { rate, vs }
+  }
+
   // TX-TIMING1 (owner 2026-12-09, KIX klab-2 #2278): "Consensus reached in 1.2 s", from the pool's own clock:
   // when it handed the transaction to the network to when the network's receipt came back. Nothing when that
   // is unknown, or 10 s or more (the owner's call: real trades take about a second).
@@ -278,7 +297,7 @@
     return "Consensus reached in " + (ms / 1000).toFixed(1) + " s"
   }
 
-  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -546,15 +565,28 @@
     renderReceipt()
   }
 
+  // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it.
+  // SETTLED-AGO1 (owner 2026-12-09): and how long ago, so coming back from the wallet app it is plain whether
+  // this is the trade just made: "just now", then seconds, then minutes (ago(), as the page says elsewhere).
+  function renderHead(){
+    const r = S.receipt
+    if(!r) return
+    const head = $("tbRcHead"), said = String(S.said || ""), good = S.saidKind === "good"
+    const when = r.settledAt ? ago(r.settledAt) : ""
+    const text = (good ? "✓ " : "") + said.replace(/\.$/, "") + (when ? (good ? " " : " · ") + when : "")
+    if(head.textContent !== text) head.textContent = text
+    head.dataset.kind = S.saidKind || ""
+    head.dataset.said = said
+  }
+
   function renderReceipt(){
     const box = $("tbReceipt"), r = S.receipt
     show(box, !!r)
     if(!r) return
-    // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it
-    const head = $("tbRcHead"), said = String(S.said || "")
-    head.textContent = (S.saidKind === "good" ? "✓ " : "") + said.replace(/\.$/, "")
-    head.dataset.kind = S.saidKind || ""
-    head.dataset.said = said
+    renderHead()
+    const rt = $("tbRcRate")   // NET-RATE1
+    rt.textContent = r.rate || ""
+    show(rt, !!r.rate); show($("tbRcRateT"), !!r.rate)
     $("tbRcGave").textContent = r.gave
     $("tbRcGot").textContent = r.got
     $("tbRcWith").textContent = r.withWhom
@@ -574,9 +606,10 @@
     const ct = $("tbRcTime")   // TX-TIMING1
     ct.textContent = r.consensus || ""
     show(ct, !!r.consensus)
-    // "See receipt <txid> · HashScan": the id opens its kpay.uk receipt, HashScan beside it. Only our own
-    // links (kpay.uk, hashscan.io), written as text.
-    const tx = $("tbRcTx")
+    // RECEIPT-ROW1 (owner 2026-12-09): a "Receipt" row whose link is the word KPay (kpay.uk), and under it the
+    // transaction id itself, linked to HashScan: both links, nothing said twice, and the id stays on screen
+    // for anyone recording it. Only our own links (kpay.uk, hashscan.io), written as text.
+    const tx = $("tbRcTx"), kp = $("tbRcKpay")
     const txs = (r.txs || []).filter(t => /^https:\/\/hashscan\.io\//.test(t.link))
     const link = (href, text, title) => {
       const l = document.createElement("a")
@@ -584,16 +617,19 @@
       return l
     }
     while(tx.firstChild) tx.removeChild(tx.firstChild)
+    while(kp.firstChild) kp.removeChild(kp.firstChild)
+    let kpays = 0
     txs.forEach((t, i) => {
       if(i) tx.appendChild(document.createElement("br"))
-      tx.appendChild(document.createTextNode("See receipt "))
-      const ok = /^https:\/\/kpay\.uk\/tx\//.test(t.kpay || "")
-      if(ok){ const a = link(t.kpay, t.txid, "The receipt on kpay.uk"); a.className = "tb-id"; tx.appendChild(a) }
-      else { const s = document.createElement("span"); s.className = "tb-id"; s.textContent = t.txid; tx.appendChild(s) }
-      tx.appendChild(document.createTextNode(" · "))
-      tx.appendChild(link(t.link, "HashScan", "The transaction on HashScan"))
+      const a = link(t.link, t.txid, "The transaction on HashScan"); a.className = "tb-id"
+      tx.appendChild(a)
+      if(/^https:\/\/kpay\.uk\/tx\//.test(t.kpay || "")){
+        if(kpays++) kp.appendChild(document.createTextNode(" · "))
+        kp.appendChild(link(t.kpay, txs.length > 1 ? "KPay " + (i + 1) : "KPay", "The receipt on kpay.uk"))
+      }
     })
     show(tx, txs.length > 0)
+    show(kp, kpays > 0); show($("tbRcKpayT"), kpays > 0)
   }
 
   // TX-TIMING1: the pool's timing for a settled transaction; its receipt may take a moment to be readable
@@ -947,7 +983,12 @@
         const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
         for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
       }
+      const nr = netRate(gave, got, mp.decimals, mg.decimals, o.payRaw, o.wantRaw)   // NET-RATE1: o is the order sent
+      // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
+      const settledAt = Math.max(0, ...good.map(r => Number(r.ok && r.ok.settledAt) || 0)) || Date.now()
       S.receipt = {
+        settledAt,
+        rate: nr ? "1 " + mp.symbol + " = " + fmtRate(nr.rate) + " " + mg.symbol + (nr.vs ? " (" + nr.vs + ")" : "") : "",
         gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
         withWhom: [...others].join(", "),
         link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid),
@@ -1006,6 +1047,9 @@
     if(typeof root.loadNerdMode === "function") root.loadNerdMode()   // the saved nerd mode (katomia-profile.js), for nerd-only bits
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") tick() })
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
+    // SETTLED-AGO1: the result's "N s ago" counts while the page is in view; coming back to it updates at once
+    setInterval(() => { if(S.receipt && document.visibilityState === "visible") renderHead() }, 1000)
+    document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") renderHead() })
     status("Reading the book…", "info")
     tick()
   }
