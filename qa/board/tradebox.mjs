@@ -95,7 +95,7 @@ function world(scenario) {
       // a fill at the maker's price for the whole of the taker's give: the maker's bundle scaled, truncated
       const pay = -give.amount, get = Math.trunc(-best.g.amount * pay / best.wnt.amount)
       const secs = Math.floor(Date.now() / 1000)
-      w.tx = { txid: `${ME}@${secs}.000000001`, pch: 'c0ffee'.repeat(10) + 'c0ff', createdAt: Date.now(), validDurationSeconds: 60, lifecycle: { status: 'pending', isFinalStatus: false },
+      w.tx = { txid: `${ME}@${secs}.000000001`, pch: 'c0ffee'.repeat(10) + 'c0ff', createdAt: Date.now(), validDurationSeconds: scenario === 'shortwindow' ? 6 : 60, lifecycle: { status: 'pending', isFinalStatus: false },
         pchbasis: { network: 'testnet', type: 'TransferTransaction', transfers: { hbarTransfers: [], nftTransfers: [], tokenTransfers: [
           { accountId: ME, tokenId: give.asset, amount: -pay }, { accountId: best.g.accountId, tokenId: give.asset, amount: pay },
           { accountId: best.g.accountId, tokenId: want.asset, amount: -get }, { accountId: ME, tokenId: want.asset, amount: get }] } },
@@ -155,8 +155,8 @@ const BASE = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 
 // the stand-in wallet: records what it is asked, signs unless told to refuse
-const walletStub = ({ connected, refuse }) => {
-  const st = window.__wc = { calls: [], accounts: connected ? ['0.0.4242'] : [], net: 'mainnet', refuse }
+const walletStub = ({ connected, refuse, hang }) => {
+  const st = window.__wc = { calls: [], accounts: connected ? ['0.0.4242'] : [], net: 'mainnet', refuse, hang }
   const real = {
     ensureNetwork: async n => { if (n) st.net = n; return st.net },
     getAccounts: async () => st.accounts.slice(), getAccount: async () => st.accounts[st.accounts.length - 1] || null,
@@ -166,6 +166,7 @@ const walletStub = ({ connected, refuse }) => {
     signTx: async ({ accountId, transactionBytes }) => {
       st.calls.push('signTx ' + accountId + ' ' + Array.from(transactionBytes).map(b => b.toString(16).padStart(2, '0')).join(''))
       if (st.refuse) throw new Error('User rejected')
+      if (st.hang) return new Promise(() => {})   // a wallet on the wrong account or network: never answers (B160)
       return { signedTransactionHex: 'beef' + Array.from(transactionBytes).map(b => b.toString(16).padStart(2, '0')).join('') }
     }
   }
@@ -280,6 +281,21 @@ console.log('4. the wallet refuses')
   const v = await ui(page)
   ok(/did not sign, so nothing moved/.test(v.said), 'it says the wallet did not sign and nothing moved', v.said)
   ok(v.wc.some(c => c.startsWith('signTx')) && w.saved.length === 0 && !v.receipt, 'the wallet was asked, and no signature was handed in')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+console.log('4b. the wallet never answers, and the signing window closes (SIGN-WINDOW1)')
+{
+  const { page, ctx, errs, w } = await open('shortwindow', { connected: true, hang: true })
+  await label(page, /^Trade now$/)
+  await page.click('#tbCta'); await label(page, /^Check your wallet$/, 30000)
+  const hint = await page.evaluate(() => tbHint.textContent)
+  ok(/ \d+ s left\.$/.test(hint), 'while the wallet is asked, it shows the seconds left to sign', hint)
+  await label(page, /^Try again$/, 15000)
+  const v = await ui(page)
+  ok(v.said === 'The signing window closed before your wallet signed. Nothing moved.', 'when the window closes it stops waiting and says nothing moved', v.said)
+  ok(v.wc.some(c => c.startsWith('signTx')) && w.saved.length === 0 && !v.receipt, 'the wallet was asked, and nothing was handed in')
+  ok(!v.inputOff && !v.off, 'the box is ready to try again')
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }

@@ -307,6 +307,7 @@
     said: "", saidKind: "", receipt: null
   }
   const BUSY = new Set(["wallet", "seat", "order", "sign", "settle"])
+  const CLOSED = Symbol("the signing window closed")   // SIGN-WINDOW1
 
   // token details. HBAR is fixed; the rest come from the backend's cached mirror read. Names on
   // Hedera are not unique, so the page always shows the id beside the symbol.
@@ -496,6 +497,13 @@
     $("tbBal").textContent = have == null ? "" : "has " + fmtAmount(have, mp.decimals) + " " + mp.symbol
   }
 
+  // SIGN-WINDOW1 (owner, B160): while the wallet is asked, the seconds left before the matched
+  // transaction's window closes; after that nothing can settle, so the page stops waiting.
+  function signText(){
+    const left = S.signEnd ? Math.max(0, Math.ceil((S.signEnd - Date.now()) / 1000)) : null
+    return "Matched. Sign the transaction in your wallet; nothing moves until you do." + (left != null ? " " + left + " s left." : "")
+  }
+
   // one button, whose label is the next step (Order Book Field Guide). It is never left looking
   // pressable when a press would do nothing, and never shows a step that is not really happening.
   function renderCta(mp, payRaw, q){
@@ -505,7 +513,7 @@
     if(S.phase === "wallet"){ label = "Opening your wallet…"; on = false; text = "Approve the connection in your wallet." }
     else if(S.phase === "seat"){ label = "Taking a seat…"; on = false; text = "Adding " + (S.account || "your account") + " to this circle." }
     else if(S.phase === "order"){ label = "Placing your order…"; on = false; text = "Waiting for the book to match it." }
-    else if(S.phase === "sign"){ label = "Check your wallet"; on = false; text = "Matched. Sign the transaction in your wallet; nothing moves until you do." }
+    else if(S.phase === "sign"){ label = "Check your wallet"; on = false; text = signText() }
     else if(S.phase === "settle"){ label = "Signed. Settling…"; on = false; text = "Waiting for the other side's signature and the network." }
     else if(!root.WC){ label = "Wallet not available"; on = false; text = "The wallet connector did not load on this page. Reload, or trade from the full order book." }
     else if(!S.account){ label = "Connect wallet"; text = "Looking needs no wallet. Connect one to trade." }
@@ -841,8 +849,8 @@
       while(step && step.tx){
         const tx = step.tx
         handled.add(tx.txid)
-        S.phase = "sign"; render()
         const end = txWindowEnd(tx)
+        S.signEnd = end; S.phase = "sign"; render()
         if(end && Date.now() > end) return stop("The signing window closed before your wallet was asked. Nothing moved.")
         let bytes = hexToBytes(tx.txhex)
         if(!bytes){
@@ -851,9 +859,20 @@
           bytes = hexToBytes((j && j.result && j.result.hex2) || (j && j.hex2))
         }
         if(!bytes) return stop("Could not read the matched transaction, so there was nothing to sign. Nothing moved.", "error")
-        let signedHex
-        try { ({ signedTransactionHex: signedHex } = await root.WC.signTx({ accountId: acct, transactionBytes: bytes })) }
+        // SIGN-WINDOW1: wait for the wallet only until the window closes. A wallet on the wrong account or
+        // network may never answer (B160); a signature that comes later is never handed in.
+        let signedHex, closed = false, timer = null
+        const tick = end ? setInterval(() => { if(S.phase === "sign") $("tbHint").textContent = signText() }, 1000) : null
+        try {
+          const ask = root.WC.signTx({ accountId: acct, transactionBytes: bytes })
+          const closes = end ? new Promise(res => { timer = setTimeout(() => res(CLOSED), Math.max(0, end - Date.now())) }) : null
+          const got = closes ? await Promise.race([ask, closes]) : await ask
+          if(got === CLOSED){ closed = true; ask.catch(() => {}) }
+          else ({ signedTransactionHex: signedHex } = got)
+        }
         catch(_){ return stop(signed ? "The wallet did not sign the second part. The first part may still settle; check the full order book." : "The wallet did not sign, so nothing moved. The matched offer goes back on the book when its window closes.") }
+        finally { if(tick) clearInterval(tick); if(timer) clearTimeout(timer); S.signEnd = null }
+        if(closed) return stop(signed ? "The signing window for the second part closed before your wallet signed. The first part may still settle; check the full order book." : "The signing window closed before your wallet signed. Nothing moved.")
         const out = hexToBytes(signedHex)
         if(!out) return stop("The wallet returned nothing to send. Nothing moved.", "error")
         if(end && Date.now() > end) return stop("The signing window closed while your wallet was open. Nothing moved.")
