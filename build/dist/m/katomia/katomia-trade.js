@@ -292,6 +292,26 @@
     return s
   }
 
+  // VIS-ORDERS1 (owner 2026-12-09): the orders from these accounts still resting on this book, newest first. From the
+  // public view of the book (no socket): an order is one account's lines; a fully settled or expired one is not open.
+  function myOpenOrders(game, accounts, now){
+    const mine = new Set((accounts || []).map(String)), out = []
+    if(!mine.size || !game) return out
+    for(const p of Object.values(game.players || {})) for(const [id, o] of Object.entries((p && p.orders) || {})){
+      const b = (o && o.bundle) || []
+      const acct = b.length ? String(b[0].accountId) : ""
+      if(!b.length || !b.every(l => String(l.accountId) === acct) || !mine.has(acct)) continue
+      if(o.expiresAt && Number(o.expiresAt) <= now) continue
+      const filled = (o.settled || []).reduce((s, x) => s + ((Number(x.numerator) / Number(x.denominator)) || 0), 0)
+      if(filled >= 1 - 1e-9) continue
+      const give = b.find(l => Number(l.amount) < 0), want = b.find(l => Number(l.amount) > 0)
+      if(!give || !want) continue
+      out.push({ orderId: String(id), account: acct, tif: String(o.timeInForce || "GTC"), filled,
+        give: { asset: String(give.asset), raw: -Number(give.amount) }, want: { asset: String(want.asset), raw: Number(want.amount) } })
+    }
+    return out.sort((a, b) => Number(b.orderId) - Number(a.orderId))
+  }
+
   // SETTLED-AGO2 (owner 2026-12-09: "the ticking of seconds is distracting"): three plain bands, only to say the
   // result is recent. Under 10 s "just now", under a minute "moments ago", after that nothing: plain "Settled".
   function settledWhen(settledAt, now){
@@ -324,7 +344,7 @@
     return "Consensus reached in " + (ms / 1000).toFixed(1) + " s"
   }
 
-  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, deepLink, deepLinkAmount, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, deepLink, deepLinkAmount, myOpenOrders, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -601,7 +621,34 @@
     out.dataset.kind = S.saidKind
     show(out, !!S.said && !BUSY.has(S.phase) && !S.receipt)   // RESULT-CARD1: with a receipt, the card's header says it
     renderReceipt()
+    renderMine()
   }
+
+  // VIS-ORDERS1: your open orders on this book, only while a wallet is connected. Text only, never markup.
+  function renderMine(){
+    const box = $("tbMine"), list = $("tbMineList"), head = $("tbMineH")
+    show(box, S.accounts.length > 0)
+    if(!S.accounts.length) return
+    const rows = myOpenOrders(S.game, S.accounts, Date.now())
+    const amt = (a) => { const m = S.meta[a.asset]; return m ? fmtAmount(a.raw, m.decimals) + " " + m.symbol : a.raw + " (" + a.asset + ")" }
+    head.textContent = rows.length ? "Your open orders on this book" : "Your open orders on this book: none"
+    const key = rows.map(r => r.orderId + ":" + r.filled.toFixed(4)).join(",")
+    if(list.dataset.key === key) return
+    list.dataset.key = key
+    while(list.firstChild) list.removeChild(list.firstChild)
+    for(const r of rows){
+      const li = document.createElement("li")
+      li.appendChild(document.createTextNode("Gives " + amt(r.give) + " · wants " + amt(r.want) + " · "))
+      const c = document.createElement("code"); c.textContent = r.tif; c.title = TIF_WORDS[r.tif] || r.tif; li.appendChild(c)
+      if(r.filled > 0) li.appendChild(document.createTextNode(" · " + Math.round(r.filled * 100) + "% filled"))
+      li.appendChild(document.createTextNode(" · " + r.account + " · "))
+      const a = document.createElement("a")
+      a.href = "/game/" + encodeURIComponent(S.id); a.textContent = "order " + r.orderId + " on the full order book"
+      li.appendChild(a)
+      list.appendChild(li)
+    }
+  }
+  const TIF_WORDS = { GTC: "Good till cancelled", GTD: "Good till date", IOC: "Immediate or cancel", FOK: "Fill or kill" }
 
   // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it.
   // SETTLED-AGO1/2 (owner 2026-12-09): and whether it is recent, so coming back from the wallet app it is plain

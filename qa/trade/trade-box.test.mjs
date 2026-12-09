@@ -268,6 +268,21 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(T.ago(now - 20000) === '20 s ago' && T.ago(now - 5 * 60000) === '5 min ago' && T.ago(now - 3 * 3600000) === '3 h ago', 'ago: seconds, then minutes, then hours')
 }
 
+// VIS-ORDERS1 (owner 2026-12-09): your orders still open on this book
+{
+  const now = 1_000_000
+  const line = (a, asset, amount) => ({ accountId: a, asset, amount })
+  const game = { players: {
+    p1: { orders: { 10: { bundle: [line('0.0.1', 'A', -100), line('0.0.1', 'B', 50)], timeInForce: 'GTC', settled: [{ numerator: 1, denominator: 2 }] },
+                    11: { bundle: [line('0.0.1', 'A', -100), line('0.0.1', 'B', 50)], timeInForce: 'IOC', settled: [{ numerator: 1, denominator: 1 }] },
+                    12: { bundle: [line('0.0.1', 'A', -100), line('0.0.1', 'B', 50)], timeInForce: 'GTD', expiresAt: now - 1 } } },
+    p2: { orders: { 20: { bundle: [line('0.0.2', 'B', -50), line('0.0.2', 'A', 100)], timeInForce: 'GTD', expiresAt: now + 1000 } } } } }
+  const mine = T.myOpenOrders(game, ['0.0.1'], now)
+  ok(mine.length === 1 && mine[0].orderId === '10' && mine[0].tif === 'GTC' && mine[0].filled === 0.5 && mine[0].give.raw === 100 && mine[0].want.raw === 50, 'open orders: mine, half filled, listed; settled and expired ones are not', JSON.stringify(mine))
+  ok(T.myOpenOrders(game, ['0.0.3'], now).length === 0 && T.myOpenOrders(game, [], now).length === 0 && T.myOpenOrders(null, ['0.0.1'], now).length === 0, 'open orders: someone else\'s, no accounts, or no book: none')
+  ok(T.myOpenOrders(game, ['0.0.1', '0.0.2'], now).map(o => o.orderId).join() === '20,10', 'open orders: several accounts, newest first')
+}
+
 // DEEPLINK1 (owner 2026-12-09): ?give=&amount= fill in the box, nothing more
 {
   eq(T.deepLink('?give=KGBP&amount=0.006'), { give: 'KGBP', amount: '0.006' }, 'deep link: give and amount are read')

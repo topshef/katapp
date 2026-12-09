@@ -112,6 +112,12 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-receipt a{ color:var(--tb-accent); }
   .tb-receipt .tb-rc-tx{ grid-column:1 / -1; font-size:13px; }
   .tb-receipt .tb-rc-tx .tb-id{ color:var(--tb-accent); }
+  .tb-mine{ font-size:13.5px; color:var(--tb-muted); }
+  .tb-mine-h{ font-weight:600; color:var(--tb-ink); }
+  .tb-mine-list{ list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .tb-mine-list li{ border:1px solid var(--tb-line); border-radius:8px; padding:6px 8px; overflow-wrap:anywhere; }
+  .tb-mine-list a{ color:var(--tb-accent); }
+  .tb-mine-list code{ font:12px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); }
   .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
   .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
   .tb-links a{ color:var(--tb-accent); }
@@ -228,6 +234,13 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dt id="tbRcKpayT" hidden>Receipt</dt><dd id="tbRcKpay" hidden></dd>
           <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
+        </div>
+
+        <!-- VIS-ORDERS1 (owner 2026-12-09, B165 "I can't even see where my order is"): any order from the connected
+             wallet's accounts still resting on this book, each linking to the full order book to cancel it -->
+        <div class="tb-mine" id="tbMine" hidden>
+          <div class="tb-mine-h" id="tbMineH">Your open orders on this book</div>
+          <ul class="tb-mine-list" id="tbMineList"></ul>
         </div>
       </div>
     </div>

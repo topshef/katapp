@@ -46,6 +46,8 @@ function freshGame() {
 function world(scenario) {
   const w = { scenario, game: freshGame(), http: [], ws: [], sockets: 0, saved: [], checks: [], route: null, seq: 0, myOrders: {}, pending: [], recent: [] }
   w.balances = { HBAR: 5_000_000_000, [KGBP]: 5_000_000, [KBRL]: 9_000_000 }
+  // VIS-ORDERS1: in 'mine', this account already has an order resting on the book (placed on the full order book)
+  if (scenario === 'mine') w.game.players.p77 = { id: 'p77', name: 'me elsewhere', orders: { 999001: { bundle: [{ accountId: ME, asset: KGBP, amount: -1000 }, { accountId: ME, asset: KBRL, amount: 7400 }], timeInForce: 'GTC', expiresAt: null, issuedAt: Date.now() - 5000, settled: [{ numerator: 1, denominator: 4 }] }, 999000: { bundle: [{ accountId: ME, asset: KGBP, amount: -500 }, { accountId: ME, asset: KBRL, amount: 3700 }], timeInForce: 'IOC', settled: [{ numerator: 1, denominator: 1 }] } } }
   w.state = () => ({
     players: { ...w.game.players, p9: { id: 'p9', name: 'anon', orders: w.myOrders } },
     accounts: w.seated ? { ...w.game.accounts, ['p9:' + ME]: { id: 'p9:' + ME, accountId: ME, label: ME, playerId: 'p9', assets: w.balances, basket: [], mode: 'shop' } } : w.game.accounts,
@@ -373,6 +375,31 @@ console.log('7. a deep link fills in the box, and only that (DEEPLINK1)')
   v = await ui(page)
   ok(v.payAsset === before.payAsset && v.pay === before.pay, 'a link it cannot read leaves the box as it would be', { pay: v.pay, before: before.pay })
   ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+console.log('8. your open orders on this book (VIS-ORDERS1)')
+{
+  let { page, ctx } = await open('fill', { connected: true })
+  await label(page, /^Trade now$/)
+  await page.waitForTimeout(800)
+  let m = await page.evaluate(() => ({ shown: !tbMine.hidden, head: tbMineH.textContent, rows: tbMineList.children.length }))
+  ok(m.shown && m.head === 'Your open orders on this book: none' && m.rows === 0, 'with a wallet connected and nothing resting, it says none', m)
+  await ctx.close()
+  ;({ page, ctx } = await open('mine', { connected: true }))
+  const errs = []; page.on('pageerror', e => errs.push(e.message))
+  await label(page, /^Trade now$/)
+  await page.waitForTimeout(800)
+  m = await page.evaluate(() => ({ head: tbMineH.textContent, rows: [...tbMineList.children].map(li => li.textContent), href: (tbMineList.querySelector('a') || {}).href || '' }))
+  ok(m.head === 'Your open orders on this book' && m.rows.length === 1 && /^Gives 0\.001 \S+ · wants 0\.0074 \S+ · GTC · 25% filled · 0\.0\.4242 · order 999001 on the full order book$/.test(m.rows[0]), 'an order of yours resting on the book is listed: what it gives and wants, its type, how much is filled', m.rows)
+  ok(m.href.endsWith('/game/' + ID), 'and it links to the full order book, where it can be cancelled', m.href)
+  ok(!m.rows.some(r => /999000/.test(r)), 'a fully settled order is not listed as open', m.rows)
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+  ;({ page, ctx } = await open('mine', { connected: false }))
+  await label(page, /^Connect wallet$/)
+  m = await page.evaluate(() => ({ shown: !tbMine.hidden }))
+  ok(!m.shown, 'with no wallet connected the section is not shown', m)
   await ctx.close()
 }
 
