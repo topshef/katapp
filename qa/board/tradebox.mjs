@@ -75,9 +75,9 @@ function world(scenario) {
       w.checks.push(['the order is signed by the intent key in format 049f1b69 and the signature verifies', sigOk && o.intentSignature.spec === '049f1b69' && o.intentSignature.alg === 'Ed25519'])
       // 2. the shape: two lines, one account, give then want, whole numbers, fill now or drop, no minimum
       const [give, want] = o.bundle
-      w.checks.push(['the order is a two-line swap for the connected account, fill-now-or-drop, with no minimum',
+      w.checks.push(['the order is a two-line swap for the connected account, fill or kill (FOK, TRADE-FOK1), with no minimum',
         o.bundle.length === 2 && give.accountId === ME && want.accountId === ME && give.amount < 0 && want.amount > 0 && Number.isInteger(give.amount) && Number.isInteger(want.amount)
-        && JSON.stringify(Object.keys(give)) === '["accountId","asset","amount"]' && o.timeInForce === 'IOC' && o.minFill === null && o.expiresAt === null && o.matchConditions === null, o])
+        && JSON.stringify(Object.keys(give)) === '["accountId","asset","amount"]' && o.timeInForce === 'FOK' && o.minFill === null && o.expiresAt === null && o.matchConditions === null, o])
       // 3. the matcher's rule (katomiaMarket.js priceCrosses, on original amounts): the best maker on
       //    the other side must meet this order, or it could never fill
       const makers = Object.entries(w.game.players).flatMap(([pid, p]) => Object.entries(p.orders).map(([id, mo]) => ({ id, pid, mo })))
@@ -91,7 +91,7 @@ function world(scenario) {
       // the order rests for one state, as the backend broadcasts it before clearing
       w.myOrders = { 900: { ...o, createdAt: Date.now(), sigOk, sigSpec: o.intentSignature.spec } }
       w.push()
-      if (scenario === 'nofill') { setTimeout(() => { w.myOrders = {}; w.push() }, 300); return }   // IOC remainder dropped, no transaction
+      if (scenario === 'nofill') { setTimeout(() => { w.myOrders = {}; w.push() }, 300); return }   // an FOK it cannot fill in full is cancelled: no transaction
       // a fill at the maker's price for the whole of the taker's give: the maker's bundle scaled, truncated
       const pay = -give.amount, get = Math.trunc(-best.g.amount * pay / best.wnt.amount)
       const secs = Math.floor(Date.now() / 1000)

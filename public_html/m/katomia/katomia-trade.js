@@ -20,7 +20,8 @@
  *
  * TRADING STARTS ONLY AT A PRESS OF "Trade now"
  *   That press, and nothing before it, opens the game socket, seats the chosen wallet account, sends
- *   ONE order that fills now or is dropped (IOC), and asks the wallet to sign the matched
+ *   ONE order that fills in full now or is dropped (FOK, fill or kill; TRADE-FOK1, owner 2026-12-09: the
+ *   page's "Fills now or not at all" is FOK; it was IOC, which may fill part), and asks the wallet to sign the matched
  *   transaction. The messages are the ones the order-book page sends (game_join, game_addAccount,
  *   game_orderCreate; /future txRead and txSave), written out again here rather than shared, so
  *   game.php and its scripts stay untouched (DIRECTION.md §3a). katomia-tickets.js set that precedent.
@@ -921,15 +922,17 @@
       catch(_){ return stop("Your wallet is not connected as " + acct + " on " + net + ". Nothing was placed.") }
       const clientOrderId = crypto.randomUUID(), issuedAt = Date.now()
       const kp = await root.getOrCreatePlayerKeypair()   // katomia-core.js: this browser's intent key (it cannot be copied out)
-      const payload = sigPayload({ gameId: S.id, network: net, clientOrderId, issuedAt, bundleHash: await sha256Hex(JSON.stringify(o.bundle)), timeInForce: "IOC", minFill: null })
+      const payload = sigPayload({ gameId: S.id, network: net, clientOrderId, issuedAt, bundleHash: await sha256Hex(JSON.stringify(o.bundle)), timeInForce: "FOK", minFill: null })
       const intentSignature = await root.signOrder(payload, kp.privateKey, kp.publicKeyJwk)
-      // minFill null: no minimum, so several small makers can each fill a part. expiresAt null: an IOC never rests.
-      wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: "IOC", expiresAt: null,
+      // TRADE-FOK1: FOK, the whole amount now at the order's minimum or better, or nothing (the backend's
+      // katomiaMarket step 3 cancels an FOK it cannot fill in full; IOC-REST1 cancels one whose transaction
+      // fails). minFill null: several makers may share the fill. expiresAt null: an FOK never rests.
+      wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: "FOK", expiresAt: null,
         clientOrderId, issuedAt, matchConditions: null, intentSignature, orderType: "simple-ft" } })
       placed = true
       const sentAt = Date.now()
 
-      // 3. matched? The backend builds the transaction BEFORE it drops an IOC's unfilled part, so
+      // 3. matched? The backend cancels an FOK it cannot fill in full and builds no transaction, so
       //    "my order is gone and no transaction names it" means nothing filled. Normally the order
       //    is seen resting for one state first; if that state never reaches this page, eight quiet
       //    seconds with fresh states and no transaction say the same thing.

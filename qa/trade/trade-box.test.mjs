@@ -177,8 +177,8 @@ const meets = (o, maker) => BigInt(-o.bundle[0].amount) * BigInt(maker.give.orig
 }
 // the signature: these fields, this order, this id
 eq(crypto.createHash('sha256').update(JSON.stringify(T.SIG_FIELDS)).digest('hex').slice(0, 8), T.SIG_SPEC, 'the format id is the hash of the field list (049f1b69, the live order-book format)')
-eq(JSON.stringify(T.sigPayload({ minFill: null, timeInForce: 'IOC', bundleHash: 'h', issuedAt: 5, clientOrderId: 'c', network: 'testnet', gameId: 'g', extra: 1 })),
-  '{"specVersion":"049f1b69","gameId":"g","network":"testnet","clientOrderId":"c","issuedAt":5,"bundleHash":"h","timeInForce":"IOC","minFill":null}', 'what is signed: exactly these fields in exactly this order, nothing extra')
+eq(JSON.stringify(T.sigPayload({ minFill: null, timeInForce: 'FOK', bundleHash: 'h', issuedAt: 5, clientOrderId: 'c', network: 'testnet', gameId: 'g', extra: 1 })),
+  '{"specVersion":"049f1b69","gameId":"g","network":"testnet","clientOrderId":"c","issuedAt":5,"bundleHash":"h","timeInForce":"FOK","minFill":null}', 'what is signed: exactly these fields in exactly this order, nothing extra')
 ok(JSON.stringify(T.sigPayload({ gameId: 'g' })).includes('"minFill":null'), 'a missing minimum is signed as null, never dropped (the backend rebuilds it as null)')
 
 // following the order: a real settled trade of t-fx-brlgbp (GET /trades, 8 Dec 2026)
@@ -302,6 +302,9 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(/data-mode="basic"/.test(tag) && /data-kinds="default"/.test(tag) && /data-fullscreen="phone"/.test(tag), 'feedback: basic (no Advanced), the four chips, full screen on a phone', tag)
   ok(!/data-advanced="1"/.test(tag), 'feedback: Advanced is not switched back on')
 }
+
+// TRADE-FOK1 (owner 2026-12-09): the order Trade now sends is FOK, in what is signed and in what is sent
+ok((code.match(/timeInForce: "FOK"/g) || []).length === 2 && !/timeInForce: "IOC"/.test(code), 'Trade now sends FOK (fill or kill), signed and sent, never IOC')
 
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
