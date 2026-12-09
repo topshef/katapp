@@ -219,7 +219,10 @@ for (const word of ['game_orderCancel', 'game_orderFill', 'game_removeAccount', 
   ok(!code.includes(word), `the script never says ${word}`)
 const page = fs.readFileSync(path.join(root, 'public_html/m/katomia/trade.php'), 'utf8')
 ok(/id="tbCta" type="button" disabled/.test(page), 'the button starts switched off until the script knows what it would do')
-ok(/<span class="tb-limit" id="tbLimit" hidden><\/span>/.test(page) && page.indexOf('id="tbLimit"') > page.indexOf('You get, about') && page.indexOf('id="tbLimit"') < page.indexOf('class="tb-rate"'), 'the limit line sits inside the "You get, about" box and starts hidden')
+ok(/<span class="tb-limit" id="tbLimit" hidden><\/span>/.test(page) && page.indexOf('id="tbLimit"') > page.indexOf('You get, at least') && page.indexOf('id="tbLimit"') < page.indexOf('class="tb-rate"'), 'the limit line sits inside the "You get, at least" box and starts hidden')
+// AT-LEAST1 (owner 2026-12-09): no "about"; the amount shown is the order's own minimum
+ok(!/You get, about/.test(page), 'the page never says "You get, about"')
+ok(/\$\("tbGetAmt"\)\.textContent = lim && lim\.wantRaw > 0 \? fmtAmount\(lim\.wantRaw, mg\.decimals\)/.test(code), 'the amount under "You get, at least" is the minimum the order asks for (wantRaw), not the estimate')
 ok(!/tb-about|An estimate from the offers/.test(page), 'the old explanation at the foot of the page is gone')
 ok(/takerOrder\(S\.offers, S\.pay, S\.get, payRaw, S\.account \|\| ""\)/.test(code) && /takerOrder\(S\.offers, pay, get, typedRaw, acct\)/.test(code), 'the limit line and "Trade now" both come from takerOrder on the same book')
 for (const js of ['katomia-network.js', 'katomia-render-orders.js', 'katomia-modals.js', 'kpay-embed.js'])

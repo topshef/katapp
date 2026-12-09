@@ -164,13 +164,15 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
         <button class="tb-flip" id="tbFlip" type="button" aria-label="Swap what you give and what you get">⇅</button>
 
         <div class="tb-leg">
-          <span class="tb-lab">You get, about</span>
+          <!-- AT-LEAST1 (owner 2026-12-09: "about" reads like slippage): the amount is the order's own minimum, a hard
+               line it can only beat, never "about" -->
+          <span class="tb-lab">You get, at least</span>
           <div class="tb-row">
             <span class="tb-amt" id="tbGetAmt" aria-live="polite">–</span>
             <span class="tb-asset" id="tbGetAsset"></span>
           </div>
           <span class="tb-id" id="tbGetId"></span>
-          <!-- TRADE-BOX1 R2a: what "about" is bounded by, in the order's own terms (owner, Monty B140) -->
+          <!-- TRADE-BOX1 R2a: that minimum as a rate, in the order's own terms (owner, Monty B140) -->
           <span class="tb-limit" id="tbLimit" hidden></span>
         </div>
 

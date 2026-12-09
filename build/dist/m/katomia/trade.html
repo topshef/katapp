@@ -1315,13 +1315,15 @@ window.katomiaNet = (() => {
         <button class="tb-flip" id="tbFlip" type="button" aria-label="Swap what you give and what you get">⇅</button>
 
         <div class="tb-leg">
-          <span class="tb-lab">You get, about</span>
+          <!-- AT-LEAST1 (owner 2026-12-09: "about" reads like slippage): the amount is the order's own minimum, a hard
+               line it can only beat, never "about" -->
+          <span class="tb-lab">You get, at least</span>
           <div class="tb-row">
             <span class="tb-amt" id="tbGetAmt" aria-live="polite">–</span>
             <span class="tb-asset" id="tbGetAsset"></span>
           </div>
           <span class="tb-id" id="tbGetId"></span>
-          <!-- TRADE-BOX1 R2a: what "about" is bounded by, in the order's own terms (owner, Monty B140) -->
+          <!-- TRADE-BOX1 R2a: that minimum as a rate, in the order's own terms (owner, Monty B140) -->
           <span class="tb-limit" id="tbLimit" hidden></span>
         </div>
 
@@ -1400,7 +1402,7 @@ window.katomiaNet = (() => {
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1796836979"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-trade.js?v=1796838701"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="https://api.katomia.com/hapi/feedback-widget.js"
         data-product="katomia"
         data-screenshot="0"></script>

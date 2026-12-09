@@ -213,9 +213,13 @@ console.log('1. looking leaves no trace')
   const LIMIT = /^Never at a worse rate than 1 (\S+) = ([\d.,]+) (\S+)\. Anything that can't fill at that rate or better is dropped\.$/
   const num = s => Number(String(s).replace(/,/g, ''))
   const lim = await limitLine(), lm = LIMIT.exec(lim.text), hm = /^1 (\S+) = ([\d.,]+) (\S+)$/.exec(lim.rate)
-  ok(!lim.hidden && lm && hm && lm[1] === hm[1] && lm[3] === hm[3] && lm[1] === u.payAsset && lm[3] === u.getAsset, 'under "You get, about" the page names the worst rate the order would accept', lim)
+  ok(!lim.hidden && lm && hm && lm[1] === hm[1] && lm[3] === hm[3] && lm[1] === u.payAsset && lm[3] === u.getAsset, 'under "You get, at least" the page names the worst rate the order would accept', lim)
   ok(lm && hm && num(lm[2]) > 0 && num(lm[2]) <= num(hm[2]), 'and that rate is never better than the headline rate', lim)
   ok(!lim.about, 'the old explanation at the foot of the page is gone')
+  // AT-LEAST1 (owner 2026-12-09): "at least", and the amount is the line's own rate times what you give
+  const least = await page.evaluate(() => ({ label: document.querySelector('#tbGetAmt').closest('.tb-leg').querySelector('.tb-lab').textContent, amt: tbGetAmt.textContent, pay: tbPayAmt.value }))
+  ok(least.label === 'You get, at least', 'the box says "You get, at least", not "about"', least.label)
+  ok(lm && num(least.amt) > 0 && num(least.amt) <= num(least.pay) * num(lm[2]) * 1.001 + 1e-6, 'and the amount is no more than what you give at the worst rate the order accepts', { least, rate: lm && lm[2] })
   await page.fill('#tbPayAmt', '')
   ok((await limitLine()).hidden, 'with no amount typed there is no order, so the line is hidden')
 

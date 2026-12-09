@@ -443,11 +443,12 @@
     const payRaw = toRaw(input.value, mp.decimals)
     const q = quote(offers, S.pay, S.get, payRaw)
 
-    $("tbGetAmt").textContent = q.getRaw > 0 ? fmtAmount(q.getRaw, mg.decimals) : "–"
-    // What "about" is bounded by: the limit the order itself would carry. Worked out by the same
-    // takerOrder() that "Trade now" sends, from the same book, so the line cannot promise more than
-    // the order asks. Before a wallet is connected there is no account of mine to leave out.
+    // AT-LEAST1 (owner 2026-12-09): "You get, at least" shows the minimum the order itself asks for, worked out by
+    // the same takerOrder() that "Trade now" sends, from the same book, so the page cannot promise more than the
+    // order asks. The order fills at that or better, or not at all; with several makers it often gets more.
+    // Before a wallet is connected there is no account of mine to leave out.
     const lim = payRaw > 0 ? takerOrder(S.offers, S.pay, S.get, payRaw, S.account || "") : null
+    $("tbGetAmt").textContent = lim && lim.wantRaw > 0 ? fmtAmount(lim.wantRaw, mg.decimals) : "–"
     const limEl = $("tbLimit")
     if(lim){
       limEl.textContent = "Never at a worse rate than 1 " + mp.symbol + " = " + fmtRateFloor(limitRate(lim, mp.decimals, mg.decimals)) + " " + mg.symbol
