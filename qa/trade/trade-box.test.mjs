@@ -229,5 +229,26 @@ ok(!/alert\(|confirm\(|prompt\(/.test(code), 'no blocking popups')
 ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(code), 'names and symbols from the network are written as text, never as markup')
 ok(/Nothing was placed\./.test(code) && /nothing moved|Nothing moved/.test(code), 'every way out says whether anything was placed or moved')
 
+console.log('KEA-ORDERS1: which published order deal the other side signs under')
+{
+  const A = 'ab'.repeat(32), B = 'cd'.repeat(32), C = 'ef'.repeat(32), D = '12'.repeat(32)
+  const orderDeal = (acct, side = 'ACCOUNT') => ({ v: 2, name: 'Vanilla order deal', constants: { ACCOUNT: acct }, transaction: { type: 'TransferTransaction', side } })
+  const index = { deals: [
+    { dealId: A, role: 'order', network: 'testnet', name: 'buy' },
+    { dealId: B, role: 'order', network: 'mainnet', name: 'elsewhere' },
+    { dealId: C, role: 'sale', network: 'testnet', name: 'a shop' },
+    { dealId: D, role: 'order', network: 'testnet', name: 'no side' },
+  ] }
+  const bodies = { [A]: { dealId: A, deal: orderDeal('0.0.11804059') }, [B]: { dealId: B, deal: orderDeal('0.0.7') },
+    [C]: { dealId: C, deal: orderDeal('0.0.8') }, [D]: { dealId: D, deal: { v: 2, constants: { ACCOUNT: '0.0.9' }, transaction: {} } } }
+  const m = T.orderDealsByAccount(index, bodies, 'testnet')
+  ok(JSON.stringify(Object.keys(m)) === '["0.0.11804059"]' && m['0.0.11804059'].dealId === A, 'an order deal on this network is found by the account its side names, and nothing else is', JSON.stringify(m))
+  ok(Object.keys(T.orderDealsByAccount(index, { [A]: { dealId: B, deal: orderDeal('0.0.11804059') } }, 'testnet')).length === 0, 'a body that says it is another deal is not used')
+  ok(Object.keys(T.orderDealsByAccount(index, { [A]: { dealId: A, deal: orderDeal('<img src=x>') } }, 'testnet')).length === 0, 'an account that is not 0.0.N is not used')
+  ok(Object.keys(T.orderDealsByAccount(null, null, 'testnet')).length === 0 && Object.keys(T.orderDealsByAccount({ deals: [{ dealId: 'zz', role: 'order', network: 'testnet' }] }, {}, 'testnet')).length === 0, 'no catalogue, or a bad id, is simply nothing')
+  const page = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/m/katomia/trade.php'), 'utf8')
+  ok(/id="tbRcDealT" hidden/.test(page) && /id="tbRcDeal" hidden/.test(page), 'the receipt row for it is hidden until there is a deal to show')
+}
+
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

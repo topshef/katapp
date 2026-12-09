@@ -250,7 +250,26 @@
     return out
   }
 
-  const pure = { HBAR, isFungibleId, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  // KEA-ORDERS1 (owner 2026-12-09: visibility first): which published ORDER deal each account trades under.
+  // A deal catalogue (<site>/deals/index.json) lists deals; an order deal names its account in the constant
+  // its transaction's `side` points at. → { "0.0.x": { dealId, name } }. Only rows of the given network and
+  // role "order", only whole 64-hex ids, only an account that looks like one, and the first deal per account.
+  function orderDealsByAccount(index, bodies, network){
+    const out = {}
+    for(const row of (index && index.deals) || []){
+      const id = String((row && row.dealId) || "").toLowerCase()
+      if(!row || row.role !== "order" || row.network !== network || !/^[0-9a-f]{64}$/.test(id)) continue
+      const env = bodies && bodies[id], deal = env && env.deal
+      if(!deal || String(env.dealId || id).toLowerCase() !== id) continue
+      const side = deal.transaction && deal.transaction.side
+      const acct = typeof side === "string" && deal.constants ? deal.constants[side] : null
+      if(typeof acct !== "string" || !/^\d+\.\d+\.\d+$/.test(acct) || out[acct]) continue
+      out[acct] = { dealId: id, name: String(row.name || deal.name || "") }
+    }
+    return out
+  }
+
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -292,6 +311,26 @@
   // token details. HBAR is fixed; the rest come from the backend's cached mirror read. Names on
   // Hedera are not unique, so the page always shows the id beside the symbol.
   S.meta[HBAR] = { symbol: "ℏ", name: "HBAR", decimals: 8 }
+
+  // KEA-ORDERS1: the published order deals, read once from this site's catalogue (the /deals/ pages are
+  // the same on lab1 and labs). Never in the way of a trade: any failure is simply no line on the receipt.
+  let ORDER_DEALS = null
+  function loadOrderDeals(network){
+    if(ORDER_DEALS) return ORDER_DEALS
+    ORDER_DEALS = (async () => {
+      try {
+        const r = await fetch("/deals/index.json", { headers: { accept: "application/json" } })
+        if(!r.ok) return {}
+        const index = await r.json(), bodies = {}
+        const rows = ((index && index.deals) || []).filter(d => d && d.role === "order" && d.network === network && /^[0-9a-f]{64}$/.test(String(d.dealId || "")))
+        await Promise.all(rows.slice(0, 20).map(async d => {
+          try { const b = await fetch("/deals/" + d.dealId + ".json"); if(b.ok) bodies[d.dealId] = await b.json() } catch(_){}
+        }))
+        return orderDealsByAccount(index, bodies, network)
+      } catch(_){ return {} }
+    })()
+    return ORDER_DEALS
+  }
   async function loadMeta(asset, network){
     if(S.meta[asset]) return S.meta[asset]
     const key = "ktradeMeta:" + network + ":" + asset
@@ -493,6 +532,19 @@
     $("tbRcGave").textContent = r.gave
     $("tbRcGot").textContent = r.got
     $("tbRcWith").textContent = r.withWhom
+    // KEA-ORDERS1: the deal each other account signs under, when it is published; a link, written as text
+    const dd = $("tbRcDeal"), dt = $("tbRcDealT"), deals = r.deals || []
+    while(dd.firstChild) dd.removeChild(dd.firstChild)
+    deals.forEach((d, i) => {
+      if(i) dd.appendChild(document.createElement("br"))
+      dd.appendChild(document.createTextNode(d.account + " signs under "))
+      const l = document.createElement("a")
+      l.href = "/deal/?id=" + encodeURIComponent(d.dealId); l.target = "_blank"; l.rel = "noopener"
+      l.textContent = "deal " + d.dealId.slice(0, 8) + "…"
+      l.title = d.name || "the published deal"
+      dd.appendChild(l)
+    })
+    show(dt, deals.length > 0); show(dd, deals.length > 0)
     const a = $("tbRcLink")
     a.href = r.link
     show(a, /^https:\/\/hashscan\.io\//.test(r.link))
@@ -827,8 +879,16 @@
       S.receipt = {
         gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
         withWhom: [...others].join(", "),
-        link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid)
+        link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid),
+        deals: []
       }
+      // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
+      const receipt = S.receipt
+      loadOrderDeals(net).then(map => {
+        if(S.receipt !== receipt) return
+        receipt.deals = [...others].filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
+        if(receipt.deals.length) render()
+      })
       S.phase = "done"; S.typed = false
       say(good.length < results.length ? "Part of it settled; the rest did not." : "Settled.", "good")
       loadBalances(true)

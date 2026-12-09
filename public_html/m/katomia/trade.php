@@ -194,6 +194,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dt>You gave</dt><dd id="tbRcGave"></dd>
           <dt>You got</dt><dd id="tbRcGot"></dd>
           <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
+          <!-- KEA-ORDERS1: the published deal the other side signs under, when there is one -->
+          <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
           <a id="tbRcLink" href="#" target="_blank" rel="noopener" hidden>See the transaction on HashScan</a>
         </dl>
       </div>

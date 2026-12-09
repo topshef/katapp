@@ -127,6 +127,12 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); res.end(readFileSync(f)); return true }
   // the wallet bundle and its deep-link helper are replaced by the stand-in window.WC (below)
   if (/\/vendor\/walletconnect\/|kwc-deeplink\.js/.test(url.pathname)) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end('/* stand-in wallet in this test */') }
+  // KEA-ORDERS1: a stand-in deal catalogue with one order deal naming the maker's account. On the real site
+  // the /deals/ pages are handed through to the deal pages (router handThrough); here they are answered here.
+  const HOUSE_DEAL = 'ab'.repeat(32)
+  if (url.pathname === '/deals/index.json' && W) return json({ deals: [{ dealId: HOUSE_DEAL, role: 'order', network: 'testnet', name: 'Vanilla order deal (stand-in)', file: HOUSE_DEAL + '.json' }] })
+  if (url.pathname === '/deals/' + HOUSE_DEAL + '.json' && W) return json({ dealId: HOUSE_DEAL, role: 'order', network: 'testnet', v: 2,
+    deal: { v: 2, name: 'Vanilla order deal (stand-in)', network: 'testnet', constants: { ACCOUNT: W.maker || '0.0.0' }, transaction: { type: 'TransferTransaction', side: 'ACCOUNT' } } })
   const r = route(url)
   if (r && r.kind === 'alias') {
     const b = req.method === 'GET' ? '' : await body(req)
@@ -180,7 +186,8 @@ async function open(scenario, wallet) {
 }
 const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: tbSaid.hidden ? '' : tbSaid.textContent, kind: tbSaid.dataset.kind || '',
   acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
-  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcLink.hidden ? '' : tbRcLink.href },
+  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcLink.hidden ? '' : tbRcLink.href,
+    deal: tbRcDeal.hidden ? null : { text: tbRcDeal.textContent, href: (tbRcDeal.querySelector('a') || {}).href || '', label: tbRcDealT.hidden ? '' : tbRcDealT.textContent } },
   wc: window.__wc.calls.slice(), inputOff: tbPayAmt.disabled }))
 const label = (page, re, ms = 20000) => page.waitForFunction(s => new RegExp(s).test(document.getElementById('tbCta').textContent), re.source, { timeout: ms })
 const writes = w => w.http.filter(h => !h.startsWith('GET '))
@@ -238,6 +245,11 @@ console.log('1. looking leaves no trace')
   const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
   ok(v.receipt && v.receipt.gave === `${amt(w.paid)} ${sym(w.order.bundle[0].asset)}` && v.receipt.got === `${amt(w.got)} ${sym(w.order.bundle[1].asset)}`, 'the receipt shows what the transaction moved, not the estimate', v.receipt)
   ok(v.receipt && v.receipt.withWhom === w.maker && v.receipt.link === 'https://hashscan.io/testnet/transaction/' + encodeURIComponent(w.tx.txid), 'with whom, and a HashScan link to that transaction', v.receipt)
+  // KEA-ORDERS1 (owner 2026-12-09, visibility): the receipt names the published deal the other side signs under
+  await page.waitForFunction(() => !document.getElementById('tbRcDeal').hidden, null, { timeout: 10000 }).catch(() => {})
+  v = await ui(page)
+  ok(v.receipt && v.receipt.deal && v.receipt.deal.label === 'Their deal' && v.receipt.deal.text === `${w.maker} signs under deal abababab…`
+    && v.receipt.deal.href.endsWith('/deal/?id=' + 'ab'.repeat(32)), "and the published deal the other side signs under, linked to the deal page", v.receipt)
   ok(!v.inputOff && !v.off, 'the box is ready for another trade')
   await shot(page, 'settled')
   ok(errs.length === 0, 'no page errors', errs)
