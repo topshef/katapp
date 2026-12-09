@@ -196,7 +196,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
           <!-- KEA-ORDERS1: the published deal the other side signs under, when there is one -->
           <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
-          <a id="tbRcLink" href="#" target="_blank" rel="noopener" hidden>See the transaction on HashScan</a>
+          <!-- the transaction id itself, linked to HashScan (owner, Monty B160: "put the transaction ID there as a link") -->
+          <dt id="tbRcTxT" hidden>Transaction</dt><dd class="tb-id" id="tbRcTx" hidden></dd>
         </dl>
       </div>
     </div>

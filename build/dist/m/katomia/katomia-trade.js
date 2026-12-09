@@ -545,9 +545,18 @@
       dd.appendChild(l)
     })
     show(dt, deals.length > 0); show(dd, deals.length > 0)
-    const a = $("tbRcLink")
-    a.href = r.link
-    show(a, /^https:\/\/hashscan\.io\//.test(r.link))
+    // the transaction id itself is the link (only our own explorer's links), written as text
+    const tx = $("tbRcTx"), txT = $("tbRcTxT")
+    const txs = (r.txs || []).filter(t => /^https:\/\/hashscan\.io\//.test(t.link))
+    while(tx.firstChild) tx.removeChild(tx.firstChild)
+    txs.forEach((t, i) => {
+      if(i) tx.appendChild(document.createElement("br"))
+      const l = document.createElement("a")
+      l.href = t.link; l.target = "_blank"; l.rel = "noopener"; l.title = "See it on HashScan"
+      l.textContent = t.txid
+      tx.appendChild(l)
+    })
+    show(txT, txs.length > 0); show(tx, txs.length > 0)
   }
 
   function renderFresh(){
@@ -880,6 +889,8 @@
         gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
         withWhom: [...others].join(", "),
         link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid),
+        // every transaction that settled, so a receipt summed over two never shows only one of them
+        txs: good.map(r => ({ txid: r.txid, link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(r.txid) })),
         deals: []
       }
       // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
