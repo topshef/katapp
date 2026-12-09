@@ -256,9 +256,17 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
 <?php require_once($_SERVER['DOCUMENT_ROOT'] . "/vendor/walletconnect/kwcScriptTag.php"); ?>
 <script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
+     cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
+     Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips
+     question / problem / idea / comment ("default"), and the whole screen on a phone. The wallet line is
+     unchanged. Only this page; the other Katomia pages keep their settings. -->
 <script src="<?= htmlspecialchars($hapi_widget_src, ENT_QUOTES, 'UTF-8') ?>"
         data-product="katomia"
-        data-screenshot="0"></script>
+        data-mode="basic"
+        data-screenshot="0"
+        data-kinds="default"
+        data-fullscreen="phone"></script>
 <script src="<?= kasset('kfeedbits.js') ?>"></script>
 </body>
 </html>

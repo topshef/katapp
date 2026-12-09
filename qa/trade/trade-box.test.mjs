@@ -278,5 +278,13 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(/id="tbRcTime" hidden/.test(page), 'consensus: the line is hidden until there is a time to show')
 }
 
+// FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it
+{
+  const page = fs.readFileSync(path.join(here, '../../public_html/m/katomia/trade.php'), 'utf8')
+  const tag = (page.match(/<script src="<\?= htmlspecialchars\(\$hapi_widget_src[\s\S]*?<\/script>/) || [''])[0]
+  ok(/data-mode="basic"/.test(tag) && /data-kinds="default"/.test(tag) && /data-fullscreen="phone"/.test(tag), 'feedback: basic (no Advanced), the four chips, full screen on a phone', tag)
+  ok(!/data-advanced="1"/.test(tag), 'feedback: Advanced is not switched back on')
+}
+
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
