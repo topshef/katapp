@@ -268,6 +268,15 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(T.ago(now - 20000) === '20 s ago' && T.ago(now - 5 * 60000) === '5 min ago' && T.ago(now - 3 * 3600000) === '3 h ago', 'ago: seconds, then minutes, then hours')
 }
 
+// DEEPLINK1 (owner 2026-12-09): ?give=&amount= fill in the box, nothing more
+{
+  eq(T.deepLink('?give=KGBP&amount=0.006'), { give: 'KGBP', amount: '0.006' }, 'deep link: give and amount are read')
+  ok(T.deepLink('') === null && T.deepLink('?pair=a|b') === null, 'deep link: none given, none read')
+  ok(T.deepLink('?give=<script>&amount=1').give === '', 'deep link: a give that is not a symbol or id is dropped')
+  ok(T.deepLinkAmount('0.006', 6) === '0.006' && T.deepLinkAmount('12', 6) === '12', 'deep link: a plain amount is kept')
+  ok(['abc', '-1', '0', '1e5', '0.0000001', '', '1234567890123'].every(x => T.deepLinkAmount(x, 6) === ''), 'deep link: junk, zero, negative, exponents, too many places or absurd sizes are ignored')
+}
+
 // SETTLED-AGO2 (owner 2026-12-09): three plain bands, no counting
 {
   const t0 = 1_000_000

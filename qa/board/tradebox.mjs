@@ -175,14 +175,14 @@ const walletStub = ({ connected, refuse, hang }) => {
   window.WC = new Proxy(real, { get: (t, k) => k in t ? t[k] : (typeof k === 'string' ? async () => null : undefined) })
 }
 
-async function open(scenario, wallet) {
+async function open(scenario, wallet, qs = '') {
   W = world(scenario)
   const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
   const page = await ctx.newPage()
   const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
   await page.addInitScript(walletStub, wallet)
   await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))   // wss://<alias>/ws, never reaching the real one
-  await page.goto(`${BASE}/trade/${ID}`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${BASE}/trade/${ID}${qs}`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => !document.getElementById('tbForm').hidden && document.getElementById('tbCta').textContent, null, { timeout: 20000 })
   return { page, ctx, errs, w: W }
 }
@@ -348,6 +348,30 @@ console.log('6. more than the account holds')
   const v = await ui(page)
   ok(v.off && /less than this amount/.test(v.hint), 'the button is off and says the account holds less', v.hint)
   ok(w.sockets === 0 && w.ws.length === 0, 'and nothing was opened or sent')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+console.log('7. a deep link fills in the box, and only that (DEEPLINK1)')
+{
+  let { page, ctx } = await open('fill', { connected: false })
+  await label(page, /^Connect wallet$/)
+  const before = await ui(page)
+  await ctx.close()
+  ;({ page, ctx } = await open('fill', { connected: false }, `?give=${encodeURIComponent(before.getAsset)}&amount=0.003`))
+  const errs = []; page.on('pageerror', e => errs.push(e.message))
+  await label(page, /^Connect wallet$/)
+  await page.waitForTimeout(1500)
+  let v = await ui(page)
+  ok(v.payAsset === before.getAsset && v.getAsset === before.payAsset, 'give=<symbol> turns the box round to give that token', { before: [before.payAsset, before.getAsset], now: [v.payAsset, v.getAsset] })
+  ok(v.pay === '0.003', 'amount= fills in how much you give', v.pay)
+  ok(W.sockets === 0 && !v.wc.some(c => c.startsWith('signTx') || c === 'connect'), 'and nothing else: no socket, no wallet asked, nothing placed', { sockets: W.sockets, wc: v.wc })
+  await ctx.close()
+  ;({ page, ctx } = await open('fill', { connected: false }, '?give=NOPE&amount=abc'))
+  await label(page, /^Connect wallet$/)
+  await page.waitForTimeout(1500)
+  v = await ui(page)
+  ok(v.payAsset === before.payAsset && v.pay === before.pay, 'a link it cannot read leaves the box as it would be', { pay: v.pay, before: before.pay })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }

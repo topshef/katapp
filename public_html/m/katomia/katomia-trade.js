@@ -273,6 +273,24 @@
     return out
   }
 
+  // DEEPLINK1 (owner 2026-12-09, Monty B161): /trade/<circle>?give=<symbol or token id>&amount=<number> fills in
+  // what you give and how much, so a test can be handed over as one link. It only fills the form: nothing trades
+  // until "Trade now" is pressed. A malformed amount is ignored (the page's own opening amount stays).
+  function deepLink(search){
+    const q = new URLSearchParams(String(search || ""))
+    const give = String(q.get("give") || "").trim(), amount = String(q.get("amount") || "").trim()
+    if(!give && !amount) return null
+    return { give: /^[A-Za-z0-9.ℏ_-]{1,32}$/.test(give) ? give : "", amount }
+  }
+  // a plain positive decimal, no more places than the token has, nothing absurd; "" otherwise
+  function deepLinkAmount(text, decimals){
+    const s = String(text || "").trim()
+    if(!/^\d{1,12}(\.\d+)?$/.test(s)) return ""
+    const places = (s.split(".")[1] || "").length
+    if(places > (Number.isInteger(decimals) ? decimals : 0) || !(Number(s) > 0)) return ""
+    return s
+  }
+
   // SETTLED-AGO2 (owner 2026-12-09: "the ticking of seconds is distracting"): three plain bands, only to say the
   // result is recent. Under 10 s "just now", under a minute "moments ago", after that nothing: plain "Settled".
   function settledWhen(settledAt, now){
@@ -305,7 +323,7 @@
     return "Consensus reached in " + (ms / 1000).toFixed(1) + " s"
   }
 
-  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
+  const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, deepLink, deepLinkAmount, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
     SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
@@ -343,6 +361,7 @@
     said: "", saidKind: "", receipt: null
   }
   const BUSY = new Set(["wallet", "seat", "order", "sign", "settle"])
+  const LINK = deepLink(location.search)   // DEEPLINK1: applied once, when the page first shows the pair
   const CLOSED = Symbol("the signing window closed")   // SIGN-WINDOW1
 
   // token details. HBAR is fixed; the rest come from the backend's cached mirror read. Names on
@@ -448,6 +467,16 @@
       return
     }
     if(!S.pair){ status("Nobody has an offer resting here right now. Come back in a moment, or open the full order book.", "info"); return }
+
+    // DEEPLINK1: the link's direction and amount, once, as soon as both tokens' details are known
+    if(LINK && !LINK.done && S.meta[S.pay] && S.meta[S.get] && !BUSY.has(S.phase)){
+      LINK.done = true
+      const want = LINK.give.toLowerCase()
+      const is = a => !!want && (a.toLowerCase() === want || String(S.meta[a].symbol || "").toLowerCase() === want)
+      if(is(S.get) && !is(S.pay)){ const p = S.pay; S.pay = S.get; S.get = p }
+      const amt = deepLinkAmount(LINK.amount, S.meta[S.pay].decimals)
+      if(amt){ $("tbPayAmt").value = amt; S.typed = true }
+    }
 
     const mp = S.meta[S.pay], mg = S.meta[S.get]
     if(!mp || !mg){ status("Reading token details…", "info"); show($("tbForm"), false); return }
