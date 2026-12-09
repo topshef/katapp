@@ -545,18 +545,26 @@
       dd.appendChild(l)
     })
     show(dt, deals.length > 0); show(dd, deals.length > 0)
-    // the transaction id itself is the link (only our own explorer's links), written as text
-    const tx = $("tbRcTx"), txT = $("tbRcTxT")
+    // "See receipt <txid> · HashScan": the id opens its kpay.uk receipt, HashScan beside it. Only our own
+    // links (kpay.uk, hashscan.io), written as text.
+    const tx = $("tbRcTx")
     const txs = (r.txs || []).filter(t => /^https:\/\/hashscan\.io\//.test(t.link))
+    const link = (href, text, title) => {
+      const l = document.createElement("a")
+      l.href = href; l.target = "_blank"; l.rel = "noopener"; l.title = title; l.textContent = text
+      return l
+    }
     while(tx.firstChild) tx.removeChild(tx.firstChild)
     txs.forEach((t, i) => {
       if(i) tx.appendChild(document.createElement("br"))
-      const l = document.createElement("a")
-      l.href = t.link; l.target = "_blank"; l.rel = "noopener"; l.title = "See it on HashScan"
-      l.textContent = t.txid
-      tx.appendChild(l)
+      tx.appendChild(document.createTextNode("See receipt "))
+      const ok = /^https:\/\/kpay\.uk\/tx\//.test(t.kpay || "")
+      if(ok){ const a = link(t.kpay, t.txid, "The receipt on kpay.uk"); a.className = "tb-id"; tx.appendChild(a) }
+      else { const s = document.createElement("span"); s.className = "tb-id"; s.textContent = t.txid; tx.appendChild(s) }
+      tx.appendChild(document.createTextNode(" · "))
+      tx.appendChild(link(t.link, "HashScan", "The transaction on HashScan"))
     })
-    show(txT, txs.length > 0); show(tx, txs.length > 0)
+    show(tx, txs.length > 0)
   }
 
   function renderFresh(){
@@ -890,7 +898,9 @@
         withWhom: [...others].join(", "),
         link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid),
         // every transaction that settled, so a receipt summed over two never shows only one of them
-        txs: good.map(r => ({ txid: r.txid, link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(r.txid) })),
+        // KPAYLINK1: kpay.uk's receipt takes the hyphen form of the id (katomia-helpers.js kpayTxPath)
+        txs: good.map(r => ({ txid: r.txid, link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(r.txid),
+          kpay: (net === "mainnet" || net === "testnet") ? "https://kpay.uk/tx/" + net + "/" + kpayTxPath(r.txid) : "" })),
         deals: []
       }
       // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under

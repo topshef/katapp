@@ -100,7 +100,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-receipt{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
   .tb-receipt dt{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); padding-top:2px; }
   .tb-receipt dd{ margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-  .tb-receipt a{ grid-column:1 / -1; color:var(--tb-accent); }
+  .tb-receipt a{ color:var(--tb-accent); }
+  .tb-receipt .tb-rc-tx{ grid-column:1 / -1; font-size:13px; }
+  .tb-receipt .tb-rc-tx .tb-id{ color:var(--tb-accent); }
   .tb-soon{ font-size:12.5px; color:var(--tb-muted); text-align:center; margin:-4px 0 0; }
   .tb-links{ display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; }
   .tb-links a{ color:var(--tb-accent); }
@@ -196,8 +198,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
           <!-- KEA-ORDERS1: the published deal the other side signs under, when there is one -->
           <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
-          <!-- the transaction id itself, linked to HashScan (owner, Monty B160: "put the transaction ID there as a link") -->
-          <dt id="tbRcTxT" hidden>Transaction</dt><dd class="tb-id" id="tbRcTx" hidden></dd>
+          <!-- "See receipt <txid>": the id opens its kpay.uk receipt, with HashScan beside it (owner, B160 and 9 Dec:
+               "see receipt [txid] … link both kpay and hashscan") -->
+          <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
         </dl>
       </div>
     </div>

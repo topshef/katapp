@@ -186,7 +186,7 @@ async function open(scenario, wallet) {
 }
 const ui = page => page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, hint: tbHint.textContent, said: tbSaid.hidden ? '' : tbSaid.textContent, kind: tbSaid.dataset.kind || '',
   acct: tbAcctRow.hidden ? '' : tbAcct.value, bal: tbBal.textContent, pay: tbPayAmt.value, payAsset: tbPayAsset.textContent, getAsset: tbGetAsset.textContent,
-  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : (tbRcTx.querySelector('a') || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent, txLabel: tbRcTxT.hidden ? '' : tbRcTxT.textContent,
+  receipt: tbReceipt.hidden ? null : { gave: tbRcGave.textContent, got: tbRcGot.textContent, withWhom: tbRcWith.textContent, link: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => a.textContent === 'HashScan') || {}).href || '', kpay: tbRcTx.hidden ? '' : ([...tbRcTx.querySelectorAll('a')].find(a => /kpay\.uk/.test(a.href)) || {}).href || '', txText: tbRcTx.hidden ? '' : tbRcTx.textContent,
     deal: tbRcDeal.hidden ? null : { text: tbRcDeal.textContent, href: (tbRcDeal.querySelector('a') || {}).href || '', label: tbRcDealT.hidden ? '' : tbRcDealT.textContent } },
   wc: window.__wc.calls.slice(), inputOff: tbPayAmt.disabled }))
 const label = (page, re, ms = 20000) => page.waitForFunction(s => new RegExp(s).test(document.getElementById('tbCta').textContent), re.source, { timeout: ms })
@@ -245,7 +245,8 @@ console.log('1. looking leaves no trace')
   const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
   ok(v.receipt && v.receipt.gave === `${amt(w.paid)} ${sym(w.order.bundle[0].asset)}` && v.receipt.got === `${amt(w.got)} ${sym(w.order.bundle[1].asset)}`, 'the receipt shows what the transaction moved, not the estimate', v.receipt)
   ok(v.receipt && v.receipt.withWhom === w.maker && v.receipt.link === 'https://hashscan.io/testnet/transaction/' + encodeURIComponent(w.tx.txid)
-    && v.receipt.txLabel === 'Transaction' && v.receipt.txText === w.tx.txid, 'with whom, and the transaction id itself as the HashScan link', v.receipt)
+    && v.receipt.txText === `See receipt ${w.tx.txid} · HashScan`
+    && v.receipt.kpay === 'https://kpay.uk/tx/testnet/' + w.tx.txid.replace('@', '-').replace(/\.(\d+)$/, '-$1'), 'with whom, and "See receipt <txid>": the id opens its kpay.uk receipt, HashScan beside it', v.receipt)
   // KEA-ORDERS1 (owner 2026-12-09, visibility): the receipt names the published deal the other side signs under
   await page.waitForFunction(() => !document.getElementById('tbRcDeal').hidden, null, { timeout: 10000 }).catch(() => {})
   v = await ui(page)
