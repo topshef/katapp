@@ -220,6 +220,28 @@
     }
   }
 
+  // TRADE-OWNRATE1 (owner 2026-12-10, B174 9:42 "own rate, yes, one step at a time"; KIX klab-2 #7540): your own
+  // worst rate, typed as "1 <give> = R <get>". A plain positive number only ("7.4", "0.1353"); anything else is no
+  // rate, and the box uses its own, as with Advanced folded.
+  function parseRate(text){
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(String(text == null ? "" : text).trim())
+    if(!m) return null
+    const n = BigInt(m[1] + (m[2] || ""))
+    return n > 0n ? { n, k: (m[2] || "").length } : null
+  }
+  // the same order as takerOrder() (same give), wanting at least give × R. Whole numbers from the typed digits,
+  // rounded UP, so the order's own rate is never worse than the one typed. Still fill or kill: if the book cannot
+  // fill all of it at that rate or better, nothing fills and nothing rests.
+  function withOwnRate(order, rateText, payDecimals, getDecimals){
+    const r = parseRate(rateText)
+    if(!order || !r) return null
+    const num = BigInt(order.payRaw) * r.n * (10n ** BigInt(getDecimals))
+    const den = (10n ** BigInt(r.k)) * (10n ** BigInt(payDecimals))
+    const want = (num + den - 1n) / den
+    if(want <= 0n || want > BigInt(Number.MAX_SAFE_INTEGER)) return null
+    return { ...order, bundle: [order.bundle[0], { ...order.bundle[1], amount: Number(want) }], wantRaw: Number(want), ownRate: String(rateText).trim() }
+  }
+
   // following the order in the circle's state (the socket's game_state)
   function myOrderIn(state, playerId, clientOrderId){
     const orders = (state && state.players && state.players[playerId] && state.players[playerId].orders) || {}
@@ -345,7 +367,7 @@
   }
 
   const pure = { HBAR, isFungibleId, orderDealsByAccount, consensusText, netRate, ago, settledWhen, deepLink, deepLinkAmount, myOpenOrders, fillLegs, usedRatio, restingOffers, pairsIn, quote, toDisplay, toRaw, fmtAmount, fmtRate, fmtRateFloor, limitRate, roundDown1, plainNumber,
-    SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
+    SIG_FIELDS, SIG_SPEC, sigPayload, takerOrder, parseRate, withOwnRate, myOrderIn, myPending, settledTx, myLegs, txWindowEnd, hexToBytes }
   if(typeof module !== "undefined" && module.exports){ module.exports = pure; return }   // node: the test loads the maths only
   root.katomiaTrade = pure
 
@@ -524,14 +546,22 @@
     // the same takerOrder() that "Trade now" sends, from the same book, so the page cannot promise more than the
     // order asks. The order fills at that or better, or not at all; with several makers it often gets more.
     // Before a wallet is connected there is no account of mine to leave out.
-    const lim = payRaw > 0 ? takerOrder(S.offers, S.pay, S.get, payRaw, S.account || "") : null
+    const bookLim = payRaw > 0 ? takerOrder(S.offers, S.pay, S.get, payRaw, S.account || "") : null
+    // TRADE-OWNRATE1: with Advanced open and a rate typed, the amount and the line below follow your rate
+    const own = ownRateText()
+    const lim = own && bookLim ? withOwnRate(bookLim, own, mp.decimals, mg.decimals) : bookLim
     $("tbGetAmt").textContent = lim && lim.wantRaw > 0 ? fmtAmount(lim.wantRaw, mg.decimals) : "–"
     const limEl = $("tbLimit")
-    if(lim){
+    if(lim && lim.ownRate){
+      limEl.textContent = "Your rate: never worse than 1 " + mp.symbol + " = " + lim.ownRate + " " + mg.symbol
+        + ". If the book can't fill all of it at that rate or better, nothing fills."
+      show(limEl, true)
+    } else if(lim){
       limEl.textContent = "Never at a worse rate than 1 " + mp.symbol + " = " + fmtRateFloor(limitRate(lim, mp.decimals, mg.decimals)) + " " + mg.symbol
         + ". Anything that can't fill at that rate or better is dropped."
       show(limEl, true)
     } else show(limEl, false)
+    renderAdvanced(mp, mg, bookLim)
     if(q.best){
       const rate = toDisplay(q.best.give.raw, mg.decimals) / toDisplay(q.best.want.raw, mp.decimals)   // get per pay
       $("tbRate").textContent = "1 " + mp.symbol + " = " + fmtRate(rate) + " " + mg.symbol
@@ -655,6 +685,23 @@
   // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it.
   // SETTLED-AGO1/2 (owner 2026-12-09): and whether it is recent, so coming back from the wallet app it is plain
   // this is the trade just made: "Settled just now", "Settled moments ago", then plain "Settled" (settledWhen).
+  // TRADE-OWNRATE1: your rate counts only while Advanced is open and holds a plain number; folded, the box is as before
+  function ownRateText(){
+    const d = $("tbAdv"), v = String(($("tbAdvRate") || {}).value || "").trim()
+    return d && d.open && parseRate(v) ? v : ""
+  }
+  function renderAdvanced(mp, mg, bookLim){
+    const d = $("tbAdv")
+    if(!d) return
+    $("tbAdvPay").textContent = mp.symbol; $("tbAdvGet").textContent = mg.symbol
+    const input = $("tbAdvRate"), v = input.value.trim()
+    input.disabled = BUSY.has(S.phase)
+    input.placeholder = bookLim ? fmtRateFloor(limitRate(bookLim, mp.decimals, mg.decimals)) : ""
+    $("tbAdvNote").textContent = v && !parseRate(v)
+      ? "Type a plain number, like 7.4. Until then the book's rate above is used."
+      : "Empty: the book's rate. Fill or kill: all of it at your rate or better, or nothing. Nothing waits on the book."
+  }
+
   // RECEIPT-PERTX1 (owner 2026-12-10, KIX klab-2 #8534; B174 "one receipt per transaction … a card, you can X
   // close them"): one card per settled transaction, each with its own numbers, so every card matches one
   // transaction on HashScan. The page's own card (#tbReceipt, its ids kept) is the first; a trade that settled
@@ -995,8 +1042,12 @@
 
       // 2. the order, priced from the freshest book this page has
       S.phase = "order"; render()
-      const o = takerOrder(S.offers, pay, get, typedRaw, acct)
-      if(!o) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
+      const bookO = takerOrder(S.offers, pay, get, typedRaw, acct)
+      if(!bookO) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
+      // TRADE-OWNRATE1: with your rate, the same give, wanting at least give × your rate (fill or kill as ever)
+      const own = ownRateText()
+      const o = own ? withOwnRate(bookO, own, mp.decimals, mg.decimals) : bookO
+      if(!o) return stop("At your rate that amount asks for nothing, or too much to send. Nothing was placed.")
       if(!root.WC) return stop("The wallet connector is not available. Nothing was placed.")
       try { await root.WC.ensureNetwork(net); root.WC.setActiveAccount(acct) }
       catch(_){ return stop("Your wallet is not connected as " + acct + " on " + net + ". Nothing was placed.") }
@@ -1033,7 +1084,8 @@
         if(e.code === "refused") return stop("The circle refused the order: " + e.message + " Nothing moved.")
         return stop("This page lost sight of your order, so it cannot say if it matched. Nothing is signed, so nothing has moved; check the full order book.", "error")
       }
-      if(step.gone) return stop("Nothing filled: the offers moved before your order arrived. The numbers above are fresh; nothing moved.")
+      if(step.gone) return stop(o.ownRate ? "Nothing filled at your rate: the book can't fill all of it at " + o.ownRate + " or better. Nothing moved."
+        : "Nothing filled: the offers moved before your order arrived. The numbers above are fresh; nothing moved.")
 
       // 4. sign. One prompt per transaction; almost always there is exactly one.
       const txids = []
@@ -1169,9 +1221,12 @@
       r.closed = true
       render()
     })
-    $("tbFlip").addEventListener("click", () => { const p = S.pay; S.pay = S.get; S.get = p; S.typed = false; render() })
+    $("tbFlip").addEventListener("click", () => { const p = S.pay; S.pay = S.get; S.get = p; S.typed = false; $("tbAdvRate").value = ""; render() })
+    // TRADE-OWNRATE1: a rate typed for one direction means nothing the other way round, so a flip or a new pair clears it
+    $("tbAdvRate").addEventListener("input", () => render())
+    $("tbAdv").addEventListener("toggle", () => render())
     $("tbPair").addEventListener("change", e => {
-      S.pair = String(e.target.value).split("|"); S.pay = S.pair[0]; S.get = S.pair[1]; S.typed = false
+      S.pair = String(e.target.value).split("|"); S.pay = S.pair[0]; S.get = S.pair[1]; S.typed = false; $("tbAdvRate").value = ""
       const net = S.game && S.game.network
       Promise.all(S.pair.map(a => loadMeta(a, net))).then(render, () => status("Can't read those token details just now.", "warn"))
     })

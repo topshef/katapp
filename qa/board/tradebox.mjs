@@ -92,6 +92,8 @@ function world(scenario) {
       const meets = best && BigInt(-give.amount) * BigInt(-best.g.amount) >= BigInt(best.wnt.amount) * BigInt(want.amount)
       w.checks.push(['the best resting offer on the other side meets the order (the matcher would cross them)', !!meets])
       w.order = o
+      // TRADE-OWNRATE1: as the matcher does, a fill-or-kill order the book cannot meet is cancelled, with no transaction
+      if (!meets) { w.myOrders = { 900: { ...o, createdAt: Date.now() } }; w.push(); setTimeout(() => { w.myOrders = {}; w.push() }, 300); return }
       // the order rests for one state, as the backend broadcasts it before clearing
       w.myOrders = { 900: { ...o, createdAt: Date.now(), sigOk, sigSpec: o.intentSignature.spec } }
       w.push()
@@ -549,6 +551,53 @@ console.log('11. a create-order deep link opens the form filled in, and sends no
   b = await openBook('?pair=' + encodeURIComponent('KBRL/KGBP') + '&order=swap')
   ok(!b.f.open, 'an order that is neither buy nor sell opens nothing', b.f)
   await b.ctx.close()
+}
+
+console.log('12. your own worst rate, under Advanced (TRADE-OWNRATE1)')
+{
+  // owner 2026-12-10 (B174 9:42 "own rate, yes, one step at a time")
+  const adv = page => page.evaluate(() => ({ open: tbAdv.open, get: tbGetAmt.textContent, limit: tbLimit.textContent, ph: tbAdvRate.placeholder, note: tbAdvNote.textContent, pay: tbPayAmt.value }))
+  const numOf = s => Number(String(s).replace(/,/g, ''))
+  let { page, ctx, errs, w } = await open('fill', { connected: true })
+  await label(page, /^Trade now$/)
+  const before = await adv(page)
+  ok(!before.open, 'Advanced starts folded', before)
+  await page.click('#tbAdv summary')
+  let a = await adv(page)
+  ok(a.open && a.get === before.get && a.limit === before.limit && /^[\d.]+$/.test(a.ph), 'opened and left empty, nothing changes: same amount, same line; the field shows the book\'s rate as a hint', { before, a })
+  await page.fill('#tbAdvRate', '7,4')
+  a = await adv(page)
+  ok(a.get === before.get && /plain number/.test(a.note), 'a rate that is not a plain number is not used, and the note says how to write one', a)
+  // a better rate than the book can meet: nothing fills, and the wallet is never asked
+  const better = (numOf(a.ph) * 1.5).toFixed(4)
+  await page.fill('#tbAdvRate', better)
+  a = await adv(page)
+  ok(a.limit === `Your rate: never worse than 1 KGBP = ${better} KBRL. If the book can't fill all of it at that rate or better, nothing fills.` || a.limit === `Your rate: never worse than 1 KBRL = ${better} KGBP. If the book can't fill all of it at that rate or better, nothing fills.`, 'the line under the amount names your rate', a.limit)
+  ok(numOf(a.get) > numOf(before.get) * 1.4, 'and "You get, at least" follows it', { before: before.get, now: a.get })
+  await shot(page, 'ownrate')
+  await page.click('#tbCta'); await label(page, /^Try again$/, 30000)
+  let v = await ui(page)
+  const want = o => o && o.bundle[1].amount, give = o => o && -o.bundle[0].amount
+  const ceilAt = (g, r) => { const [i, f = ''] = r.split('.'); const n = BigInt(i + f), d = 10n ** BigInt(f.length); return Number((BigInt(g) * n + d - 1n) / d) }
+  ok(w.order && w.order.timeInForce === 'FOK' && want(w.order) === ceilAt(give(w.order), better), 'the order sent wants give × your rate, rounded up, and is still fill or kill', { order: w.order && w.order.bundle, better })
+  ok(/^Nothing filled at your rate: the book can't fill all of it at [\d.]+ or better\. Nothing moved\.$/.test(v.said) && !v.wc.some(c => c.startsWith('signTx')), 'the book could not meet it: the page says so, and the wallet was never asked', { said: v.said, wc: v.wc })
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+  // a little worse than the book: it trades, and the order asks exactly give × your rate
+  ;({ page, ctx, errs, w } = await open('fill', { connected: true }))
+  await label(page, /^Trade now$/)
+  await page.click('#tbAdv summary')
+  a = await adv(page)
+  const worse = (numOf(a.ph) * 0.95).toFixed(4)
+  await page.fill('#tbAdvRate', worse)
+  await page.click('#tbCta'); await label(page, /^Trade again$/, 30000)
+  v = await ui(page)
+  ok(want(w.order) === ceilAt(give(w.order), worse) && v.head === '✓ Settled just now', 'a rate a little worse than the book trades, and the order asked give × your rate', { order: w.order && w.order.bundle, worse, head: v.head })
+  await page.click('#tbFlip')
+  a = await adv(page)
+  ok(a.open && (await page.evaluate(() => tbAdvRate.value)) === '', 'flipping the direction clears your rate (it meant the other way round)', a)
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
 }
 
 await browser.close(); server.close()

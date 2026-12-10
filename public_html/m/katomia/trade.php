@@ -137,6 +137,13 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
   .tb-pair select{ font:inherit; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:4px 8px; min-width:0; max-width:100%; }
   .tb-limit{ font-size:12.5px; line-height:1.4; color:var(--tb-muted); margin-top:6px; }
+  /* TRADE-OWNRATE1 (owner 2026-12-10): a folded Advanced line; open, one field: your worst rate */
+  .tb-adv{ font-size:13.5px; color:var(--tb-muted); }
+  .tb-adv summary{ cursor:pointer; padding:4px 0; width:max-content; }
+  .tb-adv-body{ display:flex; flex-direction:column; gap:6px; padding:6px 0 2px; }
+  .tb-adv-row{ display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--tb-ink); }
+  .tb-adv-row input{ font:15px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:6px 8px; width:9em; min-width:0; }
+  .tb-adv-note{ font-size:12.5px; line-height:1.4; margin:0; }
   .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
   @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
 </style>
@@ -190,6 +197,17 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
           <!-- TRADE-BOX1 R2a: that minimum as a rate, in the order's own terms (owner, Monty B140) -->
           <span class="tb-limit" id="tbLimit" hidden></span>
         </div>
+
+        <!-- TRADE-OWNRATE1 (owner 2026-12-10, B174 9:42; KIX klab-2 #7540): your own worst rate. Folded, or left empty,
+             the box works exactly as without it. The order stays fill or kill: nothing ever waits on the book. -->
+        <details class="tb-adv" id="tbAdv">
+          <summary>Advanced</summary>
+          <div class="tb-adv-body">
+            <label for="tbAdvRate">Your worst rate</label>
+            <div class="tb-adv-row">1 <span id="tbAdvPay"></span> = <input id="tbAdvRate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"> <span id="tbAdvGet"></span></div>
+            <p class="tb-adv-note" id="tbAdvNote"></p>
+          </div>
+        </details>
 
         <div class="tb-rate">
           <b id="tbRate"></b>

@@ -324,5 +324,33 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
 // TRADE-FOK1 (owner 2026-12-09): the order Trade now sends is FOK, in what is signed and in what is sent
 ok((code.match(/timeInForce: "FOK"/g) || []).length === 2 && !/timeInForce: "IOC"/.test(code), 'Trade now sends FOK (fill or kill), signed and sent, never IOC')
 
+// TRADE-OWNRATE1 (owner 2026-12-10, B174 9:42; KIX klab-2 #7540): your own worst rate
+{
+  const P = s => T.parseRate(s)
+  ok(P('7.4') && P('7.4').n === 74n && P('7.4').k === 1 && P('0.1353') && P('0.1353').k === 4 && P(' 12 ') && P(' 12 ').n === 12n, 'own rate: a plain positive number reads as digits and places')
+  ok(['', '0', '0.000', '-1', '7,4', '7.4.1', '1e3', 'abc', '.5', '5.', null, undefined].every(s => P(s) === null), 'own rate: anything else (zero, negative, commas, exponents, words) is no rate')
+  const KG = '0.0.2335968', KB = '0.0.2340890'
+  const base = { bundle: [{ accountId: '0.0.4242', asset: KG, amount: -2000 }, { accountId: '0.0.4242', asset: KB, amount: 14700 }], payRaw: 2000, wantRaw: 14700, estimateRaw: 14800, makers: 1, worstOrderId: '5' }
+  const o = T.withOwnRate(base, '7.4', 6, 6)
+  ok(o && o.payRaw === 2000 && o.bundle[0] === base.bundle[0] && o.wantRaw === 14800 && o.bundle[1].amount === 14800 && o.ownRate === '7.4',
+    'own rate: the same give, wanting give × your rate (0.002 KGBP at 7.4 = 0.0148 KBRL)', o)
+  ok(o && JSON.stringify(Object.keys(o.bundle[1])) === '["accountId","asset","amount"]' && o.bundle[1].asset === KB && base.bundle[1].amount === 14700, 'own rate: the want line keeps its shape (the signature covers it) and the book order is left untouched')
+  const up = T.withOwnRate({ ...base, payRaw: 3, bundle: [{ ...base.bundle[0], amount: -3 }, base.bundle[1]] }, '7.39999', 6, 6)
+  ok(up && up.wantRaw === 23, 'own rate: rounded UP (3 × 7.39999 = 22.19997 asks 23), so the order is never worse than the rate typed', up && up.wantRaw)
+  let worse = 0
+  for (let i = 1; i < 400; i++) {
+    const pay = 997 * i + 13, r = (1 + (i * 7919) % 99991 / 1000).toFixed(3), x = T.withOwnRate({ ...base, payRaw: pay }, r, 6, 6)
+    if (!x || x.wantRaw / pay < Number(r) - 1e-12 || (x.wantRaw - 1) / pay >= Number(r)) worse++
+  }
+  ok(worse === 0, 'own rate: across 399 amounts and rates the order asks the least whole amount that is at least give × rate', worse)
+  const dec = T.withOwnRate({ ...base, payRaw: 100000000 }, '0.5', 8, 6)
+  ok(dec && dec.wantRaw === 500000, 'own rate: decimals of each side counted (1 HBAR at 0.5 = 0.5 of a six-decimal token)', dec && dec.wantRaw)
+  ok(T.withOwnRate(base, 'abc', 6, 6) === null && T.withOwnRate(null, '7.4', 6, 6) === null && T.withOwnRate({ ...base, payRaw: 1 }, '0.0000001', 6, 6) !== null, 'own rate: no rate or no order gives no order')
+  const page = fs.readFileSync(path.join(root, 'public_html/m/katomia/trade.php'), 'utf8')
+  ok(/<details class="tb-adv" id="tbAdv">/.test(page) && !/<details class="tb-adv" id="tbAdv" open/.test(page) && /id="tbAdvRate"/.test(page), 'own rate: it lives in a folded "Advanced" section, closed by default')
+  const code = fs.readFileSync(SRC, 'utf8')
+  ok(/function ownRateText\(\)\{\s*const d = \$\("tbAdv"\)[\s\S]{0,120}d && d\.open && parseRate\(v\)/.test(code), 'own rate: counted only while Advanced is open and holds a plain number')
+}
+
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
