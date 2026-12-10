@@ -489,9 +489,35 @@
   // the offers a trade from this account could meet (never the account's own)
   function offersForMe(){ return S.account ? S.offers.filter(o => o.accountId !== S.account) : S.offers }
 
+  // TRADE-NAV1 (owner 2026-12-10, J17): the trade page wears the circle page's header: no wordmark, and the same
+  // pill that drops down your tables (katomia-switcher.js). The switcher asks the page which table and network
+  // it is on; here that is this space and its own network. Text only, built as nodes.
+  root.katomiaCircleSlug = () => S.id || ""
+  root.katomiaCircleNet = () => (S.game && S.game.network) || ""
+  if(!root.katomiaNetLabel) root.katomiaNetLabel = n => ({ testnet: "TESTNET", mainnet: "MAINNET", playnet: "PLAYNET" }[n] || String(n || "").toUpperCase())
+  function renderPill(){
+    const el = $("boardAudience")
+    if(!el || !S.game) return
+    const net = S.game.network || "", key = net + "|" + S.id
+    if(el.dataset.drawn === key){ el.hidden = false; return }
+    el.textContent = ""
+    if(net){
+      const n = document.createElement("span"); n.className = "kaud-net"; n.dataset.net = net; n.textContent = root.katomiaNetLabel(net)
+      el.appendChild(n); el.appendChild(document.createTextNode(" "))
+    }
+    const s = document.createElement("span"); s.className = "kaud-slug"; s.textContent = S.id
+    const c = document.createElement("span"); c.className = "kaud-caret"; c.setAttribute("aria-hidden", "true"); c.textContent = "▾"
+    el.appendChild(s); el.appendChild(c)
+    const name = S.game.profile && S.game.profile.name
+    if(name) el.title = name + " (" + S.id + ")"
+    el.dataset.drawn = key
+    el.hidden = false
+  }
+
   function render(){
     const g = S.game
     if(!g) return
+    renderPill()
     $("tbCircle").textContent = (g.profile && g.profile.name) || S.id
     $("tbNet").textContent = g.network || ""
     $("tbNet").dataset.net = g.network || ""

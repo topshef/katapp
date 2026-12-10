@@ -62,6 +62,12 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   /* owner 2026-11-16: no tap flash, on any site */
   html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
   body.tb-page{ background:var(--tb-bg); color:var(--tb-ink); }
+  /* TRADE-NAV1 (owner 2026-12-10, J17): like inside a circle, no wordmark in the banner, only the pill that drops
+     down your tables (katomia-switcher.js) and the ☰. Here the page scrolls, so the pill and its list scroll
+     with it instead of floating over the trade box. */
+  body.tb-page .app-banner h2{ display:none; }
+  body.tb-page .app-banner-inner{ min-height:40px; }
+  body.tb-page .kaud, body.tb-page .knav-sheet{ position:absolute; }
   .tb-wrap{ max-width: 440px; margin: 22px auto 60px; padding: 0 16px; line-height: 1.5; }
   .tb-kicker{ font-size: 12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0 0 6px; overflow-wrap:anywhere; }
   /* DECLUTTER1 (owner 2026-12-09: "I absolutely hate nested cards, especially on mobile"): no outer card. The page
@@ -154,6 +160,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   require __DIR__ . '/header.php';
   require __DIR__ . '/profile-modal.php';
 ?>
+
+<!-- TRADE-NAV1: the same pill as inside a circle (katomia-trade.js renderPill fills it; katomia-switcher.js opens it) -->
+<div id="boardAudience" class="kaud" hidden></div>
 
 <div class="tb-wrap">
   <p class="tb-kicker" id="tbCircle"></p>
@@ -300,6 +309,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
 <?php require_once($_SERVER['DOCUMENT_ROOT'] . "/vendor/walletconnect/kwcScriptTag.php"); ?>
 <script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="<?= kasset('katomia-switcher.js') ?>"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips

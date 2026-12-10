@@ -239,7 +239,9 @@ async function loadCircles(){
   // THE filter that makes this page different from the markets grid: proposal mode only.
   // MENU-SPEC1 (owner 2026-10-09, carried from lab2 KMAP3): side circles (<parent>~<n>,
   // KAT-BREAKOUT1) are settlement rooms you are moved into from their parent — never listed.
-  _circles = all.filter(g => (g.config?.tradingMode || g.tradingMode) === "proposal" && !/~\d+$/.test(String(g.id)))
+  // TRADE-NAV1 (owner 2026-12-10, J17): ?markets=1 lists the order books instead ("Markets"), each opening its
+  // trade page; same filters, same cards
+  _circles = all.filter(g => (g.config?.tradingMode || g.tradingMode) === (MARKETS ? "orderBook" : "proposal") && !/~\d+$/.test(String(g.id)))
   _circlesGated = all.some(g => g.joinRule && g.joinRule !== "*")
   renderCircles()
 }
@@ -275,6 +277,16 @@ const KIND_DEFAULT = ["open", "demo"]
 // games list's `you`, sent for this browser's player token) and the rest; multi-select,
 // both on by default, shown only when you are in at least one. ?mine=in|out deep-links.
 const _circlesMode = () => (window.katomiaNet ? katomiaNet.get() : "all")
+// TRADE-NAV1 (owner 2026-12-10, J17: "replace the circles item … with the equivalent, but just showing trades").
+// The word: "Markets", what a trading site calls the place where one pair trades (the raw grid behind nerd mode
+// keeps its own name, "All markets (raw)"). Here: the order books, each opening its trade page (/trade/<id>).
+const MARKETS = new URLSearchParams(location.search).get("markets") === "1"
+if(MARKETS){
+  document.title = document.title.replace(new RegExp(KTERMS.Many + "$"), "Markets")
+  const h = document.querySelector(".circles-head"), sub = document.querySelector(".circles-sub")
+  if(h) h.textContent = "Markets"
+  if(sub) sub.textContent = "Order books you can trade on. Tap one to open its trade page; the full order book is one link from there."
+}
 const _circlesFilter = { network: _circlesMode(), kinds: new Set(KIND_DEFAULT), mine: new Set(["in", "out"]) }
 const _circlesDev = () => { try { return localStorage.getItem("katomia.nerd.v1") === "1" } catch { return false } }
 
@@ -394,7 +406,7 @@ function renderCircles(){
 
   list.innerHTML = ""
   if(!games.length){
-    list.innerHTML = `<p class="circles-empty">No open ${esc(KTERMS.many)} match that filter.</p>`
+    list.innerHTML = `<p class="circles-empty">No open ${MARKETS ? "markets" : esc(KTERMS.many)} match that filter.</p>`
   }
 
   games.forEach(g => {
@@ -415,7 +427,7 @@ function renderCircles(){
     ].filter(c => c.text)
 
     list.insertAdjacentHTML("beforeend", `
-      <a class="circle-card" data-kbubble-open href="<?= $katomiaBase ?>/board/${encodeURIComponent(g.id)}">
+      <a class="circle-card" data-kbubble-open href="<?= $katomiaBase ?>/${MARKETS ? "trade" : "board"}/${encodeURIComponent(g.id)}">
         <div class="circle-top">
           <span class="circle-name">${esc(g.profile?.name || g.id)}</span>
           <span class="circle-id">${esc(g.id)}</span>

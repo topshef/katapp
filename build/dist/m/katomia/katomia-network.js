@@ -914,7 +914,9 @@ async function katomiaHandleFrame(msg){
       let q; try { q = new URLSearchParams(location.search) } catch(_){ q = new URLSearchParams() }
       if(!q.has("ringview") && !q.has("demo")){
         window.kdiag?.("board:nav:bookpath", { id: gameMeta.id || gameId })
-        location.replace(location.pathname.replace(/\/board\/[^/]+.*$/, "") + "/game/" + encodeURIComponent(gameMeta.id || gameId) + location.search + location.hash)
+        // TRADE-NAV1 (owner 2026-12-10, J17: "make it the default page for order mode"): an order book lands on
+        // its trade page, /trade/<id>; the full order book (/game/<id>) is one link from there
+        location.replace(location.pathname.replace(/\/board\/[^/]+.*$/, "") + "/trade/" + encodeURIComponent(gameMeta.id || gameId) + location.search + location.hash)
         return
       }
     }

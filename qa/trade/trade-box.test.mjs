@@ -352,5 +352,18 @@ ok((code.match(/timeInForce: "FOK"/g) || []).length === 2 && !/timeInForce: "IOC
   ok(/function ownRateText\(\)\{\s*const d = \$\("tbAdv"\)[\s\S]{0,120}d && d\.open && parseRate\(v\)/.test(code), 'own rate: counted only while Advanced is open and holds a plain number')
 }
 
+// TRADE-NAV1 (owner 2026-12-10, J17: "make it the default page for order mode"): every way into an order book lands
+// on /trade/<id>: the circle page's first-state check, the switcher's flip, and its old-address forward
+{
+  const net = fs.readFileSync(path.join(root, 'public_html/m/katomia/katomia-network.js'), 'utf8')
+  const sw = fs.readFileSync(path.join(root, 'public_html/m/katomia/katomia-switcher.js'), 'utf8')
+  ok(/tradingMode === "orderBook" && document\.getElementById\("boardRoot"\)[\s\S]{0,900}"\/trade\/" \+ encodeURIComponent\(gameMeta\.id \|\| gameId\)/.test(net), 'nav: a circle page that turns out to be an order book forwards to /trade/<id>')
+  ok(/if\(isBook\(g\)\)\{[\s\S]{0,200}"\/trade\/" \+ encodeURIComponent\(id\)/.test(sw), 'nav: the switcher opens an order book at /trade/<id>')
+  ok(/function checkBookPath\(\)[\s\S]{0,800}"\/trade\/" \+ encodeURIComponent\(H\)/.test(sw), 'nav: an old /board/<id> address of an order book forwards to /trade/<id>')
+  ok(!/location\.(assign|replace)\([^)]*"\/game\/"/.test(sw + net), 'nav: nothing in them sends a page to /game/<id> any more (the full order book is a link from the trade page)')
+  const hdr = fs.readFileSync(path.join(root, 'public_html/m/katomia/header.php'), 'utf8')
+  ok(/\$katomiaPage !== 'create' && \$katomiaPage !== 'trade'\):[^\n]*\?>[\s\S]{0,2000}data-menu-newcircle/.test(hdr) && /\/circles\?markets=1">📊 Markets</.test(hdr), 'nav: on a trade page the menu has 📊 Markets and no New circle')
+}
+
 console.log(`\ntrade box: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

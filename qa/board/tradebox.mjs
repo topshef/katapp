@@ -32,6 +32,11 @@ let failed = 0, total = 0
 const ok = (c, m, x) => { total++; if (c) console.log('  PASS ' + m); else { failed++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : '')) } }
 
 const ID = 'qa-trade', ME = '0.0.4242', KBRL = '0.0.2340890', KGBP = '0.0.2335968'
+// TRADE-NAV1: the games list the switcher and the circles / Markets list read: this book, a second book, a circle
+const GAMES = () => [
+  { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'BRL GBP (stand-in)' }, you: { accounts: 1 } },
+  { id: 'qa-book2', network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'Second book' }, you: { accounts: 1 } },
+  { id: 'qa-circle', network: 'testnet', config: { tradingMode: 'proposal', network: 'testnet' }, profile: { name: 'A circle' }, you: { accounts: 1 } }]
 const TOKENS = { [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' } }
 
 // the book: the real snapshot, renamed, with every order alive for the length of the run
@@ -166,6 +171,8 @@ const server = createServer(async (req, res) => {
     if (r.path === '/hapi/katomia/game/' + ID) return json({ ok: true, eligible: true, game: { ...W.game, txPending: {} } })
     if (r.path === '/hapi/katomia/game/' + ID + '/trades') return json({ ok: true, trades: [] })
     if (r.path === '/hapi/katomia/enrich') return json({ token_class: TOKENS[url.searchParams.get('tokenId')] || {} })
+    // TRADE-NAV1: the games list the switcher and the circles / Markets list read: this book, a second book, a circle
+    if (r.path === '/hapi/katomia/games') return json({ ok: true, games: GAMES() })
     if (r.path === '/hapi/katomia/assets' && req.method === 'POST') return json({ ok: true, assets: W.balances })
     // TX-TIMING1: the pool's timing, as it returns it once a transaction has settled
     if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd', timing: { lastSigAt: 1, submitAt: 1000, receiptAt: 2234, submitToReceiptMs: 1234, lastSigToSubmitMs: 999 } } })
@@ -598,6 +605,60 @@ console.log('12. your own worst rate, under Advanced (TRADE-OWNRATE1)')
   ok(a.open && (await page.evaluate(() => tbAdvRate.value)) === '', 'flipping the direction clears your rate (it meant the other way round)', a)
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
+}
+
+console.log('13. the trade page wears the circle header: the switcher pill, no wordmark, a Markets menu (TRADE-NAV1)')
+{
+  // owner 2026-12-10 (J17): "/trade is the default for order mode … get rid of the Katomia logo … the drop down …
+  // make the hamburger menu context aware … replace the circles item with the equivalent, but just showing trades"
+  let { page, ctx, errs } = await open('fill', { connected: false })
+  await page.waitForFunction(() => !document.getElementById('boardAudience').hidden, null, { timeout: 10000 }).catch(() => {})
+  const head = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('#appMenu a.app-menu-item')]
+    return { h2: getComputedStyle(document.querySelector('.app-banner h2')).display, menuBtn: !!document.getElementById('appMenuBtn'),
+      pill: boardAudience.hidden ? '' : boardAudience.textContent.replace(/\s+/g, ' ').trim(),
+      newCircle: !!document.querySelector('#appMenu [data-menu-newcircle]'),
+      markets: items.filter(a => /\/circles\?markets=1$/.test(a.getAttribute('href'))).map(a => a.textContent.trim()),
+      circles: items.some(a => /\/circles$/.test(a.getAttribute('href'))) }
+  })
+  ok(head.h2 === 'none' && head.menuBtn, 'no Katomia wordmark in the banner; the ☰ stays', head)
+  ok(head.pill === `TESTNET ${ID}▾`, 'the pill names the network and this space, with the drop-down caret', head.pill)
+  ok(!head.newCircle && !head.circles && JSON.stringify(head.markets) === '["📊 Markets"]', 'the menu: no New circle, no Circles; 📊 Markets in their place', head)
+  await shot(page, 'tradenav')
+  await page.click('#boardAudience')
+  await page.waitForSelector('#knavSheet:not([hidden]) .knav-row', { timeout: 10000 }).catch(() => {})
+  const rows = await page.evaluate(() => [...document.querySelectorAll('#knavSheet .knav-row')].map(b => b.dataset.id))
+  ok(rows.includes('qa-book2') && rows.includes('qa-circle'), 'tapping it drops down your tables, as inside a circle', rows)
+  await shot(page, 'tradenav-open')
+  await Promise.all([page.waitForURL(/\/trade\/qa-book2$/, { timeout: 10000 }).catch(() => {}), page.click('#knavSheet .knav-row[data-id="qa-book2"]')])
+  ok(/\/trade\/qa-book2$/.test(page.url()), 'another order book opens at its trade page, /trade/<id>', page.url())
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+  ;({ page, ctx, errs } = await open('fill', { connected: false }))
+  await page.waitForFunction(() => !document.getElementById('boardAudience').hidden, null, { timeout: 10000 }).catch(() => {})
+  await page.click('#boardAudience')
+  await page.waitForSelector('#knavSheet:not([hidden]) .knav-row', { timeout: 10000 }).catch(() => {})
+  await Promise.all([page.waitForURL(/\/board\/qa-circle$/, { timeout: 10000 }).catch(() => {}), page.click('#knavSheet .knav-row[data-id="qa-circle"]')])
+  ok(/\/board\/qa-circle$/.test(page.url()), 'a circle opens at its board, /board/<id>', page.url())
+  await ctx.close()
+  // the Markets list: the order books only, each opening its trade page; the Circles list is unchanged
+  const list = async qs => {
+    const c = await browser.newContext({ viewport: { width: 400, height: 900 } })
+    const p = await c.newPage()
+    const e = []; p.on('pageerror', x => e.push(x.message.slice(0, 200)))
+    // the list reads the games at the API's full address (the alias host), answered here with the same three
+    await p.route(/\/hapi\/katomia\/games(\?.*)?$/, rt => rt.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, games: GAMES() }) }))
+    await p.goto(`${BASE}/circles${qs}`, { waitUntil: 'domcontentloaded' })
+    await p.waitForSelector('.circle-card', { timeout: 15000 }).catch(() => {})
+    const r = await p.evaluate(() => ({ head: (document.querySelector('.circles-head') || {}).textContent, title: document.title,
+      cards: [...document.querySelectorAll('.circle-card')].map(a => a.getAttribute('href').replace(/^.*?\/(trade|board)\//, '$1/')) }))
+    await c.close()
+    return { ...r, errs: e }
+  }
+  const mk = await list('?markets=1'), ci = await list('')
+  ok(mk.head === 'Markets' && /Markets$/.test(mk.title) && JSON.stringify(mk.cards.sort()) === JSON.stringify([`trade/${ID}`, 'trade/qa-book2'].sort()), 'Markets lists the order books only, each opening its trade page', mk)
+  ok(JSON.stringify(ci.cards) === '["board/qa-circle"]' && ci.head !== 'Markets', 'the Circles list is unchanged: circles only, opening their boards', ci)
+  ok(mk.errs.length === 0 && ci.errs.length === 0, 'no page errors on either list', [mk.errs, ci.errs])
 }
 
 await browser.close(); server.close()

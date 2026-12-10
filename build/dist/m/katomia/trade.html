@@ -27,6 +27,12 @@
   /* owner 2026-11-16: no tap flash, on any site */
   html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
   body.tb-page{ background:var(--tb-bg); color:var(--tb-ink); }
+  /* TRADE-NAV1 (owner 2026-12-10, J17): like inside a circle, no wordmark in the banner, only the pill that drops
+     down your tables (katomia-switcher.js) and the ☰. Here the page scrolls, so the pill and its list scroll
+     with it instead of floating over the trade box. */
+  body.tb-page .app-banner h2{ display:none; }
+  body.tb-page .app-banner-inner{ min-height:40px; }
+  body.tb-page .kaud, body.tb-page .knav-sheet{ position:absolute; }
   .tb-wrap{ max-width: 440px; margin: 22px auto 60px; padding: 0 16px; line-height: 1.5; }
   .tb-kicker{ font-size: 12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0 0 6px; overflow-wrap:anywhere; }
   /* DECLUTTER1 (owner 2026-12-09: "I absolutely hate nested cards, especially on mobile"): no outer card. The page
@@ -305,23 +311,7 @@
          MENU-SPEC1: not on Home itself — "selecting home when you're on the home page does
          nothing". From a circle it leaves the circle; your accounts stay seated. -->
     <a class="app-menu-item" href="/">🏠 Home</a>
-            <!-- S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026, on the communal t-prop board: "we need a
-         button in Katomia just to do like new circle … without [all] the options"). One tap
-         makes a circle with the basic form's defaults (unlisted, default theme) and lands on
-         its board. The network is the one you're on: this circle's, or the Home choice
-         (the click handler in the MENU-NET1 script adds it). The options form is still the
-         Home page's "Create your own" button; Back from the new board lands on it.
-         B101 (owner: "with the usual settings — what do we mean by the usual settings?"): the
-         tooltip now says what it makes and where to change it afterwards. -->
-    <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
-       title="Make a new circle now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New circle</a>
-            <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
-         proposal-only index, labelled with the configured term. 🏛️ Markets kept the
-         bank emoji and the word "markets" — both wrong once the product calls these
-         circles — so it moves behind nerd mode as the raw, unfiltered grid.
-         MENU-SPEC1: not inside a circle (owner: on a board the menu is Home, View, You),
-         and not on the list itself, by the same rule as Home on Home. -->
-    <a class="app-menu-item" href="/circles">⭕ Circles</a>
+                <a class="app-menu-item" href="/circles?markets=1">📊 Markets</a>
         <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
            places (Home, Circles) → this-circle controls (View, Settings, Host options)
@@ -1303,6 +1293,9 @@ window.katomiaNet = (() => {
   </div>
 </div>
 
+<!-- TRADE-NAV1: the same pill as inside a circle (katomia-trade.js renderPill fills it; katomia-switcher.js opens it) -->
+<div id="boardAudience" class="kaud" hidden></div>
+
 <div class="tb-wrap">
   <p class="tb-kicker" id="tbCircle"></p>
 
@@ -1450,7 +1443,8 @@ window.katomiaNet = (() => {
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1796865857"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-trade.js?v=1796898775"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-switcher.js?v=1796898753"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips

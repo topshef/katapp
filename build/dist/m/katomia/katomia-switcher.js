@@ -187,9 +187,10 @@
     // NAV-BOOKPATH1 (owner 2026-11-10: "navigating from that drop down offers the /board link, which is not
     // working … in order book mode, it's /game"): an order book opens at /game/<id>, its own page — never a
     // soft flip on the board. A proposal circle flips in place (or loads /board/<id> from elsewhere).
+    // TRADE-NAV1 (owner 2026-12-10): an order book now lands on its trade page, /trade/<id>
     if(isBook(g)){
       window.kdiag?.("board:nav:flip", { from: H, to: id, book: true })
-      location.assign(location.pathname.replace(/\/(board|game)\/[^/]+.*$/, "") + "/game/" + encodeURIComponent(id))
+      location.assign(location.pathname.replace(/\/(board|game|trade)\/[^/]+.*$/, "") + "/trade/" + encodeURIComponent(id))
       return
     }
     const sameKind = document.body.dataset.tradingMode !== "orderBook"
@@ -198,7 +199,7 @@
       try { window.__kMovedTo = null } catch(_){}
       switchGame(id)   // NAV-BACK1: adds a Back step
     } else {
-      location.assign(location.pathname.replace(/\/(board|game)\/[^/]+.*$/, "") + "/board/" + encodeURIComponent(id))
+      location.assign(location.pathname.replace(/\/(board|game|trade)\/[^/]+.*$/, "") + "/board/" + encodeURIComponent(id))
     }
   }
 
@@ -246,7 +247,7 @@
     document.body.appendChild(box)
     box.addEventListener("click", async e => {
       const a = e.target.closest("[data-a]")?.dataset.a; if(!a) return
-      if(a === "stay"){ location.assign(location.pathname.replace(/\/board\/.*$/, "") + "/"); return }
+      if(a === "stay"){ location.assign(location.pathname.replace(/\/(board|game|trade)\/.*$/, "") + "/"); return }
       box.hidden = true
       const on = await window.katomiaNet.switchTo(N)
       if(on){ box.remove(); try { window.boardRenderChat?.() } catch(_){} } else box.hidden = false
@@ -269,7 +270,7 @@
     try { q = new URLSearchParams(location.search) } catch(_){ return }
     if(q.has("ringview") || q.has("demo") || window.KATOMIA_PREVIEW) return
     window.kdiag?.("board:nav:bookpath", { id: H })
-    location.replace(location.pathname.replace(/\/board\/[^/]+.*$/, "") + "/game/" + encodeURIComponent(H) + location.search + location.hash)
+    location.replace(location.pathname.replace(/\/board\/[^/]+.*$/, "") + "/trade/" + encodeURIComponent(H) + location.search + location.hash)   // TRADE-NAV1
   }
   setInterval(checkBookPath, 500)
 
@@ -331,7 +332,8 @@
         window.kdiag?.("board:nav:knock", { from: g.id, txid: d.txid, secs })
         if(!streamVisible() && typeof notify === "function")
           notify(`${g.id}: a deal you're in is being signed${left}`, "warning", { timeout: 0, key: "knock-" + d.txid, noStream: true,
-            link: { href: location.pathname.replace(/\/board\/[^/]+/, "/board/" + encodeURIComponent(g.id)) + location.search, text: "Go" } })
+            link: { href: location.pathname.replace(/\/(board|game|trade)\/[^/]+.*$/, "") + "/board/" + encodeURIComponent(g.id)
+              + (/\/board\//.test(location.pathname) ? location.search : ""), text: "Go" } })   // TRADE-NAV1: also from /trade
       }
     }
     for(const [txid, id] of [...active]) if(!seen.has(txid)){ active.delete(txid); if(id !== H) outcome(txid, id) }

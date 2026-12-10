@@ -250,7 +250,7 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
          nothing". From a circle it leaves the circle; your accounts stay seated. -->
     <a class="app-menu-item" href="<?= $katomiaBase ?>/"<?= $katomiaInCircle ? ' title="Leaves this ' . htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') . ' — your accounts stay seated"' : '' ?>>🏠 Home</a>
     <?php endif; ?>
-    <?php if ($katomiaPage !== 'create'): ?>
+    <?php if ($katomiaPage !== 'create' && $katomiaPage !== 'trade'): /* TRADE-NAV1 (owner 2026-12-10, J17): not on a trade page, which is about trading, not making circles */ ?>
     <!-- S13-NEWCIRCLE1 (owner, Monty S13 6 Dec 2026, on the communal t-prop board: "we need a
          button in Katomia just to do like new circle … without [all] the options"). One tap
          makes a circle with the basic form's defaults (unlisted, default theme) and lands on
@@ -262,7 +262,9 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
     <a class="app-menu-item" data-menu-newcircle href="<?= $katomiaBase ?>/create?skin=basic&amp;quick=1"
        title="Make a new <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?> now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New <?= htmlspecialchars($katomiaTerms['one'], ENT_QUOTES, 'UTF-8') ?></a>
     <?php endif; ?>
-    <?php if (!$katomiaInCircle && $katomiaPage !== 'circles'): ?>
+    <?php if ($katomiaPage === 'trade'): /* TRADE-NAV1 (owner 2026-12-10, J17: "instead of having circles, let's have … these trade games"): on a trade page the index is of order books, "Markets", each opening its trade page (circles.php?markets=1) */ ?>
+    <a class="app-menu-item" href="<?= $katomiaBase ?>/circles?markets=1">📊 Markets</a>
+    <?php elseif (!$katomiaInCircle && $katomiaPage !== 'circles'): ?>
     <!-- ENTRY-CIRCLES1 (user 2026-07-30): the everyday destination is now the
          proposal-only index, labelled with the configured term. 🏛️ Markets kept the
          bank emoji and the word "markets" — both wrong once the product calls these
