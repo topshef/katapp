@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-	<link rel="stylesheet" href="katomia.css?v=1796575646" />
+	<link rel="stylesheet" href="katomia.css?v=1796729772" />
 	<!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
 	     generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
 	<meta name="color-scheme" content="light dark">
-	<link rel="stylesheet" href="katomia-dark.css?v=1796409596">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796409596">	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+	<link rel="stylesheet" href="katomia-dark.css?v=1796729772">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796729772">	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <title>katomia</title>
 
 </head>
@@ -139,6 +139,8 @@
   /* one weight for every row: button rows (You, Send feedback) took the global button weight
      and read bolder than the link rows and group heads around them */
   .app-menu button.app-menu-item{ font-family:inherit; font-weight:inherit; }
+  /* GAMES-MENU1: a game not built yet says so under its row (no colour of its own: it dims, light or dark) */
+  .app-menu-gamenote{ font-size:12.5px; opacity:.7; margin:-3px 0 2px 10px; line-height:1.35; }
 
   /* View (board): its settings are plain rows inside the group — no popover any more */
   .app-menu-settings{ display:flex; flex-direction:column; gap:8px; margin:0; padding:2px 0; }
@@ -224,7 +226,12 @@
          tooltip now says what it makes and where to change it afterwards. -->
     <a class="app-menu-item" data-menu-newcircle href="/create?skin=basic&amp;quick=1"
        title="Make a new circle now: unlisted, on this network. Name it and change its settings in 🎪 Host options.">➕ New circle</a>
-            <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
+            <!-- GAMES-MENU1 (owner 2026-12-10: "put placeholders in the hamburger menu … all in there … placeholder messages
+         for the ones that haven't been implemented"). The three drafted games, one row each; a row not built yet
+         stays in the menu and says so under itself (data-menu-game keeps the menu open, as KCHANGES1's rows do).
+         When one is built its row becomes a link to it. Not inside a circle: there the menu stays the owner's
+         MENU-SPEC1 set (Home, New circle, View, You). -->
+        <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
            places (Home, Circles) → this-circle controls (View, Settings, Host options)
            → you (Profile, Send feedback) → internal (nerd + admin rows, bottom).
@@ -587,6 +594,13 @@ window.katomiaNet = (() => {
   // stay-open special case for it is gone)
   menu.addEventListener("click", e => {
     if(e.target.closest("[data-menu-kchanges]")) return   // KCHANGES1: a switch, the menu stays
+    // GAMES-MENU1: a game not built yet shows its note under its row; the menu stays open to read it
+    const game = e.target.closest("[data-menu-game]")
+    if(game){
+      const note = menu.querySelector('[data-menu-gamenote="' + game.dataset.menuGame + '"]')
+      if(note) note.hidden = !note.hidden
+      return
+    }
     if(e.target.closest(".app-menu-item")) setOpen(false)
   })
 
@@ -831,11 +845,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1796409596" defer></script>
+<script src="kfeedbits.js?v=1796836979" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796575646" defer></script>
-<script src="kchanges-log.js?v=1796409596" defer></script>
-<script src="kchanges.js?v=1796409596" defer></script>
+<script src="katomia-createmodal.js?v=1796729772" defer></script>
+<script src="kchanges-log.js?v=1796729772" defer></script>
+<script src="kchanges.js?v=1796729772" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1604,10 +1618,10 @@ window.katomiaNet = (() => {
 <script>  window.CONFIG = {
     HAPI_BASE: "api.katomia.com/hapi"
   }
-  window.KFLOW_COMMIT = "1804fbb"
+  window.KFLOW_COMMIT = "91442d1"
 </script>
 <!-- KFLOW1: flow-fingerprint checkpoints — loads first so every later script can call window.kflow -->
-<script src="kflow.js?v=1796409596"></script>
+<script src="kflow.js?v=1796729772"></script>
 
 <script src="/m/bid/localbase.min.js"></script> <!-- beware spelling of Localbase -->
 <script type="module" data-global src="/m/tools/glog/latest/glog.js" ></script>
@@ -1631,34 +1645,34 @@ window.katomiaNet = (() => {
 
 
 
-<script type="module" src="katomia-init.js?v=1796409596" data-glog="on"></script>
-<script src="katomia-core.js?v=1796409596"></script>
-<script src="katomia-localdb.js?v=1796409596"></script>
-<script src="kemoji.js?v=1796409596"></script>
-<script src="katomia-helpers.js?v=1796409596"></script>
-<script src="katomia-places.js?v=1796409596"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
-<script src="katomia-enrich.js?v=1796562311"></script>
-<script src="katomia-network.js?v=1796555749"></script>
-<script src="katomia-modals.js?v=1796409596"></script>
-<script src="katomia-render.js?v=1796409596"></script>
+<script type="module" src="katomia-init.js?v=1796729772" data-glog="on"></script>
+<script src="katomia-core.js?v=1796729772"></script>
+<script src="katomia-localdb.js?v=1796729772"></script>
+<script src="kemoji.js?v=1796729772"></script>
+<script src="katomia-helpers.js?v=1796729772"></script>
+<script src="katomia-places.js?v=1796729772"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
+<script src="katomia-enrich.js?v=1796729772"></script>
+<script src="katomia-network.js?v=1796898746"></script>
+<script src="katomia-modals.js?v=1796864156"></script>
+<script src="katomia-render.js?v=1796729772"></script>
 <!-- TXSTATUS-CONSOLIDATE1 S7: the tx/wallet status controller, so order-mode
      auto-sign reports through it (terminal dedup + settle window + a real
      user-visible surface) instead of kdiag-only. Must load BEFORE
      katomia-render-orders.js, which subscribes at module top level. -->
-<script src="katomia-txstatus.js?v=1796409596"></script>
-<script src="katomia-render-orders.js?v=1796409596"></script>
-<script src="katomia-market.js?v=1796409596"></script>
-<script src="katomia-tickets.js?v=1796409596"></script> <!-- PROP-TICKETS1: dark unless ?tickets=1 -->
+<script src="katomia-txstatus.js?v=1796729772"></script>
+<script src="katomia-render-orders.js?v=1796902659"></script>
+<script src="katomia-market.js?v=1796729772"></script>
+<script src="katomia-tickets.js?v=1796729772"></script> <!-- PROP-TICKETS1: dark unless ?tickets=1 -->
 
 <!-- QR: davidshimjs build already bundled with kpool_widget — same file the offline
      signing widget uses. CDN removed to keep all assets in-house.
      TODO(bundling): when kpool_widget is rolled into a proper JS bundle, fold
      qrcode.min.js in and remove this script tag entirely. -->
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-profile.js?v=1796409596"></script>
-<script src="katomia-auth.js?v=1796409596"></script>
-<script src="katomia-assetauto.js?v=1796409596"></script>   <!-- ASSET-AUTO1: show all · none · auto -->
-<script src="katomia-addaccount.js?v=1796575646"></script>
+<script src="katomia-profile.js?v=1796729772"></script>
+<script src="katomia-auth.js?v=1796729772"></script>
+<script src="katomia-assetauto.js?v=1796729772"></script>   <!-- ASSET-AUTO1: show all · none · auto -->
+<script src="katomia-addaccount.js?v=1796729772"></script>
 
 <!-- KAT-FEEDBACK1 dogfooding: long-press anywhere on the game page (2s) opens
      a "Send Feedback" modal. Signs with the intent keypair above if present. -->

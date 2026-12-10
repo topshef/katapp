@@ -154,6 +154,8 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
   /* one weight for every row: button rows (You, Send feedback) took the global button weight
      and read bolder than the link rows and group heads around them */
   .app-menu button.app-menu-item{ font-family:inherit; font-weight:inherit; }
+  /* GAMES-MENU1: a game not built yet says so under its row (no colour of its own: it dims, light or dark) */
+  .app-menu-gamenote{ font-size:12.5px; opacity:.7; margin:-3px 0 2px 10px; line-height:1.35; }
 
   /* View (board): its settings are plain rows inside the group — no popover any more */
   .app-menu-settings{ display:flex; flex-direction:column; gap:8px; margin:0; padding:2px 0; }
@@ -272,6 +274,24 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
          MENU-SPEC1: not inside a circle (owner: on a board the menu is Home, View, You),
          and not on the list itself, by the same rule as Home on Home. -->
     <a class="app-menu-item" href="<?= $katomiaBase ?>/circles">⭕ <?= htmlspecialchars($katomiaTerms['Many'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php endif; ?>
+    <!-- GAMES-MENU1 (owner 2026-12-10: "put placeholders in the hamburger menu … all in there … placeholder messages
+         for the ones that haven't been implemented"). The three drafted games, one row each; a row not built yet
+         stays in the menu and says so under itself (data-menu-game keeps the menu open, as KCHANGES1's rows do).
+         When one is built its row becomes a link to it. Not inside a circle: there the menu stays the owner's
+         MENU-SPEC1 set (Home, New circle, View, You). -->
+    <?php if (!$katomiaInCircle): ?>
+    <div class="app-menu-group" data-menu-group="games">
+      <button type="button" class="app-menu-grouphead" aria-expanded="false"><span class="app-menu-groupicon">🎲</span><span class="app-menu-grouplabel">Games</span><span class="app-menu-groupcaret" aria-hidden="true">›</span></button>
+      <div class="app-menu-groupbody"><div class="app-menu-groupinner"><div class="app-menu-grouppad">
+        <button type="button" class="app-menu-item" data-menu-game="fun-pair">🎡 The Fun Pair</button>
+        <p class="app-menu-gamenote" data-menu-gamenote="fun-pair" hidden>Not built yet. It's being designed; check back soon.</p>
+        <button type="button" class="app-menu-item" data-menu-game="haggle">🤝 Haggle</button>
+        <p class="app-menu-gamenote" data-menu-gamenote="haggle" hidden>Not built yet. It's being designed; check back soon.</p>
+        <button type="button" class="app-menu-item" data-menu-game="noon-bell">🔔 The Noon Bell</button>
+        <p class="app-menu-gamenote" data-menu-gamenote="noon-bell" hidden>Not built yet. It's being designed; check back soon.</p>
+      </div></div></div>
+    </div>
     <?php endif; ?>
     <!-- MENU-ORDER1 (user 2026-08-19): "profile, then view, then settings, then host
          options … feels off". New order groups by what the rows ARE:
@@ -877,6 +897,13 @@ window.katomiaNet = (() => {
   // stay-open special case for it is gone)
   menu.addEventListener("click", e => {
     if(e.target.closest("[data-menu-kchanges]")) return   // KCHANGES1: a switch, the menu stays
+    // GAMES-MENU1: a game not built yet shows its note under its row; the menu stays open to read it
+    const game = e.target.closest("[data-menu-game]")
+    if(game){
+      const note = menu.querySelector('[data-menu-gamenote="' + game.dataset.menuGame + '"]')
+      if(note) note.hidden = !note.hidden
+      return
+    }
     if(e.target.closest(".app-menu-item")) setOpen(false)
   })
 

@@ -634,6 +634,16 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
   ok(head.pill === `TESTNET ${ID}▾`, 'the pill names the network and this space, with the drop-down caret', head.pill)
   ok(!head.newCircle && !head.circles && JSON.stringify(head.markets) === '["📊 Markets"]', 'the menu: no New circle, no Circles; 📊 Markets in their place', head)
   await shot(page, 'tradenav')
+  // GAMES-MENU1 (owner 2026-12-10): the three drafted games sit in the ☰ under 🎲 Games; one not built yet says so
+  await page.click('#appMenuBtn')
+  await page.click('[data-menu-group="games"] > .app-menu-grouphead')
+  await page.click('[data-menu-game="fun-pair"]')
+  const games = await page.evaluate(() => ({ rows: [...document.querySelectorAll('[data-menu-game]')].map(b => b.textContent.trim()),
+    note: (document.querySelector('[data-menu-gamenote="fun-pair"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
+  ok(JSON.stringify(games.rows) === '["🎡 The Fun Pair","🤝 Haggle","🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
+    'the ☰ has 🎲 Games with the three drafted games; one not built yet says so under its row, and the menu stays open', games)
+  await shot(page, 'games-menu')
+  await page.click('#appMenuBtn')
   await page.click('#boardAudience')
   await page.waitForSelector('#knavSheet:not([hidden]) .knav-row', { timeout: 10000 }).catch(() => {})
   const rows = await page.evaluate(() => [...document.querySelectorAll('#knavSheet .knav-row')].map(b => b.dataset.id))
