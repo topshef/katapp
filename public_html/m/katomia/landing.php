@@ -474,10 +474,13 @@ window.addEventListener("load", () => {
   const netOf = g => g?.config?.network || g?.network || ""
   const modeOf = g => g?.config?.tradingMode || g?.tradingMode || ""
   const dev = () => { try { return localStorage.getItem("katomia.nerd.v1") === "1" } catch { return false } }
-  const href = (id, view) => BASE + "/" + (view === "game" ? "game" : "board") + "/" + encodeURIComponent(id)
-  const row = ({ id, view, name, net, aud, mine, x }) => `
+  // TRADE-NAV4 (owner 2026-12-10: "Default order pages still full order not the simple trade page"): a recent
+  // order book reopens on its trade page, /trade/<id>, even when the last visit was the full order book; the
+  // full order book stays one link away from there. A circle keeps its board, or the view it was last seen in.
+  const href = (id, view, mode) => BASE + "/" + (mode === "orderBook" ? "trade" : view === "game" ? "game" : "board") + "/" + encodeURIComponent(id)
+  const row = ({ id, view, mode, name, net, aud, mine, x }) => `
     <div class="landing-row" data-id="${esc(id)}">
-      <a href="${href(id, view)}">
+      <a href="${href(id, view, mode)}">
         <span class="landing-row-name">${esc(name || id)}</span>
         <span class="landing-row-meta"><span class="landing-row-dot" data-net="${esc(net)}" title="${esc(net)}"></span>
           <span class="landing-row-id">${esc(id)}</span>${mine ? `<span class="landing-row-in" title="You have ${mine} account${mine > 1 ? "s" : ""} on this board">you're in</span>` : ""}${aud || ""}</span>
@@ -504,7 +507,7 @@ window.addEventListener("load", () => {
           <button type="button" class="landing-places-act" data-clear title="Forget every visit in this browser">Clear history</button></div>
         <div class="landing-rows">${shown.map(h => {
           const g = games[h.id]
-          return row({ id: h.id, view: h.view, name: g?.profile?.name || h.name, net: netOf(g) || h.net,
+          return row({ id: h.id, view: h.view, mode: modeOf(g), name: g?.profile?.name || h.name, net: netOf(g) || h.net,
                        aud: window.katomiaAudienceHtml?.(g?.activity), mine: g?.you?.accounts, x: true })
         }).join("")}</div>`
     }

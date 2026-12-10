@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ENTRY-FADES1: must be in <head> — it arms the fade-IN before first paint. -->
-<script src="kfade.js?v=1796918381"></script>
-<link rel="stylesheet" href="katomia.css?v=1796918381">
+<script src="kfade.js?v=1796729772"></script>
+<link rel="stylesheet" href="katomia.css?v=1796729772">
 <!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
      generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1796918620">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796918381"><title>Katomia</title>
+<link rel="stylesheet" href="katomia-dark.css?v=1796729772">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796729772"><title>Katomia</title>
 <style>
   /* KATOMIA-LANDING1: intentionally tiny — a hand-picked jumping-off point,
      not a second games list (that's contents.php's job, reachable from here
@@ -1067,11 +1067,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1796918381" defer></script>
+<script src="kfeedbits.js?v=1796836979" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796918381" defer></script>
-<script src="kchanges-log.js?v=1796918381" defer></script>
-<script src="kchanges.js?v=1796918381" defer></script>
+<script src="katomia-createmodal.js?v=1796729772" defer></script>
+<script src="kchanges-log.js?v=1796729772" defer></script>
+<script src="kchanges.js?v=1796729772" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1537,8 +1537,8 @@ window.KTERMS = {"one":"circle","One":"Circle","many":"circles","Many":"Circles"
      one into the inflate-into-a-window transition. Loaded on EVERY skin now, because
      the bubble marks "this is a door into a {one}" rather than decorating the page.
      Degrades silently: no canvas / reduced motion → plain cards, plain navigation. -->
-<script src="kbubble.js?v=1796918381"></script>
-<script src="kbubbleopen.js?v=1796918381"></script>
+<script src="kbubble.js?v=1796729772"></script>
+<script src="kbubbleopen.js?v=1796729772"></script>
 <script>
 // ENTRY-BUBBLE1 — user tuning, revision 2 (2026-07-29, exported verbatim from
 // kdemo/bubble.html): near-whole-element response (spread .75), fast wave with light
@@ -1636,9 +1636,9 @@ window.addEventListener("load", () => {
 </script>
 
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-core.js?v=1796918381"></script>
-<script src="katomia-helpers.js?v=1796918381"></script>
-<script src="katomia-places.js?v=1796918381"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
+<script src="katomia-core.js?v=1796729772"></script>
+<script src="katomia-helpers.js?v=1796729772"></script>
+<script src="katomia-places.js?v=1796729772"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
 <script>
 // ── RECENT-VISITS1 + LIVE-NOW1 (owner 2026-10-09) ───────────────────────────────────────
 // "Recently visited": this browser's history, newest first, side circles included — the
@@ -1658,10 +1658,13 @@ window.addEventListener("load", () => {
   const netOf = g => g?.config?.network || g?.network || ""
   const modeOf = g => g?.config?.tradingMode || g?.tradingMode || ""
   const dev = () => { try { return localStorage.getItem("katomia.nerd.v1") === "1" } catch { return false } }
-  const href = (id, view) => BASE + "/" + (view === "game" ? "game" : "board") + "/" + encodeURIComponent(id)
-  const row = ({ id, view, name, net, aud, mine, x }) => `
+  // TRADE-NAV4 (owner 2026-12-10: "Default order pages still full order not the simple trade page"): a recent
+  // order book reopens on its trade page, /trade/<id>, even when the last visit was the full order book; the
+  // full order book stays one link away from there. A circle keeps its board, or the view it was last seen in.
+  const href = (id, view, mode) => BASE + "/" + (mode === "orderBook" ? "trade" : view === "game" ? "game" : "board") + "/" + encodeURIComponent(id)
+  const row = ({ id, view, mode, name, net, aud, mine, x }) => `
     <div class="landing-row" data-id="${esc(id)}">
-      <a href="${href(id, view)}">
+      <a href="${href(id, view, mode)}">
         <span class="landing-row-name">${esc(name || id)}</span>
         <span class="landing-row-meta"><span class="landing-row-dot" data-net="${esc(net)}" title="${esc(net)}"></span>
           <span class="landing-row-id">${esc(id)}</span>${mine ? `<span class="landing-row-in" title="You have ${mine} account${mine > 1 ? "s" : ""} on this board">you're in</span>` : ""}${aud || ""}</span>
@@ -1688,7 +1691,7 @@ window.addEventListener("load", () => {
           <button type="button" class="landing-places-act" data-clear title="Forget every visit in this browser">Clear history</button></div>
         <div class="landing-rows">${shown.map(h => {
           const g = games[h.id]
-          return row({ id: h.id, view: h.view, name: g?.profile?.name || h.name, net: netOf(g) || h.net,
+          return row({ id: h.id, view: h.view, mode: modeOf(g), name: g?.profile?.name || h.name, net: netOf(g) || h.net,
                        aud: window.katomiaAudienceHtml?.(g?.activity), mine: g?.you?.accounts, x: true })
         }).join("")}</div>`
     }
@@ -1722,9 +1725,9 @@ window.addEventListener("load", () => {
     .then(r => r.json()).then(d => { games = d?.games || {}; render() }).catch(() => {})
 })()
 </script>
-<script src="kemoji.js?v=1796918381"></script>
-<script src="katomia-profile.js?v=1796918381"></script>
-<script src="katomia-auth.js?v=1796918381"></script>
+<script src="kemoji.js?v=1796729772"></script>
+<script src="katomia-profile.js?v=1796729772"></script>
+<script src="katomia-auth.js?v=1796729772"></script>
 <script type="text/javascript" data-mode="headless" src="/vendor/walletconnect/snapshots/925d5d2/kwc.iife.js" data-config="/vendor/walletconnect/config.json"></script>
 <!-- WC-ANDROIDLINK3 (2026-11-07): on Android, sends each request's "bring the wallet forward" link
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->

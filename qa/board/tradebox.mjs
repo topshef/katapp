@@ -680,6 +680,23 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
   ok(mk.head === 'Markets' && /Markets$/.test(mk.title) && JSON.stringify(mk.cards.sort()) === JSON.stringify([`trade/${ID}`, 'trade/qa-book2'].sort()), 'Markets lists the order books only, each opening its trade page', mk)
   ok(JSON.stringify(ci.cards) === '["board/qa-circle"]' && ci.head !== 'Markets', 'the Circles list is unchanged: circles only, opening their boards', ci)
   ok(mk.errs.length === 0 && ci.errs.length === 0, 'no page errors on either list', [mk.errs, ci.errs])
+  // TRADE-NAV4 (owner 2026-12-10: "Default order pages still full order not the simple trade page"): Home's
+  // "Recently visited" reopens an order book on its trade page even when the last visit was the full order book
+  {
+    const c = await browser.newContext({ viewport: { width: 400, height: 900 } })
+    await c.addInitScript(() => { try { localStorage.setItem('katomiaRecent', JSON.stringify([
+      { id: 'qa-trade', view: 'game', net: 'testnet', at: Date.now() }, { id: 'qa-circle', view: 'board', net: 'testnet', at: Date.now() - 1000 }])) } catch {} })
+    const p = await c.newPage()
+    const e = []; p.on('pageerror', x => e.push(x.message.slice(0, 200)))
+    // Home reads the games as the API sends them, keyed by id
+    await p.route(/\/hapi\/katomia\/games(\?.*)?$/, rt => rt.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, games: Object.fromEntries(GAMES().map(g => [g.id, g])) }) }))
+    await p.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+    await p.waitForFunction(() => /\/trade\/qa-trade$/.test(document.querySelector('#landingRecent .landing-row[data-id="qa-trade"] a')?.getAttribute('href') || ''), null, { timeout: 15000 }).catch(() => {})
+    const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#landingRecent .landing-row')].map(x => [x.dataset.id, x.querySelector('a').getAttribute('href').replace(/^.*?\/(trade|board|game)\//, '$1/')])))
+    await c.close()
+    ok(r['qa-trade'] === `trade/${ID}` && r['qa-circle'] === 'board/qa-circle', 'Home\'s Recently visited: an order book seen last on its full order book reopens on its trade page; a circle on its board', r)
+    ok(e.length === 0, 'no page errors on Home', e)
+  }
 }
 
 await browser.close(); server.close()
