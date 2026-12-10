@@ -121,11 +121,19 @@
       + (isHere ? `<span class="knav-here">here</span>` : st === "sign" ? `<span class="knav-go">Go</span>` : `<span class="knav-chev">›</span>`)
       + `</button>`
   }
+  // TRADE-NAV1 (owner 2026-12-10): the drop-down's way to the full list. From a trade page it is Markets (the
+  // order books, as the ☰ there says); everywhere else, all tables (the circles list). Paths from /board, /game, /trade.
+  function footLink(){
+    const base = location.pathname.replace(/\/(board|game|trade)\/.*$/, "")
+    return /\/trade\//.test(location.pathname)
+      ? `<a href="${esc(base + "/circles?markets=1")}">All markets ›</a>`
+      : `<a href="${esc(base + "/circles")}">All tables ›</a>`
+  }
   function draw(){
     if(!sheet) return
     const N = net(), label = (window.katomiaNetLabel && window.katomiaNetLabel(N)) || N
     const foot = `<div class="knav-foot"><span><span class="kaud-net" data-net="${esc(N)}">${esc(label)}</span> tables only · switch network on Home</span>`
-      + `<a href="${esc(location.pathname.replace(/\/(board|game|trade)\/.*$/, "") + "/circles")}">All tables ›</a></div>`   // TRADE-NAV1: from /trade too
+      + footLink() + `</div>`
     if(!games){
       sheet.innerHTML = `<div class="knav-empty">Loading your tables…</div>` + foot
       return
