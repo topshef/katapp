@@ -519,8 +519,6 @@
     if(!g) return
     renderPill()
     $("tbCircle").textContent = (g.profile && g.profile.name) || S.id
-    $("tbNet").textContent = g.network || ""
-    $("tbNet").dataset.net = g.network || ""
     $("tbBook").href = "/game/" + encodeURIComponent(S.id)
     $("tbBook").textContent = "Full order book"
 

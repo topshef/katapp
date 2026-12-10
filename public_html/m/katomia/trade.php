@@ -75,9 +75,6 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-card{ display:flex; flex-direction:column; gap:12px; }
   .tb-top{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
   .tb-top h1{ font-size: 22px; margin:0; letter-spacing:-.2px; }
-  .tb-net{ font:600 11px/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--tb-muted); border:1.5px solid currentColor; border-radius:4px; padding:3px 6px; white-space:nowrap; }
-  .tb-net[data-net="testnet"]{ color:var(--tb-testnet); }
-  .tb-net:empty{ display:none; }
   .tb-leg{ border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; background:var(--tb-well); display:flex; flex-direction:column; gap:2px; }
   .tb-leg label, .tb-leg .tb-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
   .tb-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
@@ -170,7 +167,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   <div class="tb-card" id="tradeBox">
     <div class="tb-top">
       <h1 id="tbTitle">Trade</h1>
-      <span class="tb-net" id="tbNet"></span>
+      <!-- TRADE-NAV2 (owner 2026-12-10): no network badge here; the pill at the top names the network -->
     </div>
 
     <!-- every message lands here: never an alert(), never a toast over a control -->

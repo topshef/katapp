@@ -622,6 +622,9 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
       circles: items.some(a => /\/circles$/.test(a.getAttribute('href'))) }
   })
   ok(head.h2 === 'none' && head.menuBtn, 'no Katomia wordmark in the banner; the ☰ stays', head)
+  // TRADE-NAV2 (owner 2026-12-10): the network is named once, by the pill; the pair title stands alone
+  const badges = await page.evaluate(() => [...document.querySelectorAll('.tb-wrap *')].filter(e => e.children.length === 0 && /^(TESTNET|MAINNET|PLAYNET)$/i.test(e.textContent.trim()) && e.offsetParent).length)
+  ok(badges === 0 && /TESTNET/.test(head.pill), 'the network is named once, by the pill: no badge beside the pair', { badges, pill: head.pill })
   ok(head.pill === `TESTNET ${ID}▾`, 'the pill names the network and this space, with the drop-down caret', head.pill)
   ok(!head.newCircle && !head.circles && JSON.stringify(head.markets) === '["📊 Markets"]', 'the menu: no New circle, no Circles; 📊 Markets in their place', head)
   await shot(page, 'tradenav')
