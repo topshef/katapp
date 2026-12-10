@@ -55,7 +55,9 @@ if (process.argv.includes('--serve')) {
     ['/host',                     'Katomia'],
     ['/learn',                    'Katomia'],
     ['/markets',                  'Katomia'],
-    ['/advisor',                  'Katomia'],
+    ['/agents',                   'Katomia'],
+    ['/agents/tools',             'Katomia'],
+    ['/agents/katomia.css',       ''],
     ['/game/AbC123',              'HAPI_BASE: "api.katomia.com/hapi"'],
     ['/board/AbC123',             'HAPI_BASE: "api.katomia.com/hapi"'],
     // TRADE-BOX1: the simple trade view, its script (which must stay look-only) and a sibling asset
@@ -101,12 +103,25 @@ if (process.argv.includes('--serve')) {
   }
   // ROOT-MOVE1: the root pages link the root and call the API by its root name — no page
   // link, asset or API call is left pointing under /m/katomia (only the both-layouts path tests)
-  for (const p of ['/', '/create', '/board/x', '/game/x', '/trade/x', '/circles', '/host', '/learn', '/markets']) {
+  for (const p of ['/', '/create', '/board/x', '/game/x', '/trade/x', '/circles', '/host', '/learn', '/markets', '/agents', '/agents/tools']) {
     const body = (await (await call(p)).text()).replace(/location\.pathname\.startsWith\("\/m\/katomia"\)[^\n]*/g, '').replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, '');
     assert.ok(!/["'`(]\/m\/katomia/.test(body), `${p}: still links under /m/katomia: ${(body.match(/.{0,60}["'`(]\/m\/katomia.{0,40}/) || [''])[0]}`);
   }
   assert.ok((await (await call('/circles')).text()).includes('"/hapi/katomia/games"'), '/circles lists games from /hapi/katomia/games');
   assert.ok((await (await call('/create')).text()).includes('"/hapi/katomia/create"'), '/create posts to /hapi/katomia/create');
+  // AGENT-HOME1: one address, HTML for people and Markdown for agents, each saying Vary: Accept;
+  // the Markdown twin and llms.txt carry the connect address; the old /advisor redirects
+  r = await call('/agents'); assert.match(r.headers.get('content-type') || '', /text\/html/); assert.match(r.headers.get('vary') || '', /Accept/);
+  assert.ok((await r.text()).includes('https://labs.katomia.com/hapi/mcp'), '/agents shows the connect address');
+  r = await call('/agents', { headers: { accept: 'text/markdown, text/html, */*' } });
+  assert.match(r.headers.get('content-type') || '', /text\/markdown/); assert.match(r.headers.get('vary') || '', /Accept/);
+  let md = await r.text(); assert.ok(md.startsWith('# Connect your agent to Katomia'), '/agents as Markdown'); assert.ok(md.includes('https://labs.katomia.com/hapi/mcp'));
+  assert.ok(!/<[a-z]/i.test(md), '/agents.md has no HTML in it');
+  r = await call('/agents.md'); assert.match(r.headers.get('content-type') || '', /text\/markdown/); assert.equal(await r.text(), md, '/agents.md = /agents as Markdown');
+  r = await call('/llms.txt'); assert.match(r.headers.get('content-type') || '', /text\/plain/);
+  const llms = await r.text(); assert.ok(llms.startsWith('# Katomia\n\n> '), 'llms.txt: H1 then a blockquote (llmstxt.org)'); assert.ok(llms.includes('/agents.md'));
+  for (const old of ['/advisor', '/m/katomia/advisor']) { r = await call(old); assert.equal(r.status, 302, old); assert.equal(new URL(r.headers.get('location')).pathname, '/agents', old); }
+  assert.ok((await (await call('/learn')).text()).includes('href="/agents"'), '/learn FAQ links the agent home');
   // domain-aware walletconnect config
   const wc = await (await call('/vendor/walletconnect/config.json')).json();
   assert.equal(wc.metadata.url, 'https://katui.example');

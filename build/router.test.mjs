@@ -1,7 +1,7 @@
 // Route-map unit test for the katui router Worker: node build/router.test.mjs
 // Pure function `route(url)` — no Cloudflare runtime needed. Keep this in step with
 // public_html/m/katomia/.htaccess whenever a clean URL is added there.
-import { route, handThrough } from './router.js';
+import { route, handThrough, wantsMarkdown } from './router.js';
 import assert from 'node:assert/strict';
 
 const O = 'https://katui.example';
@@ -17,7 +17,17 @@ const cases = [
   ['/circles/',                           A('/m/katomia/circles.html')],
   ['/learn',                              A('/m/katomia/learn.html')],
   ['/host',                               A('/m/katomia/host.html')],
-  ['/advisor',                            A('/m/katomia/advisor.html')],
+  // AGENT-HOME1: the agent home, its Markdown twin, the live tools page, llms.txt; /advisor is its old name
+  ['/agents',                             { kind: 'asset', path: '/m/katomia/agents.html', negotiate: '/m/katomia/agents.md' }],
+  ['/agents/',                            { kind: 'asset', path: '/m/katomia/agents.html', negotiate: '/m/katomia/agents.md' }],
+  ['/agents.md',                          { kind: 'asset', path: '/m/katomia/agents.md', type: 'text/markdown; charset=utf-8' }],
+  ['/agents/tools',                       A('/m/katomia/agents-tools.html')],
+  ['/agents/katomia.css?v=1',             A('/m/katomia/katomia.css')],   // the tools page's relative assets
+  ['/llms.txt',                           { kind: 'asset', path: '/m/katomia/llms.txt', type: 'text/plain; charset=utf-8' }],
+  ['/advisor',                            R('/agents')],
+  ['/advisor/',                           R('/agents')],
+  ['/m/katomia/advisor',                  R('/agents')],
+  ['/m/katomia/agents',                   R('/agents')],
   ['/create',                             A('/m/katomia/create.html')],
   ['/create?skin=basic',                  A('/m/katomia/create-basic.html')],
   ['/create/?skin=basic&x=1',             A('/m/katomia/create-basic.html')],
@@ -72,7 +82,6 @@ const cases = [
   ['/m/katomia/markets',                  R('/markets')],
   ['/m/katomia/circles/',                 R('/circles/')],
   ['/m/katomia/create?skin=basic',        R('/create')],
-  ['/m/katomia/advisor',                  R('/advisor')],
   ['/m/katomia/binding.php?network=testnet&accountId=0.0.1879', R('/binding.php')],
   ['/m/katomia/qa',                       R('/qa')],
   ['/m/katomia/qa/',                      R('/qa/')],
@@ -201,3 +210,18 @@ const kept = ['/', '/m/katomia/', '/m/katomia/board/t-trio', '/board/t-trio', '/
 for (const p of handed) assert.equal(handThrough(new URL(O + p)), true, `handThrough(${p}) should be true`);
 for (const p of kept) assert.equal(handThrough(new URL(O + p)), false, `handThrough(${p}) should be false`);
 console.log(`router: ${handed.length + kept.length} hand-through cases OK`);
+// AGENT-HOME1: content negotiation at /agents. Markdown only when the request prefers it.
+const MD = [
+  ['text/markdown, text/html, */*', true],            // Claude Code's fetch (Checkly, Feb 2026)
+  ['text/markdown', true],
+  ['text/html;q=0.9, text/markdown', true],
+  ['text/html, text/markdown;q=0.5', false],
+  ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', false],   // a browser
+  ['*/*', false],
+  ['', false],
+  [null, false],
+  ['text/markdown;q=0', false],
+];
+for (const [a, want] of MD) assert.equal(wantsMarkdown(a), want, `wantsMarkdown(${a}) should be ${want}`);
+for (const p of ['/agents', '/agents.md', '/llms.txt']) assert.equal(handThrough(new URL(O + p)), false, `handThrough(${p}) should be false`);
+console.log(`router: ${MD.length} content-negotiation cases OK`);

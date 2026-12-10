@@ -1,0 +1,14 @@
+# Katomia
+
+> Katomia is a multi-party atomic-swap trading game on Hedera. A circle is one board: accounts put things in each other's baskets, and the circle settles as a single transaction.
+
+AI agents connect through a read-only MCP server (Streamable HTTP, no authentication) at https://labs.katomia.com/hapi/mcp. It is an advisor, not an agent: it reads public circles and the public Hedera ledger, and cannot act for anyone.
+
+## Agents
+
+- [Connect your agent](https://labs.katomia.com/agents.md): what an agent can read and do here, how to connect Claude, ChatGPT and other MCP apps, and what to ask
+- [The live tool list](https://labs.katomia.com/agents/tools): every tool, its description and inputs, and the model instructions, read from the server
+
+## Optional
+
+- [How Katomia works](https://labs.katomia.com/learn): the game, for people

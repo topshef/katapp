@@ -32,7 +32,7 @@ import { chromium } from '../qa/board/node_modules/playwright/index.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const K = join(ROOT, 'public_html/m/katomia')
-const PAGES = ['landing.php', 'circles.php', 'contents.php', 'learn.php', 'advisor.php', 'host.php',
+const PAGES = ['landing.php', 'circles.php', 'contents.php', 'learn.php', 'agents.php', 'agents-tools.php', 'host.php',
   'create-game.php', 'binding.php',
   'header.php',   // the shared banner + menu: included by every page, the board too (its own dark rules out-rank these)
   '../../future/index_v2.php',   // /m/sign's own block (its chrome's twins are future-dark.css)

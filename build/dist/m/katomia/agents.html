@@ -3,35 +3,50 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="kfade.js?v=1796729772"></script>
-<link rel="stylesheet" href="katomia.css?v=1796729772">
-<!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
-     generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
+<script src="kfade.js?v=1796918381"></script>
+<link rel="stylesheet" href="katomia.css?v=1796918381">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1796729772">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796729772"><title>Katomia — the advisor</title>
+<link rel="stylesheet" href="katomia-dark.css?v=1796918620">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796918381"><title>Katomia — connect your agent</title>
+<meta name="description" content="This is the address you give your AI agent. Paste it into Claude, ChatGPT or any app that speaks MCP, and your agent can see every public circle and the Hedera ledger underneath, and answer your questions about them.">
+<link rel="alternate" type="text/markdown" href="/agents.md" title="This page as Markdown, for agents">
 <style>
+  html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
   body{ background:#f7f9fc; color:#2b3038; }
-  .learn{ max-width: 720px; margin: 26px auto 60px; padding: 0 18px; line-height: 1.62; }
-  .learn h1{ font-size: 27px; margin: 0 0 6px; letter-spacing:-.3px; }
-  .learn .lede{ font-size: 16.5px; color:#525b68; margin: 0 0 8px; }
-  .learn h2{ font-size: 20px; margin: 38px 0 10px; letter-spacing:-.2px; scroll-margin-top: 18px; }
+  .learn{ max-width: 760px; margin: 26px auto 60px; padding: 0 18px; line-height: 1.62; }
+  .learn h1{ font-size: 30px; line-height: 1.15; margin: 0 0 8px; letter-spacing:-.4px; }
+  .learn .lede{ font-size: 17px; color:#525b68; margin: 0 0 8px; }
+  .learn h2{ font-size: 21px; margin: 40px 0 10px; letter-spacing:-.2px; scroll-margin-top: 18px; }
+  .learn h3{ font-size: 16.5px; margin: 0 0 6px; }
   .learn p{ margin: 0 0 13px; }
   .learn a{ color:#2f6fed; }
   .learn ul, .learn ol{ margin: 0 0 13px; padding-left: 20px; }
   .learn li{ margin: 4px 0; }
   .small{ font-size: 13.5px; }
   .muted{ color:#6b7483; }
-  .safe{ background:#e8f5ec; border:1px solid #2f7d4f; border-left-width:4px; border-radius:10px;
-         padding:16px 18px; margin:18px 0; }
+  .safe{ background:#e8f5ec; border:1px solid #2f7d4f; border-left-width:4px; border-radius:10px; padding:16px 18px; margin:18px 0; }
   .safe strong{ color:#1e5e3a; }
-  .url{ display:block; background:#1a2029; color:#d7dee8; border-radius:8px; padding:13px 15px;
-        margin:14px 0; font:600 14px/1.5 ui-monospace,Menlo,Consolas,monospace; word-break:break-all; }
+  .connectbox{ background:#1a2029; color:#d7dee8; border-radius:10px; padding:14px 15px; margin:16px 0 6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .connectbox code{ flex:1 1 16em; font:600 15px/1.5 ui-monospace,Menlo,Consolas,monospace; word-break:break-all; background:none; color:inherit; }
+  .copy{ font:600 14px/1 system-ui,sans-serif; padding:10px 14px; min-height:40px; border-radius:7px; border:0; background:#2f6fed; color:#fff; cursor:pointer; }
+  .two{ display:grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap:12px; margin: 12px 0; }
+  .card{ background:#fff; border:1px solid #e3e7ee; border-radius:12px; padding:14px 16px; }
+  .card ul{ margin:0; padding-left:18px; }
+  .card.yes h3{ color:#1e5e3a; }
+  .card.no h3{ color:#a33a2b; }
+  details.how{ background:#fff; border:1px solid #e3e7ee; border-radius:12px; margin: 8px 0; }
+  details.how summary{ cursor:pointer; padding:12px 16px; font-weight:600; min-height:44px; }
+  details.how > div{ padding: 0 16px 12px; }
+  details.how code.cmd{ display:block; background:#eef1f5; padding:10px 12px; border-radius:7px; font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; }
+  .asks{ display:grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap:10px; margin: 8px 0 18px; }
+  .ask{ background:#fff; border:1px solid #e3e7ee; border-radius:12px; padding:13px 15px; }
+  .ask b{ display:block; font-weight:600; margin-bottom:4px; }
+  .ask .t{ display:block; margin-top:6px; font: 12px/1.4 ui-monospace,Menlo,Consolas,monospace; color:#6b7483; overflow-wrap:anywhere; }
   .later{ border-left:3px solid #d8dde6; padding:2px 0 2px 15px; margin:18px 0; color:#525b68; }
-  .asks{ background:#fff; border:1px solid #e3e7ee; border-radius:12px; padding:14px 18px; margin:16px 0; }
-  .asks p{ margin: 0 0 9px; }
-  .asks p:last-child{ margin-bottom: 0; }
-  .asks b{ font-weight: 600; }
+  .dev{ background:#fff; border:1px solid #e3e7ee; border-radius:12px; padding:6px 16px; }
+  .dev dt{ font-weight:600; margin-top:10px; }
+  .dev dd{ margin:2px 0 10px; color:#525b68; }
+  .dev code{ overflow-wrap:anywhere; }
 </style>
 <!-- DARK-PAGES1 generated by build/dark-css.mjs from the <style> above — do not edit; re-run it -->
 <style>
@@ -42,8 +57,16 @@ body{ background-color: rgb(24, 26, 28); color: rgb(197, 204, 214); }
 .muted{ color: rgb(164, 174, 190); }
 .safe{ background-color: rgb(13, 24, 17); }
 .safe strong{ color: rgb(142, 206, 164); }
+.card{ background-color: rgb(30, 30, 30); border-top-color: rgb(56, 59, 65); border-right-color: rgb(56, 59, 65); border-bottom-color: rgb(56, 59, 65); border-left-color: rgb(56, 59, 65); }
+.card.yes h3{ color: rgb(142, 206, 164); }
+.card.no h3{ color: rgb(255, 144, 124); }
+details.how{ background-color: rgb(30, 30, 30); border-top-color: rgb(56, 59, 65); border-right-color: rgb(56, 59, 65); border-bottom-color: rgb(56, 59, 65); border-left-color: rgb(56, 59, 65); }
+details.how code.cmd{ background-color: rgb(19, 21, 24); }
+.ask{ background-color: rgb(30, 30, 30); border-top-color: rgb(56, 59, 65); border-right-color: rgb(56, 59, 65); border-bottom-color: rgb(56, 59, 65); border-left-color: rgb(56, 59, 65); }
+.ask .t{ color: rgb(164, 174, 190); }
 .later{ border-left-color: rgb(53, 57, 64); color: rgb(175, 185, 200); }
-.asks{ background-color: rgb(30, 30, 30); border-top-color: rgb(56, 59, 65); border-right-color: rgb(56, 59, 65); border-bottom-color: rgb(56, 59, 65); border-left-color: rgb(56, 59, 65); }
+.dev{ background-color: rgb(30, 30, 30); border-top-color: rgb(56, 59, 65); border-right-color: rgb(56, 59, 65); border-bottom-color: rgb(56, 59, 65); border-left-color: rgb(56, 59, 65); }
+.dev dd{ color: rgb(175, 185, 200); }
 }
 </style>
 <!-- /DARK-PAGES1 generated -->
@@ -889,11 +912,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1796836979" defer></script>
+<script src="kfeedbits.js?v=1796918381" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796729772" defer></script>
-<script src="kchanges-log.js?v=1796729772" defer></script>
-<script src="kchanges.js?v=1796729772" defer></script>
+<script src="katomia-createmodal.js?v=1796918381" defer></script>
+<script src="kchanges-log.js?v=1796918381" defer></script>
+<script src="kchanges.js?v=1796918381" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1265,89 +1288,164 @@ window.katomiaNet = (() => {
 
 <div class="learn">
 
-  <h1>The Katomia advisor</h1>
-  <p class="lede">An expert at your shoulder while you play. It can see every public
-     circle at once, and the Hedera ledger underneath
-     them — and it cannot touch any of it.</p>
+  <h1>Connect your agent to Katomia</h1>
+  <p class="lede">This is the address you give your AI agent. Paste it into Claude, ChatGPT or any app that speaks MCP, and your agent can see every public circle and the Hedera ledger underneath, and answer your questions about them.</p>
+
+  <div class="connectbox" aria-label="The address to give your agent">
+    <code id="mcp-url">https://labs.katomia.com/hapi/mcp</code>
+    <button class="copy" type="button" id="copy-url">Copy</button>
+  </div>
+  <p class="small muted">Nothing to install, no key, no sign-in. How to add it to your app is <a href="#connect">below</a>.</p>
 
   <div class="safe">
     <p><strong>An advisor, not an agent.</strong></p>
-    <p>It holds no keys, joins no circle, and has no way
-       to place an offer, accept one, or move anything. There is no button it can press on your behalf,
-       because no such thing exists in it.</p>
-    <p>So there is nothing to secure. Connecting it isn't a decision about trust — it reads the same
-       public pages your browser can, and all it produces is words and a link.
-       <strong>You are the one who acts</strong>, deliberately, here in the app.</p>
+    <p>It holds no keys, joins no circle, and has no way to place an offer, accept one, or move anything. There is no button it can press for you, because no such tool exists in it.</p>
+    <p>So connecting it is not a decision about trust: it reads the same public pages your browser can, and all it gives back is words and a link. You are the one who acts, here in the app.</p>
   </div>
 
-  <h2>Connecting it</h2>
-  <p>It works with Claude — on the web, in the desktop app, or in Claude Code. There is nothing to
-     install and nothing to sign in to. You only do this once; after that it's available in any chat.</p>
+  <h2 id="reads">What your agent will read</h2>
+  <ul>
+    <li>Every public circle: who is at the table, what each account holds, what is on offer and what is wanted.</li>
+    <li>The public Hedera ledger: what any account holds, what a token is, who holds it, and recent activity.</li>
+  </ul>
+  <p>And what it never sees:</p>
+  <ul>
+    <li>Unlisted and private circles. They never appear to it.</li>
+    <li>Your wallet, your keys, your chats. It has no way to sign in as you.</li>
+  </ul>
+  <p><a href="/agents/tools"><b>Read exactly what your agent reads →</b></a><br>
+     <span class="small muted">Every tool, its description and its inputs, and the instructions the model is given, fetched live from the server.</span></p>
 
-  <span class="url" id="mcp-url">https://labs.katomia.com/hapi/mcp</span>
+  <h2 id="can">What it can and can't do</h2>
+  <div class="two">
+    <div class="card yes"><h3>It can</h3><ul>
+      <li>Find where something you hold is wanted, and where a swap is stuck</li>
+      <li>Explain a circle in plain words</li>
+      <li>Check a token is the one you think it is</li>
+      <li>Look up an account before you invite it</li>
+      <li>Hand you a link to open, in the view you asked for</li>
+    </ul></div>
+    <div class="card no"><h3>It can't</h3><ul>
+      <li>Join a circle or take a seat</li>
+      <li>Place, accept or cancel an offer</li>
+      <li>Chat, sign, lock or move anything</li>
+      <li>See anything that isn&#039;t public</li>
+    </ul></div>
+  </div>
 
-  <ol>
-    <li>In Claude, open <b>Settings → Connectors</b>.</li>
-    <li>Choose <b>Add custom connector</b>.</li>
-    <li>Paste the address above. It asks for a name — call it <b>Katomia Advisor</b>. The name is just
-        a label for you, so anything you'll recognise works.</li>
-    <li>Click <b>Add</b>, then start a chat and ask it something.</li>
-  </ol>
+  <h2 id="connect">Connect it</h2>
+  <details class="how" id="connect-claude" open>
+    <summary>Claude (web, desktop and mobile)</summary>
+    <div>
+      <ol>
+        <li>Open Settings, then Connectors.</li>
+        <li>Choose Add custom connector.</li>
+        <li>Paste the address. If it asks for a name, call it Katomia. The name is only a label for you.</li>
+        <li>Click Add, then start a chat and ask it something from the list below.</li>
+      </ol>
+      <p class="small muted">You only do this once. After that it is there in any chat; turn it on from the chat&#039;s tools menu if it is off.</p>
+    </div>
+  </details>
+  <details class="how" id="connect-claude-code">
+    <summary>Claude Code (the terminal one)</summary>
+    <div>
+      <code class="cmd" data-mcp-tpl="claude mcp add --scope user --transport http katomia {MCP}">claude mcp add --scope user --transport http katomia https://labs.katomia.com/hapi/mcp</code>
+    </div>
+  </details>
+  <details class="how" id="connect-chatgpt">
+    <summary>ChatGPT</summary>
+    <div>
+      <ol>
+        <li>Open Settings, then Apps &amp; Connectors.</li>
+        <li>Under Advanced settings, turn on Developer mode.</li>
+        <li>Create a connector, paste the address, and choose no authentication.</li>
+        <li>In a chat, pick it from the tools menu, then ask away.</li>
+      </ol>
+      <p class="small muted">Custom connectors depend on your ChatGPT plan, and the menus move. If yours differ, look for &quot;connectors&quot; or &quot;MCP&quot; in settings.</p>
+    </div>
+  </details>
+  <details class="how" id="connect-other">
+    <summary>Cursor, VS Code, and other MCP apps</summary>
+    <div>
+      <ol>
+        <li>Add a remote MCP server of type &quot;Streamable HTTP&quot; (sometimes just &quot;HTTP&quot;).</li>
+        <li>Paste the address. There is no key and no sign-in.</li>
+      </ol>
+    </div>
+  </details>
+  <details class="how" id="connect-browse">
+    <summary>An agent that can only read web pages</summary>
+    <div>
+      <ol>
+        <li>Give it this page&#039;s address: https://labs.katomia.com/agents. It will read the plain-text version and can tell you how to connect.</li>
+        <li>To answer questions about live circles it needs to be connected as above; reading this page alone is not enough.</li>
+      </ol>
+    </div>
+  </details>
 
-  <p class="small muted">Opening that address in a browser shows the same instructions, so it's a safe
-     link to send someone. In Claude Code the one-liner is
-     <code>claude mcp add --scope user --transport http katomia <span id="mcp-url-cli">https://labs.katomia.com/hapi/mcp</span></code>.</p>
-
-  <script>
-    // See the note at the top of advisor.php: this page is a static shell, so the reader's
-    // own origin is the only reliable source for the connect address.
-    (function () {
-      try {
-        var url = window.location.origin + '/hapi/mcp';
-        var a = document.getElementById('mcp-url');
-        var b = document.getElementById('mcp-url-cli');
-        if (a) a.textContent = url;
-        if (b) b.textContent = url;
-      } catch (e) { /* leave the canonical address in place */ }
-    })();
-  </script>
-
-  <h2>Things to ask it</h2>
+  <h2 id="ask">What to ask it: a 101</h2>
+  <p>Ask in your own words; these are only starting points. It answers, and hands you a link. You do the acting.</p>
+  <h3>Find a trade</h3>
   <div class="asks">
-    <p><b>What's going on in the Katomia circles right now?</b><br>
-       <span class="small muted">Every public circle at once — who's at the table, what's on offer, and where a swap is one person short.</span></p>
-    <p><b>Which circles have chickens in them?</b><br>
-       <span class="small muted">Search by what a thing is called, not by its token id. Every answer comes back with a link you can open.</span></p>
-    <p><b>Has that collection been moving lately?</b><br>
-       <span class="small muted">Recent transfers across a whole NFT collection, and who holds it now.</span></p>
-    <p><b>Who holds token 0.0.2341021 on testnet?</b><br>
-       <span class="small muted">Straight off the ledger — including people who have never opened Katomia.</span></p>
-    <p><b>Is 0.0.1532 worth inviting?</b><br>
-       <span class="small muted">What they hold and what they've been up to, before you bring them into a deal.</span></p>
+    <div class="ask"><b>“Where is anything I hold wanted right now? My account is 0.0.1532.”</b><span class="small muted">It reads what you hold, then scans every public circle for someone who wants it.</span><span class="t">hedera_account_assets, katomia_scan_boards</span></div>
+    <div class="ask"><b>“Which circles have chickens in them?”</b><span class="small muted">Search by what a thing is called. The answer always gives you the token id back.</span><span class="t">katomia_scan_boards</span></div>
+    <div class="ask"><b>“The BRL to GBP order book looks stuck. Who could unstick it?”</b><span class="small muted">It finds what someone there wants that nobody there holds, then who holds it on the ledger: people worth inviting.</span><span class="t">katomia_read_board, hedera_token_holders</span></div>
+  </div>
+  <h3>Understand what you see</h3>
+  <div class="asks">
+    <div class="ask"><b>“Explain what&#039;s happening in the Market Hall, in plain words.”</b><span class="small muted">Who is at the table, what&#039;s on offer, what would settle, and the link to open it.</span><span class="t">katomia_list_games, katomia_read_board</span></div>
+    <div class="ask"><b>“Give me a link to that circle with the account numbers big on the felt.”</b><span class="small muted">A link that opens it in the view you asked for. It changes only your screen, nothing else.</span><span class="t">katomia_view_link</span></div>
+  </div>
+  <h3>Check before you trade</h3>
+  <div class="asks">
+    <div class="ask"><b>“Is &quot;Chickens&quot; 0.0.2341021 the real one?”</b><span class="small muted">Who made it, how many exist and who holds them. It warns when two tokens share a name.</span><span class="t">hedera_token_info, hedera_token_holders</span></div>
+    <div class="ask"><b>“Has that collection been moving lately?”</b><span class="small muted">Recent transfers across the whole collection, and how the pieces are spread now.</span><span class="t">hedera_token_activity</span></div>
+    <div class="ask"><b>“Is 0.0.1532 worth inviting?”</b><span class="small muted">What they hold and what they&#039;ve done lately, even if they&#039;ve never opened Katomia.</span><span class="t">hedera_account_assets, hedera_account_history</span></div>
   </div>
 
-  <p class="small muted">Token names on Hedera are not unique and cost nothing to copy, so the advisor
-     always shows the token id beside the name, and flags it when two different tokens in one answer
-     share a name. When they disagree, go by the id.</p>
+  <h2 id="habits">Good habits</h2>
+  <ul>
+    <li>Go by the token id, not the name. Names on Hedera cost nothing to copy; the advisor always shows the id beside the name.</li>
+    <li>Open the link it gives you. That&#039;s where you act, and where you can see for yourself.</li>
+    <li>If an agent ever says it placed an order or reserved something for you, it is mistaken. It has no way to. The circle&#039;s page shows the truth.</li>
+    <li>Say which network you mean (mainnet or testnet) when you ask about an account or token.</li>
+  </ul>
 
-  <h2>What it won't do</h2>
-  <p>It won't join a circle, chat, make an offer, reserve
-     anything or move an asset. It reads only <em>public</em>
-     circles — unlisted and private ones stay
-     invisible to it, and it refuses any id that didn't come from the public list.</p>
+  <div class="later"><p>A Katomia agent that could hold a seat and act for you would be a separate thing, with its own sign-in, your permission, and a security story of its own. Nothing here is a step toward it by accident. When it exists, it will be described on this page too.</p></div>
 
-  <div class="later">
-    <p>A <b>Katomia agent</b> — one that could hold a seat and act for you — is a separate thing, and
-       deliberately kept separate. It would need your permission, your credentials and a security story
-       of its own. Nothing on this page is a step toward that by accident.</p>
-  </div>
+  <h2 id="developers">For developers and curious agents</h2>
+  <dl class="dev">
+    <dt>MCP endpoint</dt>
+    <dd><code class="mcp-fill">https://labs.katomia.com/hapi/mcp</code>: Streamable HTTP, stateless, JSON responses, no authentication. Every tool is annotated read-only.</dd>
+    <dt>This page for agents</dt>
+    <dd><a href="/agents.md"><code>/agents.md</code></a>, or <code>/agents</code> requested with <code>Accept: text/markdown</code>.</dd>
+    <dt>The live tool list</dt>
+    <dd><a href="/agents/tools"><code>/agents/tools</code></a> for people; for programs, POST <code>{"jsonrpc":"2.0","id":1,"method":"tools/list"}</code> to the endpoint.</dd>
+    <dt>Index for language models</dt>
+    <dd><a href="/llms.txt"><code>/llms.txt</code></a></dd>
+  </dl>
 
-  <p class="small muted">Early days, and we'd like to hear how you get on — the 💬 button is the fastest
-     way to tell us.</p>
-
-  <div data-kfb="advisor-page" data-kfb-scope="page" data-kfb-label="Advisor help page" class="kfb-item"></div>
+  <p class="small muted" style="margin-top:22px">Early days, and we'd like to hear how you get on: the 💬 button is the fastest way to tell us.</p>
+  <div data-kfb="agents-page" data-kfb-scope="page" data-kfb-label="Agent home page" class="kfb-item"></div>
 
 </div>
+
+<script>
+  // The connect address follows the reader's own origin (see the note at the top).
+  (function () {
+    var url;
+    try { url = window.location.origin + '/hapi/mcp'; } catch (e) { return; }
+    var a = document.getElementById('mcp-url'); if (a) a.textContent = url;
+    document.querySelectorAll('.mcp-fill').forEach(function (el) { el.textContent = url; });
+    document.querySelectorAll('[data-mcp-tpl]').forEach(function (el) { el.textContent = el.getAttribute('data-mcp-tpl').replace('{MCP}', url); });
+    var b = document.getElementById('copy-url');
+    if (b) b.addEventListener('click', function () {
+      var done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy'; }, 1800); };
+      try { navigator.clipboard.writeText(url).then(function () { done('Copied'); }, function () { done('Select and copy'); }); }
+      catch (e) { done('Select and copy'); }
+    });
+  })();
+</script>
 
 <script>  window.CONFIG = {
     HAPI_BASE: "api.katomia.com/hapi"
@@ -1355,13 +1453,13 @@ window.katomiaNet = (() => {
 </script>
 
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-core.js?v=1796729772"></script>
-<script src="katomia-helpers.js?v=1796729772"></script>
-<script src="kemoji.js?v=1796729772"></script>
-<script src="katomia-profile.js?v=1796729772"></script>
+<script src="katomia-core.js?v=1796918381"></script>
+<script src="katomia-helpers.js?v=1796918381"></script>
+<script src="kemoji.js?v=1796918381"></script>
+<script src="katomia-profile.js?v=1796918381"></script>
 <script src="https://api.katomia.com/hapi/feedback-widget.js"
         data-product="katomia"
         data-screenshot="0"></script>
-<script src="kfeedbits.js?v=1796836979"></script>
+<script src="kfeedbits.js?v=1796918381"></script>
 </body>
 </html>

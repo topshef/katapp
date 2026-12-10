@@ -126,8 +126,13 @@ done
 render "$K/index.php?page=markets"           m/katomia/markets.html
 render "$K/index.php?page=circles"           m/katomia/circles.html
 render "$K/index.php?page=learn"             m/katomia/learn.html
-# KATOMIA-MCP5: the advisor help page. Buried — reached from /learn's FAQ, not the menu.
-render "$K/index.php?page=advisor"           m/katomia/advisor.html
+# KATOMIA-MCP5 → AGENT-HOME1: still buried — reached from /learn's FAQ, not the menu.
+# AGENT-HOME1 (owner 2026-12-10): the agent home replaced it. /advisor redirects to /agents (router.js).
+# agents-content.php is the one source for the page, its Markdown twin and llms.txt.
+render "$K/index.php?page=agents"            m/katomia/agents.html
+render "$K/agents-tools.php"                 m/katomia/agents-tools.html   # draws the live tools/list in the browser
+render "$K/agents-md.php"                    m/katomia/agents.md
+render "$K/llms-txt.php"                     m/katomia/llms.txt
 render "$K/index.php?page=host"              m/katomia/host.html
 render "$K/index.php?page=create"            m/katomia/create.html
 render "$K/index.php?page=create&skin=basic" m/katomia/create-basic.html   # ENTRY-CREATEBASIC1

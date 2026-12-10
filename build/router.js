@@ -7,7 +7,11 @@
 //  live under m/katomia/ in the bundle (so the old addresses keep their files); the URLs drop it.
 //  page routes (clean URL → rendered shell; the shell's JS reads ids from the URL)
 //   /, /welcome                        → m/katomia/index.html   (?skin=liquid|clay|bubble → index-<skin>.html)
-//   /markets|circles|learn|host|create|binding|advisor → m/katomia/<name>.html
+//   /markets|circles|learn|host|create|binding|agents → m/katomia/<name>.html
+//   /agents with Accept preferring text/markdown → m/katomia/agents.md (AGENT-HOME1: one address,
+//                                        HTML for people, Markdown for agents; Vary: Accept on both)
+//   /agents.md, /agents/tools, /llms.txt → m/katomia/agents.md | agents-tools.html | llms.txt
+//   /advisor, /m/katomia/advisor        → 302 /agents (the page's old name, KATOMIA-MCP5)
 //                                        (create?skin=basic → create-basic.html)
 //   /game/<id>                         → m/katomia/game.html
 //   /board/<id>                        → m/katomia/board.html
@@ -28,7 +32,7 @@
 //  /m/katomia/<file> addresses are still real files, so a page cached before the move works.
 //  sibling assets (under /game/<id> and /board/<id> the browser resolves relative paths one
 //  level deep, so rewrite back to the m/katomia/ sibling — at the root and at the old prefix)
-//   /(game|board|trade)/<file>.<ext>   → /m/katomia/<file>.<ext>
+//   /(game|board|trade|agents)/<file>.<ext> → /m/katomia/<file>.<ext>
 //   /m/katomia/(game|board)/<file>.<ext> → /m/katomia/<file>.<ext>
 //  API — everything below is forwarded to the kpay-api-alias Worker over the HAPI SERVICE
 //  BINDING (Workers cannot fetch sibling *.workers.dev URLs on the same account, error 1042).
@@ -79,7 +83,7 @@ const K = '/m/katomia';
 // trial (see the route map); 301 once the owner keeps the root layout.
 const OLDPAGE_CODE = 302;
 // the old page addresses, matched whole; the redirect target is the same path without K
-const OLDPAGE = /^\/m\/katomia(?:\/?|\/(?:welcome|markets|circles|learn|host|create|binding|advisor)\/?|\/(?:game|board)(?:\/[^/.]+)?\/?|\/(?:KEA|kea)(?:\/|\/index\.php|\/app\.html)?|\/qa\/?|\/binding\.php)$/;
+const OLDPAGE = /^\/m\/katomia(?:\/?|\/(?:welcome|markets|circles|learn|host|create|binding|agents)\/?|\/(?:game|board)(?:\/[^/.]+)?\/?|\/(?:KEA|kea)(?:\/|\/index\.php|\/app\.html)?|\/qa\/?|\/binding\.php)$/;
 // KATAPP-SPLIT1 (owner 2026-10-19): katapp is the Katomia front end alone. Keaton (/keaton and
 // its old home /future/v3), the deal pages (/deal) and the V1 archive (/legacy) stayed in
 // phpjabbers, so this Worker hands those paths, request unchanged, to the PAGES service binding —
@@ -90,7 +94,24 @@ const OLDPAGE = /^\/m\/katomia(?:\/?|\/(?:welcome|markets|circles|learn|host|cre
 // (FEEDBACK-TAG1, the feedback tag the handed-through pages load from THIS origin).
 const HANDTHROUGH = /^\/(?:keaton|deal|deals|legacy)(?:\/|$)|^\/future\/v3(?:\/|$)|^\/assets\/js\/page-feedback\.js$/;
 export const handThrough = (url) => HANDTHROUGH.test(url.pathname);
-const PAGES = new Set(['welcome', 'markets', 'circles', 'learn', 'host', 'create', 'binding', 'advisor']);
+const PAGES = new Set(['welcome', 'markets', 'circles', 'learn', 'host', 'create', 'binding', 'agents']);
+// AGENT-HOME1 (owner 2026-12-10): the agent home. The old /advisor address (and its /m/katomia form,
+// matched first so it is one hop, not two) redirects here: advisor answers and the FAQ linked it.
+const ADVISOR_OLD = /^(?:\/m\/katomia)?\/advisor\/?$/;
+// Content negotiation: an agent that asks for Markdown first (Claude Code's fetch sends
+// "text/markdown, text/html, */*") gets the page's Markdown twin at the same address.
+export function wantsMarkdown(accept) {
+  let md = -1, html = -1;
+  for (const part of String(accept || '').toLowerCase().split(',')) {
+    const [type, ...params] = part.trim().split(';');
+    const qp = params.map(x => x.trim()).find(x => x.startsWith('q='));
+    const q = qp ? parseFloat(qp.slice(2)) : 1;
+    if (Number.isNaN(q)) continue;
+    if (type === 'text/markdown' || type === 'text/x-markdown') md = Math.max(md, q);
+    else if (type === 'text/html') html = Math.max(html, q);
+  }
+  return md > 0 && md >= html;
+}
 const LANDING_SKINS = new Set(['liquid', 'clay', 'bubble']);
 // The alias's own path allowlist is [A-Za-z0-9/_~-]: no dots, so "..", hidden files and
 // traversal are unexpressible (same SAFE BY OMISSION rule as the .htaccess hapi rule).
@@ -101,7 +122,7 @@ const RHAPI = /^\/hapi\/([A-Za-z0-9/_~-]+)\/?$/;
 const ACTION = /^[A-Za-z0-9_-]+$/;
 // TRADE-BOX1 (owner 2026-12-08): `trade` joins game and board in both patterns below. It is NOT in
 // OLDPAGE on purpose: the page was born at the root, so no /m/katomia/trade/<id> address ever existed.
-const SIBLING = /^(?:\/m\/katomia)?\/(?:game|board|trade)\/(.+\.[^/]+)$/;   // [/m/katomia]/game/<any>.<ext>
+const SIBLING = /^(?:\/m\/katomia)?\/(?:game|board|trade|agents)\/(.+\.[^/]+)$/;   // [/m/katomia]/game/<any>.<ext>; AGENT-HOME1: /agents/tools asks for ../katomia.css as /agents/katomia.css
 const IDPAGE = /^\/(game|board|trade)(?:\/([^/.]+))?\/?$/;            // game, board, trade, or …/<id> (ROOT-MOVE1: at the root)
 // The kpool widget's txRead is hardcoded to this absolute path (model.js), which lab22
 // served via m/bid/explore/.htaccess `^kpool$ -> kpool.php` -> <backend>/kpool/<action>.
@@ -172,6 +193,20 @@ function asset(env, request, url, path) {
   return env.ASSETS.fetch(new Request(new URL(path + url.search, url), request));
 }
 
+// AGENT-HOME1: one address, two forms. Serve the Markdown twin to a request that prefers it, set the
+// type a .md/.txt file needs (the asset store may not know text/markdown), and say Vary: Accept so a
+// cache never hands a person the Markdown or an agent the HTML.
+async function typedAsset(env, request, url, r) {
+  const md = r.negotiate && wantsMarkdown(request.headers.get('accept'));
+  const res = await asset(env, request, url, md ? r.negotiate : r.path);
+  const out = new Response(res.body, res);
+  if (md) out.headers.set('content-type', 'text/markdown; charset=utf-8');
+  else if (r.type) out.headers.set('content-type', r.type);
+  if (r.negotiate) out.headers.append('vary', 'Accept');
+  if (md || r.type) out.headers.set('access-control-allow-origin', '*');
+  return out;
+}
+
 async function proxyAlias(env, request, url, path, search = url.search) {
   const target = new URL(path + search, env.ALIAS_ORIGIN || 'https://api.katomia.com');
   const headers = new Headers(request.headers);
@@ -219,7 +254,12 @@ export function route(url) {
   if (oldSignLink(url)) return { kind: 'redirect', to: '/sign/' };   // SIGNPAGE-HOME1 (query rides along)
   // ROOT-MOVE1: Katomia's pages at the root; every old /m/katomia page address redirects there
   if (p === '/m' || p === '/m/') return { kind: 'redirect', to: '/' };
+  if (ADVISOR_OLD.test(p)) return { kind: 'redirect', to: '/agents', code: 302 };   // AGENT-HOME1
   if (OLDPAGE.test(p)) return { kind: 'redirect', to: p.slice(K.length) || '/', code: OLDPAGE_CODE };
+  if (p === '/agents' || p === '/agents/') return { kind: 'asset', path: K + '/agents.html', negotiate: K + '/agents.md' };
+  if (p === '/agents.md') return { kind: 'asset', path: K + '/agents.md', type: 'text/markdown; charset=utf-8' };
+  if (p === '/agents/tools' || p === '/agents/tools/') return { kind: 'asset', path: K + '/agents-tools.html' };
+  if (p === '/llms.txt') return { kind: 'asset', path: K + '/llms.txt', type: 'text/plain; charset=utf-8' };
   if (p === '/' || p === '/welcome' || p === '/welcome/') {
     const skin = url.searchParams.get('skin');
     return { kind: 'asset', path: K + (skin && LANDING_SKINS.has(skin) ? `/index-${skin}.html` : '/index.html') };
@@ -306,7 +346,7 @@ export default {
     }
     switch (r.kind) {
       case 'redirect': return Response.redirect(new URL(r.to + url.search, url), r.code || 302);
-      case 'asset':    return asset(env, request, url, r.path);
+      case 'asset':    return r.negotiate || r.type ? typedAsset(env, request, url, r) : asset(env, request, url, r.path);
       case 'alias':    return proxyAlias(env, request, url, r.path, r.search);
       case 'wc':       return wcConfig(env, request, url);
       case 'empty':    return new Response(null, { status: 204 });

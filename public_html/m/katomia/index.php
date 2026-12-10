@@ -35,8 +35,10 @@ if ($page == 'learn') {
 // KATOMIA-MCP5 (user 2026-09-15): the advisor help page. Deliberately NOT in the
 // header menu — "bury it in the documents ... not something we shout about from the
 // site". Reached from the learn/FAQ page and from links we hand out directly.
-if ($page == 'advisor') {
-	require_once("advisor.php");
+// AGENT-HOME1 (owner 2026-12-10): the advisor page became the agent home, agents.php (/agents).
+// 'advisor' still renders it, for any PHP host that serves ?page=advisor.
+if ($page == 'agents' || $page == 'advisor') {
+	require_once("agents.php");
 	exit;
 }
 

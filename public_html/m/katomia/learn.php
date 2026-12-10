@@ -450,8 +450,8 @@ body{ background-color: rgb(24, 26, 28); color: rgb(197, 204, 214); }
 
     <details>
       <summary>Can I get an AI to help me read a <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?>?</summary>
-      <p>Yes — there's a <a href="<?= $katomiaBase ?>/advisor">Katomia advisor</a> you can connect to
-         Claude. It can see every public <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?> at once
+      <p>Yes — there's a <a href="<?= $katomiaBase ?>/agents">Katomia advisor</a> you can connect to
+         Claude, ChatGPT or another AI app. It can see every public <?= htmlspecialchars($T['one'], ENT_QUOTES, 'UTF-8') ?> at once
          and the Hedera ledger underneath them, so it's good at questions no single screen answers —
          "which <?= htmlspecialchars($T['many'], ENT_QUOTES, 'UTF-8') ?> have chickens in them?", or who
          you'd need to invite to complete a swap.</p>

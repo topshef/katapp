@@ -103,3 +103,5 @@ public_html/vendor/ksig/app/
 # the live site 404s on /keaton/widget.json and the katui "fresh" job has been red on every run.
 !build/dist/keaton/widget.json
 !build/dist-gcp/keaton/widget.json
+# AGENT-HOME1: the site index for language models is a built file that must deploy
+!build/dist/m/katomia/llms.txt
