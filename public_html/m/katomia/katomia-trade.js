@@ -379,7 +379,7 @@
     balances: {}, balancesAt: 0,    // account's holdings (raw), from the backend's read-only preview
     walletTried: false,
     phase: "idle",                  // idle | wallet | seat | order | sign | settle | done | failed
-    said: "", saidKind: "", receipt: null
+    said: "", saidKind: "", receipts: [], saidAbove: false
   }
   const BUSY = new Set(["wallet", "seat", "order", "sign", "settle"])
   const LINK = deepLink(location.search)   // DEEPLINK1: applied once, when the page first shows the pair
@@ -619,7 +619,9 @@
     const out = $("tbSaid")
     out.textContent = S.said
     out.dataset.kind = S.saidKind
-    show(out, !!S.said && !BUSY.has(S.phase) && !S.receipt)   // RESULT-CARD1: with a receipt, the card's header says it
+    // RESULT-CARD1: with a receipt, the card's header says it; RECEIPT-PERTX1: unless only part of it settled,
+    // which the cards (one per settled transaction) cannot say on their own
+    show(out, !!S.said && !BUSY.has(S.phase) && (!S.receipts.length || S.saidAbove))
     renderReceipt()
     renderMine()
   }
@@ -653,33 +655,64 @@
   // RESULT-CARD1: the outcome is the card's header, "✓ Settled", with the details under it.
   // SETTLED-AGO1/2 (owner 2026-12-09): and whether it is recent, so coming back from the wallet app it is plain
   // this is the trade just made: "Settled just now", "Settled moments ago", then plain "Settled" (settledWhen).
-  function renderHead(){
-    const r = S.receipt
-    if(!r) return
-    const head = $("tbRcHead"), said = String(S.said || ""), good = S.saidKind === "good"
+  // RECEIPT-PERTX1 (owner 2026-12-10, KIX klab-2 #8534; B174 "one receipt per transaction … a card, you can X
+  // close them"): one card per settled transaction, each with its own numbers, so every card matches one
+  // transaction on HashScan. The page's own card (#tbReceipt, its ids kept) is the first; a trade that settled
+  // in more (rare: more than nine parties) takes a copy of it per further transaction. Every card has an ×.
+  function receiptCards(){
+    const first = $("tbReceipt"), list = S.receipts || []
+    const copies = [...first.parentNode.querySelectorAll(".tb-result[data-rc-copy]")]
+    while(copies.length > Math.max(0, list.length - 1)) copies.pop().remove()
+    while(copies.length < list.length - 1){
+      const c = first.cloneNode(true)
+      c.removeAttribute("id"); c.dataset.rcCopy = "1"
+      c.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"))
+      c.querySelectorAll("[aria-live]").forEach(e => e.removeAttribute("aria-live"))   // the first card speaks for them
+      ;(copies[copies.length - 1] || first).after(c)
+      copies.push(c)
+    }
+    return [first, ...copies]
+  }
+  const part = (card, name) => card.querySelector('[data-rc="' + name + '"]')
+
+  // this is the trade just made: "Settled just now", "Settled moments ago", then plain "Settled" (settledWhen);
+  // with several transactions each card says which it is ("1 of 2")
+  function fillHead(card, r, i, n){
+    const head = part(card, "head"), said = String(S.said || "")
     const when = settledWhen(r.settledAt, Date.now())
-    const text = (good ? "✓ " : "") + said.replace(/\.$/, "") + (when ? (good ? " " : " · ") + when : "")
+    const text = "✓ Settled" + (when ? " " + when : "") + (n > 1 ? " · " + (i + 1) + " of " + n : "")
     if(head.textContent !== text) head.textContent = text
-    head.dataset.kind = S.saidKind || ""
+    head.dataset.kind = "good"
     head.dataset.said = said
+  }
+  function renderHead(){
+    const list = S.receipts || []
+    if(!list.length) return
+    receiptCards().forEach((card, i) => fillHead(card, list[i], i, list.length))
   }
 
   function renderReceipt(){
-    const box = $("tbReceipt"), r = S.receipt
-    show(box, !!r)
-    if(!r) return
-    renderHead()
-    const rt = $("tbRcRate")   // NET-RATE1
+    const list = S.receipts || [], cards = receiptCards()
+    show($("tbReceipt"), list.length > 0 && !list[0].closed)
+    list.forEach((r, i) => fillCard(cards[i], r, i, list.length))
+  }
+
+  function fillCard(card, r, i, n){
+    card.dataset.rcI = String(i)
+    show(card, !r.closed)
+    if(r.closed) return
+    fillHead(card, r, i, n)
+    const rt = part(card, "rate")   // NET-RATE1
     rt.textContent = r.rate || ""
-    show(rt, !!r.rate); show($("tbRcRateT"), !!r.rate)
-    $("tbRcGave").textContent = r.gave
-    $("tbRcGot").textContent = r.got
-    $("tbRcWith").textContent = r.withWhom
+    show(rt, !!r.rate); show(part(card, "rateT"), !!r.rate)
+    part(card, "gave").textContent = r.gave
+    part(card, "got").textContent = r.got
+    part(card, "with").textContent = r.withWhom
     // KEA-ORDERS1: the deal each other account signs under, when it is published; a link, written as text
-    const dd = $("tbRcDeal"), dt = $("tbRcDealT"), deals = r.deals || []
+    const dd = part(card, "deal"), dt = part(card, "dealT"), deals = r.deals || []
     while(dd.firstChild) dd.removeChild(dd.firstChild)
-    deals.forEach((d, i) => {
-      if(i) dd.appendChild(document.createElement("br"))
+    deals.forEach((d, j) => {
+      if(j) dd.appendChild(document.createElement("br"))
       dd.appendChild(document.createTextNode(d.account + " signs under "))
       const l = document.createElement("a")
       l.href = "/deal/?id=" + encodeURIComponent(d.dealId); l.target = "_blank"; l.rel = "noopener"
@@ -688,13 +721,13 @@
       dd.appendChild(l)
     })
     show(dt, deals.length > 0); show(dd, deals.length > 0)
-    const ct = $("tbRcTime")   // TX-TIMING1
+    const ct = part(card, "time")   // TX-TIMING1
     ct.textContent = r.consensus || ""
     show(ct, !!r.consensus)
     // RECEIPT-ROW1 (owner 2026-12-09): a "Receipt" row whose link is the word KPay (kpay.uk), and under it the
     // transaction id itself, linked to HashScan: both links, nothing said twice, and the id stays on screen
     // for anyone recording it. Only our own links (kpay.uk, hashscan.io), written as text.
-    const tx = $("tbRcTx"), kp = $("tbRcKpay")
+    const tx = part(card, "tx"), kp = part(card, "kpay")
     const txs = (r.txs || []).filter(t => /^https:\/\/hashscan\.io\//.test(t.link))
     const link = (href, text, title) => {
       const l = document.createElement("a")
@@ -704,17 +737,17 @@
     while(tx.firstChild) tx.removeChild(tx.firstChild)
     while(kp.firstChild) kp.removeChild(kp.firstChild)
     let kpays = 0
-    txs.forEach((t, i) => {
-      if(i) tx.appendChild(document.createElement("br"))
+    txs.forEach((t, j) => {
+      if(j) tx.appendChild(document.createElement("br"))
       const a = link(t.link, t.txid, "The transaction on HashScan"); a.className = "tb-id"
       tx.appendChild(a)
       if(/^https:\/\/kpay\.uk\/tx\//.test(t.kpay || "")){
         if(kpays++) kp.appendChild(document.createTextNode(" · "))
-        kp.appendChild(link(t.kpay, txs.length > 1 ? "KPay " + (i + 1) : "KPay", "The receipt on kpay.uk"))
+        kp.appendChild(link(t.kpay, txs.length > 1 ? "KPay " + (j + 1) : "KPay", "The receipt on kpay.uk"))
       }
     })
     show(tx, txs.length > 0)
-    show(kp, kpays > 0); show($("tbRcKpayT"), kpays > 0)
+    show(kp, kpays > 0); show(part(card, "kpayT"), kpays > 0)
   }
 
   // TX-TIMING1: the pool's timing for a settled transaction; its receipt may take a moment to be readable
@@ -941,7 +974,7 @@
     const net = S.game.network, acct = S.account, pay = S.pay, get = S.get
     const mp = S.meta[pay], mg = S.meta[get]
     const typedRaw = toRaw($("tbPayAmt").value, mp.decimals)
-    S.receipt = null; S.said = ""
+    S.receipts = []; S.saidAbove = false; S.said = ""
     let placed = false, signed = false
     const stop = (text, kind) => { S.phase = "failed"; say(text, kind || "warn") }
     try {
@@ -1061,45 +1094,49 @@
       const good = results.filter(r => r.ok)
       if(!good.length) return stop("You signed, but it did not settle: the other side did not sign in time, or the network refused it. Nothing moved.")
 
-      // 6. the receipt, from the transaction itself, not from the estimate
-      let gave = 0, got = 0
-      const others = new Set()
-      for(const r of good){
+      // 6. the receipts, from the transactions themselves, not from the estimate. RECEIPT-PERTX1: one per settled
+      //    transaction, each with its own numbers, so a card never sums two transactions into one
+      const hashscan = txid => "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(txid)
+      S.receipts = good.map(r => {
         const legs = myLegs(r.ok.pchbasis, acct)
-        gave += -(legs[pay] || 0); got += legs[get] || 0
+        const gave = -(legs[pay] || 0), got = legs[get] || 0
+        const others = new Set()
         const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
         for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
-      }
-      const nr = netRate(gave, got, mp.decimals, mg.decimals, o.payRaw, o.wantRaw)   // NET-RATE1: o is the order sent
-      // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
-      const settledAt = Math.max(0, ...good.map(r => Number(r.ok && r.ok.settledAt) || 0)) || Date.now()
-      S.receipt = {
-        settledAt,
-        rate: nr ? "1 " + mp.symbol + " = " + fmtRate(nr.rate) + " " + mg.symbol + (nr.vs ? " (" + nr.vs + ")" : "") : "",
-        gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
-        withWhom: [...others].join(", "),
-        link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(good[good.length - 1].txid),
-        // every transaction that settled, so a receipt summed over two never shows only one of them
-        // KPAYLINK1: kpay.uk's receipt takes the hyphen form of the id (katomia-helpers.js kpayTxPath)
-        txs: good.map(r => ({ txid: r.txid, link: "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(r.txid),
-          kpay: (net === "mainnet" || net === "testnet") ? "https://kpay.uk/tx/" + net + "/" + kpayTxPath(r.txid) : "" })),
-        deals: []
-      }
-      // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
-      const receipt = S.receipt
+        // NET-RATE1: o is the order sent; a rate is a ratio, so each transaction's compares with the same quote
+        const nr = netRate(gave, got, mp.decimals, mg.decimals, o.payRaw, o.wantRaw)
+        return {
+          txid: r.txid,
+          // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
+          settledAt: Number(r.ok && r.ok.settledAt) || Date.now(),
+          rate: nr ? "1 " + mp.symbol + " = " + fmtRate(nr.rate) + " " + mg.symbol + (nr.vs ? " (" + nr.vs + ")" : "") : "",
+          gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
+          others: [...others], withWhom: [...others].join(", "),
+          // KPAYLINK1: kpay.uk's receipt takes the hyphen form of the id (katomia-helpers.js kpayTxPath)
+          txs: [{ txid: r.txid, link: hashscan(r.txid), kpay: (net === "mainnet" || net === "testnet") ? "https://kpay.uk/tx/" + net + "/" + kpayTxPath(r.txid) : "" }],
+          deals: [], closed: false
+        }
+      })
+      const receipts = S.receipts
       // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
-      readConsensus(net, good[good.length - 1].txid).then(text => {
-        if(S.receipt !== receipt || !text) return
+      for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
+        if(S.receipts !== receipts || !text) return
         receipt.consensus = text
         render()
       })
+      // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
       loadOrderDeals(net).then(map => {
-        if(S.receipt !== receipt) return
-        receipt.deals = [...others].filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
-        if(receipt.deals.length) render()
+        if(S.receipts !== receipts) return
+        let any = false
+        for(const receipt of receipts){
+          receipt.deals = receipt.others.filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
+          if(receipt.deals.length) any = true
+        }
+        if(any) render()
       })
       S.phase = "done"; S.typed = false
-      say(good.length < results.length ? "Part of it settled; the rest did not." : "Settled.", "good")
+      S.saidAbove = good.length < results.length
+      say(S.saidAbove ? "Part of it settled; the rest did not. Each card below is one that settled." : "Settled.", S.saidAbove ? "" : "good")
       loadBalances(true)
     } catch(e){
       // anything unforeseen: say what is known for certain and no more
@@ -1123,6 +1160,15 @@
       return
     }
     $("tbPayAmt").addEventListener("input", () => { S.typed = true; render() })
+    // RECEIPT-PERTX1: the × on a result card closes that card only (copies included, so listen on their parent)
+    $("tbReceipt").parentNode.addEventListener("click", e => {
+      const x = e.target && e.target.closest ? e.target.closest(".tb-rc-x") : null
+      if(!x) return
+      const card = x.closest(".tb-result"), r = (S.receipts || [])[Number(card && card.dataset.rcI)]
+      if(!r) return
+      r.closed = true
+      render()
+    })
     $("tbFlip").addEventListener("click", () => { const p = S.pay; S.pay = S.get; S.get = p; S.typed = false; render() })
     $("tbPair").addEventListener("change", e => {
       S.pair = String(e.target.value).split("|"); S.pay = S.pair[0]; S.get = S.pair[1]; S.typed = false
@@ -1136,7 +1182,7 @@
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
     // SETTLED-AGO2: the header moves between its bands while the page is in view (it changes twice at most);
     // coming back to the page updates it at once
-    setInterval(() => { if(S.receipt && document.visibilityState === "visible") renderHead() }, 5000)
+    setInterval(() => { if(S.receipts.length && document.visibilityState === "visible") renderHead() }, 5000)
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") renderHead() })
     status("Reading the book…", "info")
     tick()

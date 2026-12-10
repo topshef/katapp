@@ -250,7 +250,7 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(Object.keys(T.orderDealsByAccount(index, { [A]: { dealId: A, deal: orderDeal('<img src=x>') } }, 'testnet')).length === 0, 'an account that is not 0.0.N is not used')
   ok(Object.keys(T.orderDealsByAccount(null, null, 'testnet')).length === 0 && Object.keys(T.orderDealsByAccount({ deals: [{ dealId: 'zz', role: 'order', network: 'testnet' }] }, {}, 'testnet')).length === 0, 'no catalogue, or a bad id, is simply nothing')
   const page = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/m/katomia/trade.php'), 'utf8')
-  ok(/id="tbRcDealT" hidden/.test(page) && /id="tbRcDeal" hidden/.test(page), 'the receipt row for it is hidden until there is a deal to show')
+  ok(/id="tbRcDealT"[^>]*\shidden/.test(page) && /id="tbRcDeal"[^>]*\shidden/.test(page), 'the receipt row for it is hidden until there is a deal to show')
 }
 
 // NET-RATE1: the rate a trade got, against the quote ("You get, at least" = the order's own minimum)
@@ -307,7 +307,10 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
   ok(T.consensusText({ submitToReceiptMs: 10000 }) === '' && T.consensusText({ submitToReceiptMs: 0 }) === '' && T.consensusText({ submitToReceiptMs: -5 }) === '', 'consensus: 10 s or more, zero or negative shows nothing')
   ok(T.consensusText(null) === '' && T.consensusText({ submitToReceiptMs: null }) === '' && T.consensusText({}) === '', 'consensus: unknown shows nothing')
   const page = fs.readFileSync(path.join(here, '../../public_html/m/katomia/trade.php'), 'utf8')
-  ok(/id="tbRcTime" hidden/.test(page), 'consensus: the line is hidden until there is a time to show')
+  ok(/id="tbRcTime"[^>]*\shidden/.test(page), 'consensus: the line is hidden until there is a time to show')
+  // RECEIPT-PERTX1 (owner 2026-12-10): every result card can be closed, and every part a copy fills is named
+  ok(/<button class="tb-rc-x" type="button" data-rc="x" aria-label="Close this receipt"/.test(page), 'receipt cards: an × button, labelled for screen readers')
+  ok(['head', 'gave', 'got', 'rateT', 'rate', 'with', 'dealT', 'deal', 'time', 'kpayT', 'kpay', 'tx'].every(n => page.includes('data-rc="' + n + '"')), 'receipt cards: every part the page fills is named, so a copy per transaction can be filled the same way')
 }
 
 // FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it

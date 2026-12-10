@@ -102,8 +102,8 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-said{ font-size:14px; border-radius:10px; padding:9px 11px; background:var(--tb-warn-soft); color:var(--tb-warn); }
   .tb-said[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); font-weight:600; }
   .tb-said[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
-  .tb-result{ border:1px solid var(--tb-line); border-radius:12px; overflow:hidden; }
-  .tb-rc-head{ font-size:15px; font-weight:600; padding:9px 12px; background:var(--tb-warn-soft); color:var(--tb-warn); border-bottom:1px solid var(--tb-line); }
+  .tb-result{ border:1px solid var(--tb-line); border-radius:12px; overflow:hidden; position:relative; }
+  .tb-rc-head{ font-size:15px; font-weight:600; padding:9px 48px 9px 12px; background:var(--tb-warn-soft); color:var(--tb-warn); border-bottom:1px solid var(--tb-line); }
   .tb-rc-head[data-kind="good"]{ background:var(--tb-good-soft); color:var(--tb-good); }
   .tb-rc-head[data-kind="error"]{ background:var(--tb-bad-soft); color:var(--tb-bad); }
   .tb-receipt{ padding:10px 12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
@@ -112,6 +112,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-receipt a{ color:var(--tb-accent); }
   .tb-receipt .tb-rc-tx{ grid-column:1 / -1; font-size:13px; }
   .tb-receipt .tb-rc-tx .tb-id{ color:var(--tb-accent); }
+  /* RECEIPT-PERTX1 (owner 2026-12-10): every result card closes with its own ×; a finger-sized target */
+  .tb-rc-x{ position:absolute; top:0; right:0; width:44px; height:40px; border:0; background:none; color:var(--tb-muted); font-size:22px; line-height:1; cursor:pointer; }
+  .tb-rc-x:hover, .tb-rc-x:focus-visible{ color:var(--tb-ink); }
   .tb-mine{ font-size:13.5px; color:var(--tb-muted); }
   .tb-mine-h{ font-weight:600; color:var(--tb-ink); }
   .tb-mine-list{ list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
@@ -216,23 +219,27 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
              RESULT-CARD1 (owner 2026-12-09): once there is a receipt, the outcome is the card's header ("✓ Settled")
              and the details sit under it, as the signing modal does; the separate banner is for outcomes with none. -->
         <div class="tb-said" id="tbSaid" role="status" aria-live="polite" hidden></div>
+        <!-- RECEIPT-PERTX1 (owner 2026-12-10, B174 "one receipt per transaction … a card, you can X close them"):
+             this is the card for the first transaction; a trade that settles in more takes a copy of it per
+             transaction (katomia-trade.js renderReceipt), each filled through its data-rc names -->
         <div class="tb-result" id="tbReceipt" hidden>
-        <div class="tb-rc-head" id="tbRcHead" role="status" aria-live="polite"></div>
+        <div class="tb-rc-head" id="tbRcHead" data-rc="head" role="status" aria-live="polite"></div>
+        <button class="tb-rc-x" type="button" data-rc="x" aria-label="Close this receipt" title="Close">×</button>
         <dl class="tb-receipt">
-          <dt>You gave</dt><dd id="tbRcGave"></dd>
-          <dt>You got</dt><dd id="tbRcGot"></dd>
+          <dt>You gave</dt><dd id="tbRcGave" data-rc="gave"></dd>
+          <dt>You got</dt><dd id="tbRcGot" data-rc="got"></dd>
           <!-- NET-RATE1: the rate the trade got, and how it compares with the quote -->
-          <dt id="tbRcRateT" hidden>Net rate</dt><dd id="tbRcRate" hidden></dd>
-          <dt>With</dt><dd class="tb-id" id="tbRcWith"></dd>
+          <dt id="tbRcRateT" data-rc="rateT" hidden>Net rate</dt><dd id="tbRcRate" data-rc="rate" hidden></dd>
+          <dt>With</dt><dd class="tb-id" id="tbRcWith" data-rc="with"></dd>
           <!-- KEA-ORDERS1: the published deal the other side signs under, when there is one -->
-          <dt id="tbRcDealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" hidden></dd>
+          <dt id="tbRcDealT" data-rc="dealT" hidden>Their deal</dt><dd class="tb-id" id="tbRcDeal" data-rc="deal" hidden></dd>
           <!-- "See receipt <txid>": the id opens its kpay.uk receipt, with HashScan beside it (owner, B160 and 9 Dec:
                "see receipt [txid] … link both kpay and hashscan") -->
           <!-- TX-TIMING1: "Consensus reached in 1.2 s", from the pool's submit to the network's receipt -->
-          <dd class="tb-rc-tx" id="tbRcTime" hidden></dd>
+          <dd class="tb-rc-tx" id="tbRcTime" data-rc="time" hidden></dd>
           <!-- RECEIPT-ROW1: "Receipt: KPay", and the transaction id under it, linked to HashScan -->
-          <dt id="tbRcKpayT" hidden>Receipt</dt><dd id="tbRcKpay" hidden></dd>
-          <dd class="tb-rc-tx" id="tbRcTx" hidden></dd>
+          <dt id="tbRcKpayT" data-rc="kpayT" hidden>Receipt</dt><dd id="tbRcKpay" data-rc="kpay" hidden></dd>
+          <dd class="tb-rc-tx" id="tbRcTx" data-rc="tx" hidden></dd>
         </dl>
         </div>
 

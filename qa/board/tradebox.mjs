@@ -104,12 +104,28 @@ function world(scenario) {
         source: { fills: [{ fillId: 1, orderId: best.id, takerOrderId: '900', numerator: pay, denominator: best.wnt.amount, takerNumerator: 1, takerDenominator: 1 }],
           orders: { [best.id]: best.mo, 900: w.myOrders[900] }, offers: [], context: { gameId: ID, network: 'testnet' } } }
       w.got = get; w.paid = pay; w.maker = best.g.accountId
+      // RECEIPT-PERTX1: 'twotx' settles the same fill as two transactions, as the matcher does past nine parties
+      if (scenario === 'twotx') {
+        const p1 = Math.floor(pay / 2)
+        w.parts = [[p1, Math.trunc(-best.g.amount * p1 / best.wnt.amount)], [pay - p1, Math.trunc(-best.g.amount * (pay - p1) / best.wnt.amount)]]
+        w.txs = w.parts.map(([p, g], i) => ({ ...w.tx, txid: `${ME}@${secs}.00000000${i + 1}`, pch: w.tx.pch.slice(0, -1) + (i + 1),
+          pchbasis: { network: 'testnet', type: 'TransferTransaction', transfers: { hbarTransfers: [], nftTransfers: [], tokenTransfers: [
+            { accountId: ME, tokenId: give.asset, amount: -p }, { accountId: best.g.accountId, tokenId: give.asset, amount: p },
+            { accountId: best.g.accountId, tokenId: want.asset, amount: -g }, { accountId: ME, tokenId: want.asset, amount: g }] } } }))
+        setTimeout(() => { w.pending = w.txs.slice(); w.push() }, 300)
+        return
+      }
       setTimeout(() => { w.pending = [w.tx]; w.push() }, 300)
     })
   }
   // the signature handed in: the transaction settles (or, in 'expire', leaves pending and goes nowhere)
   w.onSave = body => {
     w.saved.push(body)
+    if (scenario === 'twotx') {   // each signature settles its own transaction
+      const t = w.txs[w.saved.length - 1]
+      setTimeout(() => { w.pending = w.pending.filter(x => x.txid !== t.txid); w.recent = [...w.recent, { ...t, lifecycle: { status: 'SUCCESS', isFinalStatus: true }, settledAt: Date.now() }]; w.push() }, 300)
+      return
+    }
     setTimeout(() => {
       w.pending = []
       if (scenario !== 'expire') w.recent = [{ ...w.tx, lifecycle: { status: 'SUCCESS', isFinalStatus: true }, settledAt: Date.now() }]
@@ -286,6 +302,11 @@ console.log('1. looking leaves no trace')
   const nerdBook = await page.evaluate(() => { localStorage.setItem('katomia.nerd.v1', '1'); loadNerdMode(); const d = getComputedStyle(tbBook).display; localStorage.removeItem('katomia.nerd.v1'); loadNerdMode(); return d })
   ok(nerdBook !== 'none', 'and shown in nerd mode', nerdBook)
   await shot(page, 'settled')
+  // RECEIPT-PERTX1 (owner 2026-12-10): the card's × closes it, and no banner takes its place
+  const x1 = await page.evaluate(() => ({ x: !!tbReceipt.querySelector('.tb-rc-x'), label: (tbReceipt.querySelector('.tb-rc-x') || {}).ariaLabel || (tbReceipt.querySelector('.tb-rc-x') || { getAttribute: () => '' }).getAttribute('aria-label') }))
+  await page.click('#tbReceipt .tb-rc-x')
+  const x2 = await page.evaluate(() => ({ card: !tbReceipt.hidden, banner: !tbSaid.hidden, cta: tbCta.textContent }))
+  ok(x1.x && x1.label === 'Close this receipt' && !x2.card && !x2.banner, 'the result card has an × ("Close this receipt"); pressing it closes the card and nothing takes its place', { x1, x2 })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }
@@ -400,6 +421,44 @@ console.log('8. your open orders on this book (VIS-ORDERS1)')
   await label(page, /^Connect wallet$/)
   m = await page.evaluate(() => ({ shown: !tbMine.hidden }))
   ok(!m.shown, 'with no wallet connected the section is not shown', m)
+  await ctx.close()
+}
+
+console.log('9. a trade that settles in two transactions: one card each, each closable (RECEIPT-PERTX1)')
+{
+  const { page, ctx, errs, w } = await open('twotx', { connected: true })
+  await label(page, /^Trade now$/)
+  const v0 = await ui(page)
+  await page.fill('#tbPayAmt', v0.payAsset === 'KGBP' ? '0.001' : '0.01')
+  await page.click('#tbCta'); await label(page, /^Trade again$/, 40000)
+  await page.waitForFunction(() => [...document.querySelectorAll('.tb-result')].filter(c => !c.hidden && c.querySelector('[data-rc="time"]:not([hidden])')).length === 2, null, { timeout: 15000 }).catch(() => {})
+  const cards = () => page.evaluate(() => [...document.querySelectorAll('.tb-result')].map(c => ({ shown: !c.hidden, id: c.id || '',
+    head: c.querySelector('[data-rc="head"]').textContent, gave: c.querySelector('[data-rc="gave"]').textContent, got: c.querySelector('[data-rc="got"]').textContent,
+    tx: [...c.querySelectorAll('[data-rc="tx"] a')].map(a => a.textContent), kpay: [...c.querySelectorAll('[data-rc="kpay"] a')].map(a => a.textContent),
+    time: c.querySelector('[data-rc="time"]').hidden ? '' : c.querySelector('[data-rc="time"]').textContent, x: !!c.querySelector('.tb-rc-x'),
+    ids: c.querySelectorAll('[id]').length })))
+  let cs = await cards()
+  const sym = id => TOKENS[id].symbol, amt = n => (n / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })
+  const give = w.order.bundle[0].asset, want = w.order.bundle[1].asset
+  ok(w.saved.length === 2, 'the wallet signed both transactions, one prompt each', w.saved.length)
+  ok(cs.length === 2 && cs.every(c => c.shown), 'two result cards, one per transaction', cs)
+  ok(cs.length === 2 && cs[0].head === '✓ Settled just now · 1 of 2' && cs[1].head === '✓ Settled just now · 2 of 2', 'each header says which of the two it is', cs.map(c => c.head))
+  ok(cs.length === 2 && cs.every((c, i) => c.gave === `${amt(w.parts[i][0])} ${sym(give)}` && c.got === `${amt(w.parts[i][1])} ${sym(want)}`), 'each card shows what its own transaction moved, not the sum', { cs, parts: w.parts })
+  ok(cs.length === 2 && cs.every((c, i) => c.tx.length === 1 && c.tx[0] === w.txs[i].txid && JSON.stringify(c.kpay) === '["KPay"]'), 'each card names its own transaction id (HashScan) and its own KPay receipt', cs.map(c => [c.tx, c.kpay]))
+  ok(cs.length === 2 && cs.every(c => c.time === 'Consensus reached in 1.2 s'), 'each card gives its own consensus time', cs.map(c => c.time))
+  ok(cs.length === 2 && cs[0].id === 'tbReceipt' && cs[1].id === '' && cs[1].ids === 0, 'the copy carries no ids of its own, so the page\'s ids stay unique', cs.map(c => [c.id, c.ids]))
+  ok(!(await ui(page)).saidShown, 'all of it settled, so there is no banner above the cards')
+  await shot(page, 'twotx')
+  await page.click('.tb-result[data-rc-copy] .tb-rc-x')
+  cs = await cards()
+  ok(cs.length === 2 && cs[0].shown && !cs[1].shown, 'the × on the second card closes that card only', cs.map(c => c.shown))
+  await page.click('#tbReceipt .tb-rc-x')
+  cs = await cards()
+  ok(cs.every(c => !c.shown), 'and the first card\'s × closes the first', cs.map(c => c.shown))
+  await page.waitForTimeout(5500)   // the 5 s header tick must not bring a closed card back
+  cs = await cards()
+  ok(cs.every(c => !c.shown), 'closed cards stay closed', cs.map(c => c.shown))
+  ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }
 
