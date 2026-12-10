@@ -514,6 +514,43 @@ console.log('10. the full order book: ＋ New order opens on the market\'s pair 
   await ctx.close()
 }
 
+console.log('11. a create-order deep link opens the form filled in, and sends nothing (ORDERBOOK-DEFAULTS1 part 2)')
+{
+  // owner 2026-12-10 (B174 10:52 "the create order deep link, yes")
+  const openBook = async qs => {
+    W = world('fill'); W.hbarPair = true
+    const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
+    const page = await ctx.newPage()
+    const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+    page.on('dialog', d => d.dismiss().catch(() => {}))
+    await page.addInitScript(walletStub, { connected: true })
+    await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))
+    await page.goto(`${BASE}/game/${ID}${qs}`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('.market-neworder-btn', { timeout: 20000 }).catch(() => {})
+    await page.waitForTimeout(2500)
+    const f = await page.evaluate(() => ({ open: !document.getElementById('createOrderModal').classList.contains('hidden'),
+      pair: createOrderPair.selectedOptions[0] && createOrderPair.selectedOptions[0].textContent, side: (document.querySelector('[name="createOrderSide"]:checked') || {}).value,
+      rate: createOrderRate.value, volume: createOrderVolume.value }))
+    return { page, ctx, errs, f }
+  }
+  const rows = Object.values(freshGame().players).flatMap(p => Object.values(p.orders || {})).filter(o => o.bundle && o.bundle.length === 2)
+  const ask = Math.min(...rows.map(o => { const g = o.bundle.find(l => l.amount < 0), r = o.bundle.find(l => l.amount > 0); return g && r && g.asset === KBRL && r.asset === KGBP ? r.amount / -g.amount : Infinity }))
+  let b = await openBook('?pair=' + encodeURIComponent('KBRL/KGBP') + '&order=sell&rate=0.1353&volume=10')
+  ok(b.f.open && b.f.pair === 'KBRL/KGBP' && b.f.side === 'sell' && b.f.rate === '0.1353' && b.f.volume === '10', 'the link opens the form on its pair with side, rate and volume filled in', b.f)
+  ok(!W.ws.some(m => m.type === 'game_orderCreate'), 'and sends nothing', W.ws.map(m => m.type))
+  ok(b.errs.length === 0, 'no page errors', b.errs)
+  await b.ctx.close()
+  b = await openBook('?order=buy')
+  ok(b.f.open && b.f.pair === 'KBRL/KGBP' && b.f.side === 'buy' && b.f.rate === String(parseFloat(ask.toPrecision(10))) && b.f.volume === '', 'with only ?order=buy, the one market\'s form opens as a buy at the best ask, volume left to you', { f: b.f, ask })
+  await b.ctx.close()
+  b = await openBook('?pair=' + encodeURIComponent('KBRL/KGBP') + '&order=sell&rate=0.13x')
+  ok(!b.f.open, 'a link with a mistyped number opens nothing, rather than a form with a number nobody meant', b.f)
+  await b.ctx.close()
+  b = await openBook('?pair=' + encodeURIComponent('KBRL/KGBP') + '&order=swap')
+  ok(!b.f.open, 'an order that is neither buy nor sell opens nothing', b.f)
+  await b.ctx.close()
+}
+
 await browser.close(); server.close()
 console.log(`\ntrade box in the browser: ${total - failed}/${total} passed`)
 process.exit(failed ? 1 : 0)

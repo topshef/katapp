@@ -1859,6 +1859,24 @@ function getSelectedPair(){
   return new URLSearchParams(location.search).get("pair") || ""
 }
 
+// ORDERBOOK-DEFAULTS1 part 2: read a create-order deep link. order must be buy or sell (anything else: no link);
+// rate and volume, when given, must be plain positive numbers or the link is ignored whole, so a mistyped link
+// never opens a form with a number the sender did not mean.
+function orderDeepLink(search){
+  const q = new URLSearchParams(search || "")
+  const side = String(q.get("order") || "").toLowerCase()
+  if(side !== "buy" && side !== "sell") return null
+  const num = k => {
+    if(!q.has(k)) return undefined
+    const s = String(q.get(k)).trim()
+    if(!/^\d+(\.\d+)?$/.test(s) || !(Number(s) > 0)) return null
+    return Number(s)
+  }
+  const rate = num("rate"), volume = num("volume")
+  if(rate === null || volume === null) return null
+  return { side, rate, volume }
+}
+
 
 function createTradeBtn(pair){  //simple FX
 
@@ -2061,6 +2079,16 @@ function renderOrderMarketSummary(){
     const lastRate = Number.isFinite(stats.last) && stats.last > 0 ? stats.last : null
     const atMarket = { sell: bid ?? lastRate, buy: ask ?? lastRate }
     newBtn.onclick = () => openCreateOrderModal(formPair ? { pair: formPair, side: "sell", rate: atMarket.sell, marketRates: atMarket } : {})
+    // ORDERBOOK-DEFAULTS1 part 2 (owner 2026-12-10, B174 "the create order deep link, yes"): ?order=buy|sell, with
+    // optional &rate= and &volume=, opens THIS market's New order form filled in, once per page load. It only fills
+    // the form: nothing is sent until its own button. Without ?pair= it applies only when the book has one market.
+    const link = orderDeepLink(location.search)
+    if(link && formPair && !window.__orderLinkOpened && (getSelectedPair() || Object.keys(markets).length === 1)){
+      window.__orderLinkOpened = true
+      const rate = link.rate != null ? link.rate : atMarket[link.side]
+      setTimeout(() => openCreateOrderModal({ pair: formPair, side: link.side, rate, volume: link.volume,
+        marketRates: link.rate != null ? undefined : atMarket }), 0)
+    }
     hdr.appendChild(newBtn)
     hdr.appendChild(createTradeBtn(pair))   // debug-only "Take" keeps its home
     el.appendChild(hdr)
