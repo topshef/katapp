@@ -2053,7 +2053,14 @@ function renderOrderMarketSummary(){
     const newBtn = document.createElement("button")
     newBtn.className = "market-neworder-btn"
     newBtn.textContent = "＋ New order"
-    newBtn.onclick = () => openCreateOrderModal()
+    // ORDERBOOK-DEFAULTS1 (owner 2026-12-10, KIX klab-2 #2687; B174 10:17 "new orders default to the page's pair at
+    // market price"; B161 8:01 the form opened on HBAR): open the form on THIS market's pair (markets are keyed by
+    // the pair's label, the form lists base/quote ids), its rate at the price that trades now: a sell meets the
+    // best bid, a buy the best ask; else the last trade; else blank. Everything stays editable; nothing is sent.
+    const formPair = (getAcceptedPairs().find(p => p.label === pair) || {}).value
+    const lastRate = Number.isFinite(stats.last) && stats.last > 0 ? stats.last : null
+    const atMarket = { sell: bid ?? lastRate, buy: ask ?? lastRate }
+    newBtn.onclick = () => openCreateOrderModal(formPair ? { pair: formPair, side: "sell", rate: atMarket.sell, marketRates: atMarket } : {})
     hdr.appendChild(newBtn)
     hdr.appendChild(createTradeBtn(pair))   // debug-only "Take" keeps its home
     el.appendChild(hdr)

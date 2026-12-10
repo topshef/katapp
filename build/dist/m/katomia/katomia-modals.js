@@ -930,6 +930,9 @@ function openCreateOrderModal(defaults = {}){
   document.getElementById("createOrderRate").value = defaults.rate != null
     ? parseFloat(Number(defaults.rate).toPrecision(10))
     : ""
+  // ORDERBOOK-DEFAULTS1: the rate the form filled in from the market, so a side switch can follow the market
+  // (buy → best ask) for as long as nobody has typed a rate of their own
+  window.createOrderAutoRate = defaults.marketRates ? document.getElementById("createOrderRate").value : null
 
   if(defaults.type === "simple-nft" || defaults.type === "simple-le"){
     const setVal = (id, v) => { const el = document.getElementById(id); if(el) el.value = v ?? "" }
@@ -1193,8 +1196,21 @@ function buildSimpleFxRaw(){
 }
 
 
+// ORDERBOOK-DEFAULTS1 (owner 2026-12-10): opened from a market, the rate starts at the price that trades now for
+// the side shown; switching Buy/Sell moves it to the other side's price, unless a rate has been typed since
+function followMarketRate(e){
+  const rates = window.createOrderContext && window.createOrderContext.marketRates
+  if(!rates || e.target.name !== "createOrderSide" || window.createOrderAutoRate == null) return
+  const rateEl = document.getElementById("createOrderRate")
+  if(rateEl.value !== window.createOrderAutoRate) { window.createOrderAutoRate = null; return }   // typed over: theirs now
+  const r = rates[e.target.value]
+  rateEl.value = r != null ? parseFloat(Number(r).toPrecision(10)) : ""
+  window.createOrderAutoRate = rateEl.value
+}
+
 document.addEventListener("input",e => {
   if(!e.target.closest("#createOrderModal")) return
+  followMarketRate(e)
   window.createOrderDirty = true
   if(e.target.id == "createOrderRaw") return
   if(e.target.id == "createOrderMinFill") window.minFillWasAutoSet = false
@@ -1230,6 +1246,7 @@ document.addEventListener("change",e => {
   }
 
   window.createOrderDirty = true
+  followMarketRate(e)   // radios fire "input" too in today's browsers; a second call finds nothing to change
   if(e.target.id == "createOrderAccount") updateCreateOrderAuthHint()   // ORDER-AUTHBADGE1
   if(e.target.id == "createOrderTif") syncCreateOrderExpiryUI()
   if(e.target.id == "createOrderType") syncOrderTypeUI()

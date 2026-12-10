@@ -53,7 +53,9 @@ function world(scenario) {
     accounts: w.seated ? { ...w.game.accounts, ['p9:' + ME]: { id: 'p9:' + ME, accountId: ME, label: ME, playerId: 'p9', assets: w.balances, basket: [], mode: 'shop' } } : w.game.accounts,
     tx: { pending: w.pending, recent: w.recent }, chat: [] })
   w.push = () => w.route && w.route.send(JSON.stringify({ type: 'game_state', gameId: ID, seq: ++w.seq, myPlayerId: 'p9', spectator: false,
-    meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 }] } }, state: w.state() }))
+    meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 },
+      // ORDERBOOK-DEFAULTS1: a pair that sorts first and has no orders, as HBAR did when the form opened on it (B161)
+      ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : [])] } }, state: w.state() }))
 
   // the backend's part on the socket
   w.onSocket = ws => {
@@ -145,6 +147,10 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); res.end(readFileSync(f)); return true }
   // the wallet bundle and its deep-link helper are replaced by the stand-in window.WC (below)
   if (/\/vendor\/walletconnect\/|kwc-deeplink\.js/.test(url.pathname)) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end('/* stand-in wallet in this test */') }
+  // ORDERBOOK-DEFAULTS1: the full order book reads token details through hapi.php?action=enrich&productId=<net>;<token>
+  // (katomia-enrich.js getTokenMeta); without them its BRL/GBP orders would not read as an FX market
+  if (/\/hapi\.php$/.test(url.pathname) && url.searchParams.get('action') === 'enrich')
+    return json({ token_class: TOKENS[String(url.searchParams.get('productId') || '').split(';')[1]] || {} })
   // KEA-ORDERS1: a stand-in deal catalogue with one order deal naming the maker's account. On the real site
   // the /deals/ pages are handed through to the deal pages (router handThrough); here they are answered here.
   const HOUSE_DEAL = 'ab'.repeat(32)
@@ -458,6 +464,52 @@ console.log('9. a trade that settles in two transactions: one card each, each cl
   await page.waitForTimeout(5500)   // the 5 s header tick must not bring a closed card back
   cs = await cards()
   ok(cs.every(c => !c.shown), 'closed cards stay closed', cs.map(c => c.shown))
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+console.log('10. the full order book: ＋ New order opens on the market\'s pair at the market price (ORDERBOOK-DEFAULTS1)')
+{
+  // owner 2026-12-10 (B174 10:17; B161 8:01 the form opened on HBAR): the same stand-in book, on /game/<id>,
+  // with an HBAR pair listed first in the form, so "the first in the list" would be the wrong one
+  W = world('fill'); W.hbarPair = true
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
+  const page = await ctx.newPage()
+  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+  page.on('dialog', d => d.dismiss().catch(() => {}))
+  await page.addInitScript(walletStub, { connected: true })
+  await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))
+  await page.goto(`${BASE}/game/${ID}`, { waitUntil: 'domcontentloaded' })
+  const btn = await page.waitForSelector('.market-neworder-btn', { timeout: 20000 }).catch(() => null)
+  ok(!!btn, 'the BRL/GBP market on the full order book has its ＋ New order button')
+  // the book's own best bid and ask for KBRL/KGBP, in KGBP per KBRL (both six decimals, so raw ratios)
+  const rows = Object.values(W.game.players).flatMap(p => Object.values(p.orders || {})).filter(o => o.bundle && o.bundle.length === 2)
+  const rate = o => { const g = o.bundle.find(l => l.amount < 0), r = o.bundle.find(l => l.amount > 0); if (!g || !r) return null
+    if (g.asset === KBRL && r.asset === KGBP) return { side: 'sell', rate: r.amount / -g.amount }
+    if (g.asset === KGBP && r.asset === KBRL) return { side: 'buy', rate: -g.amount / r.amount }
+    return null }
+  const rs = rows.map(rate).filter(Boolean)
+  const bid = Math.max(...rs.filter(x => x.side === 'buy').map(x => x.rate)), ask = Math.min(...rs.filter(x => x.side === 'sell').map(x => x.rate))
+  const shown = n => String(parseFloat(Number(n).toPrecision(10)))
+  if (btn) {
+    await page.waitForTimeout(1500)   // the header is redrawn as the book's states arrive; click the one on screen
+    await page.locator('.market-neworder-btn').first().click()
+    await page.waitForFunction(() => !document.getElementById('createOrderModal').classList.contains('hidden'), null, { timeout: 5000 }).catch(() => {})
+    const form = () => page.evaluate(() => ({ pair: createOrderPair.value, pairLabel: createOrderPair.selectedOptions[0] && createOrderPair.selectedOptions[0].textContent,
+      side: (document.querySelector('[name="createOrderSide"]:checked') || {}).value, rate: createOrderRate.value, sent: false }))
+    let f = await form()
+    ok(f.pair === `${KBRL}/${KGBP}` && f.pairLabel === 'KBRL/KGBP', 'the form opens on this market\'s pair, not the first in the list', f)
+    ok(f.side === 'sell' && f.rate === shown(bid), `a sell starts at the best bid (${shown(bid)} KGBP per KBRL), the price that trades now`, { f, bid })
+    await page.click('[name="createOrderSide"][value="buy"]')
+    f = await form()
+    ok(f.side === 'buy' && f.rate === shown(ask), `switched to buy, it moves to the best ask (${shown(ask)})`, { f, ask })
+    await page.fill('#createOrderRate', '0.1234')
+    await page.click('[name="createOrderSide"][value="sell"]')
+    f = await form()
+    ok(f.side === 'sell' && f.rate === '0.1234', 'once a rate is typed, switching side leaves it alone', f)
+    ok(!W.ws.some(m => m.type === 'game_orderCreate'), 'opening and editing the form sent nothing', W.ws.map(m => m.type))
+  }
+  await shot(page, 'neworder')
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }
