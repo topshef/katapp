@@ -517,6 +517,12 @@ console.log('10. the full order book: ＋ New order opens on the market\'s pair 
     f = await form()
     ok(f.side === 'sell' && f.rate === '0.1234', 'once a rate is typed, switching side leaves it alone', f)
     ok(!W.ws.some(m => m.type === 'game_orderCreate'), 'opening and editing the form sent nothing', W.ws.map(m => m.type))
+    // ORDERBOOK-DEFAULTS1 R2 (owner 2026-12-10: "I wasn't experiencing … new orders landing on the market price"):
+    // the Orders toolbar's round "+" opens the same way
+    await page.evaluate(() => { document.getElementById('createOrderModal').classList.add('hidden'); document.getElementById('createOrderBtn').click() })
+    await page.waitForFunction(() => !document.getElementById('createOrderModal').classList.contains('hidden'), null, { timeout: 5000 }).catch(() => {})
+    f = await form()
+    ok(f.pair === `${KBRL}/${KGBP}` && f.side === 'sell' && f.rate === shown(bid), 'the Orders toolbar\'s "+" opens on this market too, a sell at the best bid', { f, bid })
   }
   await shot(page, 'neworder')
   ok(errs.length === 0, 'no page errors', errs)

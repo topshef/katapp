@@ -1997,6 +1997,7 @@ function renderOrderMarketSummary(){
   if(!el) return
 
   el.innerHTML = ""
+  window.__marketOrderDefaults = {}   // ORDERBOOK-DEFAULTS1 R2: filled per market below, for the toolbar's "+"
 
   const markets = getSimpleFxMarkets()
 
@@ -2079,6 +2080,9 @@ function renderOrderMarketSummary(){
     const lastRate = Number.isFinite(stats.last) && stats.last > 0 ? stats.last : null
     const atMarket = { sell: bid ?? lastRate, buy: ask ?? lastRate }
     newBtn.onclick = () => openCreateOrderModal(formPair ? { pair: formPair, side: "sell", rate: atMarket.sell, marketRates: atMarket } : {})
+    // ORDERBOOK-DEFAULTS1 R2 (owner 2026-12-10: "I wasn't experiencing … new orders landing on the market price"):
+    // the Orders toolbar's round "+" opened the form bare. Remember this market's defaults so it can use them too.
+    if(formPair) (window.__marketOrderDefaults ||= {})[pair] = { pair: formPair, side: "sell", rate: atMarket.sell, marketRates: atMarket }
     // ORDERBOOK-DEFAULTS1 part 2 (owner 2026-12-10, B174 "the create order deep link, yes"): ?order=buy|sell, with
     // optional &rate= and &volume=, opens THIS market's New order form filled in, once per page load. It only fills
     // the form: nothing is sent until its own button. Without ?pair= it applies only when the book has one market.
@@ -3162,7 +3166,13 @@ cancelOrderBtn.onclick = () => {
 }
 
 createOrderBtn.onclick = () => {
-  openCreateOrderModal()
+  // ORDERBOOK-DEFAULTS1 R2 (owner 2026-12-10): like the market header's ＋ New order, the toolbar's "+" opens on the
+  // market this page shows (the ?pair= one, or the only one) at the price that trades now; with several markets
+  // and none chosen there is no one pair to pick, so it opens as before
+  const all = window.__marketOrderDefaults || {}, keys = Object.keys(all)
+  const sel = getSelectedPair()
+  const d = sel ? all[sel] : (keys.length === 1 ? all[keys[0]] : null)
+  openCreateOrderModal(d ? { ...d } : {})
 }
 
 document.addEventListener("click", async e => {
