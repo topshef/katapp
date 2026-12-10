@@ -125,7 +125,7 @@
     if(!sheet) return
     const N = net(), label = (window.katomiaNetLabel && window.katomiaNetLabel(N)) || N
     const foot = `<div class="knav-foot"><span><span class="kaud-net" data-net="${esc(N)}">${esc(label)}</span> tables only · switch network on Home</span>`
-      + `<a href="${esc(location.pathname.replace(/\/board\/.*$/, "") + "/circles")}">All tables ›</a></div>`
+      + `<a href="${esc(location.pathname.replace(/\/(board|game|trade)\/.*$/, "") + "/circles")}">All tables ›</a></div>`   // TRADE-NAV1: from /trade too
     if(!games){
       sheet.innerHTML = `<div class="knav-empty">Loading your tables…</div>` + foot
       return
