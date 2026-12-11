@@ -1,0 +1,23 @@
+{
+  "name": "Purple Chicken #10: Iris",
+  "creator": "Katomia labs (testnet demo)",
+  "description": "A purple chicken for testing Haggle with NFTs on Hedera testnet. Play money; no value.",
+  "image": "https://labs.katomia.com/nft/purple-chickens/10.svg",
+  "type": "image/svg+xml",
+  "format": "HIP412@2.0.0",
+  "properties": {
+    "collection": "Purple Chickens (testnet)",
+    "number": 10,
+    "edition": "1 of 1"
+  },
+  "attributes": [
+    {
+      "trait_type": "Shade",
+      "value": "#7d3c98"
+    },
+    {
+      "trait_type": "Extra",
+      "value": "headphones"
+    }
+  ]
+}

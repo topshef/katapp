@@ -1,0 +1,23 @@
+{
+  "name": "Purple Chicken #9: Heather",
+  "creator": "Katomia labs (testnet demo)",
+  "description": "A purple chicken for testing Haggle with NFTs on Hedera testnet. Play money; no value.",
+  "image": "https://labs.katomia.com/nft/purple-chickens/9.svg",
+  "type": "image/svg+xml",
+  "format": "HIP412@2.0.0",
+  "properties": {
+    "collection": "Purple Chickens (testnet)",
+    "number": 9,
+    "edition": "1 of 1"
+  },
+  "attributes": [
+    {
+      "trait_type": "Shade",
+      "value": "#8b5fbf"
+    },
+    {
+      "trait_type": "Extra",
+      "value": "party hat"
+    }
+  ]
+}

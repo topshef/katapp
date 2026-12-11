@@ -105,3 +105,7 @@ public_html/vendor/ksig/app/
 !build/dist-gcp/keaton/widget.json
 # AGENT-HOME1: the site index for language models is a built file that must deploy
 !build/dist/m/katomia/llms.txt
+
+# HAGGLE-NFT1: the minted Purple Chickens point to these metadata files; they must ship
+!public_html/nft/**/*.json
+!build/dist/nft/**/*.json
