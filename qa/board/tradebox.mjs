@@ -802,7 +802,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
 {
   const hg = page => page.evaluate(() => ({
     title: (document.querySelector('.hs-title') || {}).textContent, tag: (document.getElementById('hgTagBig') || {}).textContent,
-    price: (document.getElementById('hgTagPrice') || {}).textContent, deal: (document.getElementById('hgDeal') || {}).textContent, out: (document.getElementById('hgOut') || {}).textContent,
+    price: (document.getElementById('hgTagPrice') || {}).textContent, was: (document.querySelector('#hgTagPrice .hg-was') || {}).textContent || '', deal: (document.getElementById('hgDeal') || {}).textContent, out: (document.getElementById('hgOut') || {}).textContent,
     keeper: (document.getElementById('hgKeeper') || {}).textContent, pips: document.querySelectorAll('#hgPips i.on').length,
     log: [...document.querySelectorAll('#hgLog .hg-line')].map(l => (l.classList.contains('you') ? 'you: ' : 'them: ') + l.textContent),
     cta: tbCta.textContent, take: (document.getElementById('hgTake') || {}).textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
@@ -842,8 +842,11 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   h = await hg(page)
   const cancel = w.ws.find(m => m.type === 'game_orderCancel')
   ok(cancel && cancel.orderId === '900' && Object.keys(w.myOrders).length === 0, 'once the keeper answers, the page withdraws its own offer (and only that)', cancel)
-  ok(h.log.some(l => /^you: I'll pay \S+ \S+ for \S+ \S+\?$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said what you would pay; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
+  ok(h.log.some(l => /^you: I'll pay \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said what you would pay; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
   await page.waitForFunction(() => /777001|for/.test(document.getElementById('hgTagBig').textContent), null, { timeout: 8000 }).catch(() => {})
+  h = await hg(page)
+  ok(/^\S+ \S+$/.test(h.was) && /^Price tag: \S+ \S+ \S+ \S+$/.test(h.price) && !h.price.startsWith('Price tag: ' + h.was + ' ' + h.was),
+    'HAGGLE5: once the keeper comes down, the tag card keeps the starting price struck through beside the new one', h.price)
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-counter')
   await ctx.close()

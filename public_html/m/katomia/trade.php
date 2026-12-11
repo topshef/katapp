@@ -182,6 +182,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
      the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
   body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate, body.hg .tb-top{ display:none; }
   .hg-tag-price{ font-size:15px; color:var(--tb-ink); }
+  .hg-was{ color:var(--tb-muted); }
   .hg-deal{ margin:0; font-size:14px; font-weight:600; color:var(--tb-ink); }
   .hg-box{ display:flex; flex-direction:column; gap:10px; }
   .hg-keeper{ display:flex; align-items:center; justify-content:space-between; gap:8px; }

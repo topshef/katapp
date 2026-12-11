@@ -154,7 +154,17 @@
     for(let i = 0; i < OFFERS; i++) pips.appendChild(el("i", i < OFFERS - H.offers ? "on" : ""))
     pips.setAttribute("aria-label", "Offers left: " + Math.max(0, OFFERS - H.offers) + " of " + OFFERS)
     $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) : "Nothing for sale right now"
-    $("hgTagPrice").textContent = t && V ? "Price tag: " + amt(t.priceRaw, V.meta[V.pay]) : ""
+    // HAGGLE5 (owner's B176: "we need to be aware of where our starting price was"): the tag as it stood when you
+    // made your first offer stays on the card, struck through, once the keeper has come down from it
+    if(t && (H.startTag == null || H.offers === 0)) H.startTag = t.priceRaw
+    const tp = $("hgTagPrice"); tp.textContent = ""
+    if(t && V){
+      const mp = V.meta[V.pay], down = H.startTag != null && t.priceRaw < H.startTag
+      tp.appendChild(document.createTextNode("Price tag: "))
+      if(down){ tp.appendChild(el("s", "hg-was", amt(H.startTag, mp))); tp.appendChild(document.createTextNode(" ")) }
+      tp.appendChild(document.createTextNode(amt(t.priceRaw, mp)))
+      tp.setAttribute("aria-label", "Price tag: " + amt(t.priceRaw, mp) + (down ? ", down from " + amt(H.startTag, mp) : ""))
+    } else tp.removeAttribute("aria-label")
     const busy = !!(V && V.busy)
     $("hgTake").textContent = t && V ? "Pay the tag: " + amt(t.priceRaw, V.meta[V.pay]) : "Pay the tag"
     $("hgTake").disabled = busy || !t || !V.account
@@ -220,7 +230,8 @@
       const offer = Math.max(1, Math.min(t.priceRaw, Number($("hgOffer").value) || 0))
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
-      say("you", "I'll pay " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + "?")
+      // HAGGLE5 (owner's B176: "That's not a question, that's an offer"): a statement, not a question
+      say("you", "I'll pay " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
       const ticketId = t.orderId
       return {
         bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],
