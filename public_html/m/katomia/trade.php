@@ -192,7 +192,12 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hg-own{ margin-top:6px; }
   /* HAGGLE9: the slider's distance from their ask, and presets that only move the slider: both muted */
   .hg-pct{ margin:-2px 0 0; text-align:center; font-size:13px; color:var(--tb-muted); }
-  .hg-pct.over{ color:var(--tb-warn); font-weight:600; }
+  /* HAGGLE-NFT5: not enough to pay is its own red line; the account sits at the top of your move; the page's
+     fill-now note does not apply to a haggle */
+  .hg-short{ margin:0; text-align:center; font-size:14px; font-weight:600; color:var(--tb-bad); background:var(--tb-bad-soft); border-radius:10px; padding:8px 10px; }
+  body.hg .tb-note{ display:none; }
+  .hg-pad .tb-acct{ border:1px solid var(--tb-line); border-radius:10px; padding:8px 10px; background:var(--tb-card); font-size:15px; }
+  .hg-pad .tb-acct select{ font-size:15px; font-weight:700; }
   .hg-presets{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .hg-preset{ border:1px solid var(--tb-line); background:transparent; color:var(--tb-muted); border-radius:999px; padding:6px 12px; min-height:34px; font:inherit; font-size:13px; cursor:pointer; }
   .hg-preset:disabled{ cursor:default; opacity:.5; }

@@ -963,7 +963,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]
   ok(w.offer && w.offer.timeInForce === 'GTD' && give.asset === 'HBAR' && give.amount === -2_000_000_000 && want.asset === CHICK + '#3' && want.amount === 1,
     'the offer sent: 20 ℏ for Purple Chicken #3, resting for a few seconds', w.offer && w.offer.bundle)
-  ok(w.saved.length === 1 && v.receipt && /PCHICK #3$/.test(v.receipt.got) && /20 ℏ$/.test(v.receipt.gave), 'the keeper took it: one signature, and the receipt says you got PCHICK #3 for 20 ℏ', v.receipt)
+  ok(w.saved.length === 1 && v.receipt && /PCHICK #3$/.test(v.receipt.got) && /20 ℏ$/.test(v.receipt.gave) && !v.receipt.rate, 'the keeper took it: one signature, and the receipt says you got PCHICK #3 for 20 ℏ (no "rate" for one NFT)', v.receipt)
   // HAGGLE-NFT3 (owner 2026-12-11: "#10 worked. Can't get any more tho, nothing on button press"): #3 is sold and leaves
   // the book, and the account has less ℏ left than the next chicken's ask (as the owner's 31.40 ℏ against 40 ℏ):
   // another chicken can still be haggled with an offer it can pay; settling at the ask says it is more than you have
@@ -979,6 +979,17 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   // HAGGLE-NFT4: the slider starts at what you can pay (100 ℏ, not 10% under 120 ℏ = 108 ℏ), so the button is on
   const start = await page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, pct: document.getElementById('hgPct').textContent }))
   ok(start.cta === 'Offer 100.0 ℏ' && !start.off && !/more than your/.test(start.pct), 'with 100 ℏ against a 120 ℏ ask the slider starts at 100 ℏ and the button is on', start)
+  // HAGGLE-NFT5 (owner: "make it clearer … when there's not enough balance"; "not at all obvious which account"): slid above
+  // what you have, a red line says so plainly; the account and its balance sit at the top of your move
+  await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = r.max; r.dispatchEvent(new Event('input', { bubbles: true })) })
+  await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = String(Number(r.max) - Number(r.step) * 50); r.dispatchEvent(new Event('input', { bubbles: true })) })
+  const shortNow = await page.evaluate(() => ({ short: document.getElementById('hgShort').hidden ? '' : document.getElementById('hgShort').textContent,
+    acctInPad: !!document.getElementById('tbAcctRow').closest('#hgPad'), bal: tbBal.textContent, pct: document.getElementById('hgPct').textContent, note: tbNote.offsetParent ? tbNote.textContent : '' }))
+  ok(/^Not enough ℏ: 0\.0\.4242 has 100\.0 ℏ\. Offer less, or trade from another account \(above\)\.$/.test(shortNow.short) && /% under their ask$/.test(shortNow.pct) && shortNow.acctInPad && shortNow.bal === 'has 100.0 ℏ' && !shortNow.note,
+    'an offer above the balance: a red line "Not enough ℏ: … has 100.0 ℏ"; the % line stays information; the account row is at the top of your move', shortNow)
+  await page.evaluate(() => document.getElementById('hgPad').scrollIntoView())
+  await shot(page, 'haggle-nft-short')
+  await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = '10000000000'; r.dispatchEvent(new Event('input', { bubbles: true })) })
   await page.click('#hgType'); await page.fill('#hgTypeIn', '90'); await page.click('#hgTypeSet'); await page.waitForTimeout(500)
   await page.click('#tbCta'); await page.waitForTimeout(3000)
   const sentB = w.ws.filter(m => m.type === 'game_orderCreate').slice(sentA)

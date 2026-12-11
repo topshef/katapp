@@ -117,6 +117,9 @@
     // halfway once you have offered), then the slider, whose price is on the page's own button under it.
     const pad = el("div", "hg-pad"); pad.id = "hgPad"
     pad.appendChild(el("span", "hg-lab", "Your move"))
+    // HAGGLE-NFT5 (owner 2026-12-11: "it wasn't at all obvious which account I was connected with"): the account you
+    // trade from, what it holds, and the way to change it, at the top of your move (the page's own row, moved here)
+    pad.appendChild($("tbAcctRow"))
     const range = el("input"); range.type = "range"; range.id = "hgOffer"; range.step = "1"
     range.setAttribute("aria-label", "Your price")
     range.addEventListener("input", paintPad)
@@ -135,6 +138,8 @@
     pad.appendChild($("tbCta"))
     // HAGGLE9 (owner 2026-12-11): how far under their ask the slider is, muted, under the button, as you slide
     const pct = el("p", "hg-pct"); pct.id = "hgPct"; pct.setAttribute("aria-live", "polite"); pad.appendChild(pct)
+    // HAGGLE-NFT5 (owner: "make it clearer and more obvious when there's not enough balance"): its own line, in red
+    const short = el("p", "hg-short"); short.id = "hgShort"; short.setAttribute("role", "alert"); short.hidden = true; pad.appendChild(short)
     pad.appendChild(range)
     const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
     // presets only move the slider (nothing is sent): each turn stays one choice, settle at their ask or offer the slider's price
@@ -224,6 +229,8 @@
   }
   // HAGGLE9: a price `pct` percent under their ask, on its grid
   function underBy(ask, pct){ const g = gridOf(ask); return Math.round(ask * (1 - pct / 100) / g) * g }
+  // what the account holds, rounded DOWN to four figures (31.40175197 ℏ reads "31.40 ℏ"), so it never reads as more
+  function haveText(){ const mp = V.meta[V.pay], g = gridOf(V.have || 1); return amt(Math.floor(V.have / g) * g, mp) }
   let offering = false   // the page's button is showing the slider's "Settle at …" (not a step of its own)
   function offerLabel(){
     const r = $("hgOffer"), t = ticket()
@@ -250,8 +257,9 @@
     }
     const under = (t.priceRaw - Number(r.value)) / t.priceRaw * 100
     const over = V.have != null && Number(r.value) > V.have
-    $("hgPct").textContent = (under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask") + (over ? " · more than your " + amt(V.have, mp) : "")
-    $("hgPct").classList.toggle("over", over)
+    $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
+    $("hgShort").hidden = !over
+    $("hgShort").textContent = over ? "Not enough " + mp.symbol + ": " + V.account + " has " + haveText() + ". Offer less, or trade from another account (above)." : ""
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the price you would pay with the main button, so the page's own balance check
@@ -390,6 +398,7 @@
       return label
     },
     hint(text, phase){
+      if(/which is less than this amount\.$/.test(text)) return "An offer stands for a few seconds. If they take it, or you settle at their ask, your wallet asks you to sign once; if not, nothing moves."   // HAGGLE-NFT5: the red line says it
       if(/^Fills now or not at all/.test(text)) return "An offer stands for a few seconds. If they take it, or you settle at their ask, your wallet asks you to sign once; if not, nothing moves."
       if(phase === "order") return H.pending && H.pending.mode === "offer" ? "Waiting for the keeper's answer." : text
       return text
@@ -435,6 +444,7 @@
         H.lastPhase = v.phase
       }
       paintAll()
+      if(v.account && v.have != null) $("tbBal").textContent = "has " + haveText()   // HAGGLE-NFT5: four figures
       // HAGGLE2: the page words its button before this paint, so a deal or a used-up haggle is said here at once
       if(!v.busy && v.account && (H.done || H.final)) $("tbCta").textContent = H.done ? "Haggle again" : "Start again"
     }

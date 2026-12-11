@@ -1389,7 +1389,8 @@
       const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
       for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
       // NET-RATE1: a rate is a ratio, so each transaction's compares with the same quote (the order as sent)
-      const nr = netRate(gave, got, mp.decimals, mg.decimals, f.payRaw, f.wantRaw)
+      // HAGGLE-NFT5: a rate means nothing for one NFT ("1 ℏ = 0.05 PCHICK #3"); the receipt says what you gave and got
+      const nr = isNftId(f.pay) || isNftId(f.get) ? null : netRate(gave, got, mp.decimals, mg.decimals, f.payRaw, f.wantRaw)
       return {
         txid: r.txid,
         // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
