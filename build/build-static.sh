@@ -177,6 +177,9 @@ copytree m/tools/glog 2>/dev/null || true
 # (bootstrap, jquery, owl/slick, fontawesome, GM.ico) + the page's own future.css
 copytree assets/css; copytree assets/js
 copytree vendor/bootstrap; copytree vendor/jquery; copytree future
+# HAGGLE-NFT1 (owner 2026-12-11, KIX klab-2 #7648): the Purple Chickens (testnet) images and HIP-412 metadata the
+# minted NFTs point to (https://labs.katomia.com/nft/purple-chickens/<n>.json)
+copytree nft
 
 # KATAPP-SPLIT1: /keaton (the Keaton dashboard and its widget.json), /deal and /legacy are NOT
 # copied — they are not Katomia and stayed in phpjabbers. router.js hands those paths to the

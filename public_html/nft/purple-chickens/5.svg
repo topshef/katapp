@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="560" height="560" role="img" aria-label="Purple Chicken #5: Amethyst">
+<rect width="280" height="280" rx="24" fill="#fef9e7"/>
+<ellipse cx="140" cy="252" rx="80" ry="10" fill="#000" opacity=".08"/>
+<g stroke="#e67e22" stroke-width="5" stroke-linecap="round"><path d="M118 210 v34 m-10 0 h20"/><path d="M152 210 v34 m-10 0 h20"/></g>
+<path d="M70 150 q-34 -30 -14 -62 q14 30 30 34 q-20 -36 6 -58 q4 36 22 46 z" fill="#9b59b6" opacity=".85"/>
+<ellipse cx="136" cy="166" rx="66" ry="52" fill="#9b59b6"/>
+<path d="M104 162 q28 30 62 6 q-30 -6 -62 -6 z" fill="#fff" opacity=".25"/>
+<circle cx="158" cy="104" r="34" fill="#9b59b6"/>
+<g fill="#e74c3c"><circle cx="146" cy="70" r="9"/><circle cx="160" cy="66" r="10"/><circle cx="173" cy="72" r="8"/></g>
+<path d="M190 104 l22 8 l-22 8 z" fill="#f39c12"/>
+<path d="M186 122 q6 12 -2 18 q-8 -6 -6 -16 z" fill="#e74c3c"/>
+<circle cx="168" cy="98" r="6" fill="#fff"/><circle cx="170" cy="98" r="3.2" fill="#111"/>
+<path transform="translate(18 0)"  d="M112 80 l8 -26 l12 16 l10 -20 l10 20 l12 -16 l8 26 z" fill="#f1c40f" stroke="#b7950b" stroke-width="2"/>
+<text x="20" y="34" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#5b2c6f">#5</text>
+</svg>
