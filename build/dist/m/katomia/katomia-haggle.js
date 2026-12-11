@@ -5,12 +5,13 @@
  *   A game skin on the simple trade page, switched on by ?play=haggle, for the market t-haggle where the house stall
  *   is the only keeper (hbarlive_hts kbot/haggle/keeper.js). The keeper has a price tag for a lot (10 ℏ, HAGGLE4) and a rule
  *   it keeps private: a floor, how far it gives each time, and three offers. You:
- *     · Offer this: your price for the lot rests for a few seconds as a real offer (GTD). The keeper either takes
- *       it (then you sign once and both sides move in one transaction), or answers with a new ticket: a lower price,
- *       or the same price again, which means no.
- *     · Take it: fill or kill at the keeper's ticket, exactly as Trade now.
- *     · Meet halfway: an offer at the middle of your last offer and its ticket.
+ *     · Settle at <their ask>: fill or kill at the keeper's ticket, exactly as Trade now.
+ *     · Settle at <a lower price> (1% under their ask to open, then halfway between your last offer and their ask,
+ *       or the slider's price on the page's own button, HAGGLE7): your price for the lot rests for a few seconds as a
+ *       real offer (GTD). The keeper either takes it (then you sign once and both sides move in one transaction), or
+ *       answers with a new ticket: a lower price, or the same price again, which means no.
  *     · Walk away: start again.
+ *   The price tag stays as it was when you first offered; their current ask is its own line under it.
  *   The conversation is read off the book itself: what the keeper's ticket did after your offer. Nothing is
  *   guessed or played back from a script, and nothing moves unless both of you sign.
  *
@@ -51,11 +52,12 @@
     }
     return best
   }
-  // HAGGLE4: a price on the grid shows all four of its figures ("0.4640 KUSD", not "0.464"); anything else shows in full
-  let PRICE_GRID = 0
+  // HAGGLE4: a price on the grid shows all four of its figures ("0.4640 KUSD", not "0.464"); anything else shows in full.
+  // HAGGLE7: each price on its own grid, so the price tag reads the same however far their ask has come down
   const amt = (raw, m) => {
     if(!m) return String(raw)
-    const g = PRICE_GRID && Number(raw) % PRICE_GRID === 0 ? Math.max(0, m.decimals - Math.round(Math.log10(PRICE_GRID))) : null
+    const pg = gridOf(Number(raw))
+    const g = Number(raw) > 0 && Number(raw) % pg === 0 ? Math.max(0, m.decimals - Math.round(Math.log10(pg))) : null
     return (Number(raw) / Math.pow(10, m.decimals)).toLocaleString("en-GB", g != null && m === (V && V.meta[V.pay]) ? { minimumFractionDigits: g, maximumFractionDigits: g } : { maximumFractionDigits: m.decimals }) + " " + m.symbol
   }
 
@@ -80,23 +82,35 @@
     tag.appendChild(el("span", "hg-tag-h", "For sale"))
     const tb = el("span", "hg-tag-big"); tb.id = "hgTagBig"; tag.appendChild(tb)
     const tp = el("span", "hg-tag-price"); tp.id = "hgTagPrice"; tag.appendChild(tp)
+    const ask = el("span", "hg-ask"); ask.id = "hgAsk"; ask.hidden = true; tag.appendChild(ask)
     box.appendChild(tag)
     const log = el("div", "hg-log"); log.id = "hgLog"; log.setAttribute("aria-live", "polite"); box.appendChild(log)
+    // HAGGLE7 (owner 2026-12-11: "the button presses should be basically like quick links for how you want to respond …
+    // the text for the slider could actually be inside the button … we'll just say settle at and put the price in the
+    // button"): every way to answer is a "Settle at <price>" button. Fixed prices first (their ask; 1% under it, or
+    // halfway once you have offered), then the slider, whose price is on the page's own button under it.
     const pad = el("div", "hg-pad"); pad.id = "hgPad"
-    const lab = el("label", "hg-lab"); lab.htmlFor = "hgOffer"; lab.id = "hgOfferLab"; pad.appendChild(lab)
-    const out = el("output", "hg-out"); out.id = "hgOut"; pad.appendChild(out)
+    pad.appendChild(el("span", "hg-lab", "Your move"))
     const range = el("input"); range.type = "range"; range.id = "hgOffer"; range.step = "1"
-    range.addEventListener("input", paintPad); pad.appendChild(range)
+    range.setAttribute("aria-label", "Your price")
+    range.addEventListener("input", paintPad)
+    const quick = el("div", "hg-quick"); quick.id = "hgQuick"
+    const qbtn = (id, fn) => {
+      const b = el("button", "hg-btn hg-q"); b.type = "button"; b.id = id
+      b.appendChild(el("span", "hg-q-main")); b.appendChild(el("span", "hg-q-why"))
+      b.addEventListener("click", fn); quick.appendChild(b); return b
+    }
+    qbtn("hgTake", () => go("take"))
+    qbtn("hgNear", () => { const n = near(); if(!n) return; range.value = String(n.price); paintPad(); go("offer") })
+    pad.appendChild(quick)
+    pad.appendChild(el("span", "hg-lab hg-own", "Or your own price"))
+    pad.appendChild(range)
     const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
-    const deal = el("p", "hg-deal"); deal.id = "hgDeal"; pad.appendChild(deal)
-    const acts = el("div", "hg-acts")
-    const half = el("button", "hg-btn", "Meet halfway"); half.type = "button"; half.id = "hgHalf"; half.hidden = true
-    half.addEventListener("click", () => { if(!V || !ticket()) return; range.value = String(halfway()); paintPad(); go("offer") })
-    const take = el("button", "hg-btn", "Take it"); take.type = "button"; take.id = "hgTake"
-    take.addEventListener("click", () => go("take"))
-    const walk = el("button", "hg-btn ghost", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
+    // the page's own button and its hint move here, under the slider: the slider's price is on the button
+    pad.appendChild($("tbCta")); pad.appendChild($("tbHint"))
+    const walk = el("button", "hg-link", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
     walk.addEventListener("click", () => { if(V && V.busy) return; restart() })
-    acts.appendChild(half); acts.appendChild(take); acts.appendChild(walk); pad.appendChild(acts)
+    pad.appendChild(walk)
     box.appendChild(pad)
     const form = $("tbForm").firstElementChild
     form.insertBefore(box, form.firstChild)
@@ -114,7 +128,7 @@
     H = fresh(); H.flipped = flipped
     const r = $("hgOffer"); if(r) r.dataset.set = ""
     paintAll()
-    try { $("tbCta").textContent = "Offer this" } catch(_){}
+    try { offering = true; $("tbCta").textContent = offerLabel() } catch(_){}
   }
 
   function ticket(){ return V ? ticketIn(V.offers, V.pay, V.get) : null }
@@ -130,60 +144,69 @@
     log.textContent = ""
     for(const l of H.log){ const d = el("div", "hg-line " + l.who); d.appendChild(el("span", "hg-bub", l.text)); log.appendChild(d) }
   }
+  // the fixed-price answer besides their ask: 1% under it to open, then halfway between your last offer and their ask
+  function near(){
+    const t = ticket(); if(!t || !V || H.final || H.done || H.offers >= OFFERS) return null
+    const g = gridOf(t.priceRaw)
+    if(H.last != null && H.last < t.priceRaw){
+      const p = halfway()
+      return p > H.last && p < t.priceRaw ? { price: p, why: "meet halfway" } : null
+    }
+    return H.offers ? null : { price: Math.round(t.priceRaw * 0.99 / g) * g, why: "1% under their ask" }
+  }
+  let offering = false   // the page's button is showing the slider's "Settle at …" (not a step of its own)
+  function offerLabel(){ const r = $("hgOffer"), t = ticket(); return t && V && r && r.value ? "Settle at " + amt(Number(r.value), V.meta[V.pay]) : "Make an offer" }
   function paintPad(){
     const t = ticket(), r = $("hgOffer"); if(!t || !r || !V) return
-    const mp = V.meta[V.pay], mg = V.meta[V.get]
+    const mp = V.meta[V.pay]
     const g = gridOf(t.priceRaw), lo = Math.ceil(t.priceRaw * 0.985 / g) * g, hi = Math.floor(t.priceRaw / g) * g
     r.step = String(g); r.min = String(lo); r.max = String(hi)
     if(!r.dataset.set || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(Math.round(t.priceRaw * 0.995 / g) * g); r.dataset.set = "1" }
-    $("hgOfferLab").textContent = "Your offer: you pay"
-    $("hgOut").textContent = amt(Number(r.value), mp)
-    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (the tag)"
-    $("hgDeal").textContent = "You give " + amt(Number(r.value), mp) + " · you get " + amt(t.lotRaw, mg)
+    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
+    if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the ticket's price, so its own book and balance checks apply
     const input = $("tbPayAmt"), want = String(Number(t.priceRaw) / Math.pow(10, mp.decimals))
     if(input.value !== want && !V.busy){ input.value = want; input.dispatchEvent(new Event("input", { bubbles: true })) }
   }
   function paintAll(){
     const t = ticket()
-    PRICE_GRID = t ? gridOf(t.priceRaw) : 0
     if(V){   // HAGGLE3: the pair in words (on t-haggle: "selling ℏ. You pay in KUSD, the testnet dollar.")
       const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
       const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
       $("hgLede").textContent = (!who ? "The keeper" : /^[a-z]/.test(who) ? "The " + who : who) + " is selling " + sell + ". You pay in " + pay
-        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". Its price tag is where it starts: make up to three offers and see how far its rule bends."
-        + " If it takes yours, you both sign and both sides move in one transaction."
+        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". The price tag is where it starts: settle at their ask, or offer less (up to three times)"
+        + " and see how far they come down. If they take yours, you both sign and both sides move in one transaction."
     }
     $("hgKeeper").textContent = t ? t.name : "The keeper"
     const pips = $("hgPips"); pips.textContent = ""
     for(let i = 0; i < OFFERS; i++) pips.appendChild(el("i", i < OFFERS - H.offers ? "on" : ""))
     pips.setAttribute("aria-label", "Offers left: " + Math.max(0, OFFERS - H.offers) + " of " + OFFERS)
     $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) : "Nothing for sale right now"
-    // HAGGLE5 (owner's B176: "we need to be aware of where our starting price was"): the tag as it stood when you
-    // made your first offer stays on the card, struck through, once the keeper has come down from it
+    // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask"): the
+    // tag as it stood when you made your first offer stays as it is; their ask, once lower, is its own line under it
     if(t && (H.startTag == null || H.offers === 0)) H.startTag = t.priceRaw
-    const tp = $("hgTagPrice"); tp.textContent = ""
-    if(t && V){
-      const mp = V.meta[V.pay], down = H.startTag != null && t.priceRaw < H.startTag
-      tp.appendChild(document.createTextNode("Price tag: "))
-      if(down){ tp.appendChild(el("s", "hg-was", amt(H.startTag, mp))); tp.appendChild(document.createTextNode(" ")) }
-      tp.appendChild(document.createTextNode(amt(t.priceRaw, mp)))
-      tp.setAttribute("aria-label", "Price tag: " + amt(t.priceRaw, mp) + (down ? ", down from " + amt(H.startTag, mp) : ""))
-    } else tp.removeAttribute("aria-label")
+    const mp = V && V.meta[V.pay], down = !!(t && H.startTag != null && t.priceRaw < H.startTag)
+    $("hgTagPrice").textContent = t && V ? "Price tag: " + amt(H.startTag, mp) : ""
+    $("hgAsk").hidden = !down
+    $("hgAsk").textContent = down ? "They ask now: " + amt(t.priceRaw, mp) : ""
     const busy = !!(V && V.busy)
-    $("hgTake").textContent = t && V ? "Pay the tag: " + amt(t.priceRaw, V.meta[V.pay]) : "Pay the tag"
-    $("hgTake").disabled = busy || !t || !V.account
+    const take = $("hgTake")
+    take.children[0].textContent = t && V ? "Settle at " + amt(t.priceRaw, mp) : "Settle at their ask"
+    take.children[1].textContent = down ? "their ask now" : "the price tag"
+    take.disabled = busy || !t || !V.account || H.done
+    const n = near(), nb = $("hgNear")
+    nb.hidden = !n
+    if(n){ nb.children[0].textContent = "Settle at " + amt(n.price, mp); nb.children[1].textContent = n.why }
+    nb.disabled = busy || !V.account
     $("hgWalk").disabled = busy
-    $("hgOffer").disabled = busy || H.final || !t
-    const canHalf = !busy && !H.final && t && H.last != null && H.last < t.priceRaw && H.offers > 0 && H.offers < OFFERS
-    $("hgHalf").hidden = !canHalf
-    if(canHalf) $("hgHalf").textContent = "Meet halfway: pay " + amt(halfway(), V.meta[V.pay])
+    $("hgOffer").disabled = busy || H.final || H.done || !t
     paintPad(); paintLog()
   }
 
   // press the page's own button; plan() below tells the page what to send
   function go(m){
     if(!V || V.busy) return
+    if(!V.account){ $("tbCta").click(); return }   // connect first; the answer is pressed again once connected
     if(m === "offer" && (H.final || H.offers >= OFFERS)) return
     mode = m
     $("tbCta").click()
@@ -210,16 +233,16 @@
     // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal, or once the three offers are used,
     // the main button starts a fresh haggle and sends nothing (the capture listener in build()); it never re-offers
     label(label, phase){
+      offering = false
       if(H.done && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Haggle again"
       if(H.final && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Start again"
-      if(label === "Trade now") return "Offer this"
-      if(label === "Trade again" || label === "Try again") return H.offers ? "Offer again" : "Offer this"
+      if(label === "Trade now" || label === "Trade again" || label === "Try again"){ offering = true; return offerLabel() }   // HAGGLE7
       if(label === "Placing your order…") return mode === "take" ? "Taking it…" : "Your offer is on the counter…"
       if(label === "Check your wallet") return "Deal! Check your wallet"
       return label
     },
     hint(text, phase){
-      if(/^Fills now or not at all/.test(text)) return "Your offer rests for a few seconds. If the keeper takes it, your wallet asks you to sign once; if not, nothing moves."
+      if(/^Fills now or not at all/.test(text)) return "Each answer is a real offer for a few seconds. If they take it, your wallet asks you to sign once; if not, nothing moves."
       if(phase === "order") return H.pending && H.pending.mode === "offer" ? "Waiting for the keeper's answer." : text
       return text
     },
@@ -228,7 +251,7 @@
       if(!t || !V) return false            // nothing to haggle over: send nothing (never the page's own Trade now)
       if(m === "take"){
         H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
-        say("you", "I'll pay the tag: " + amt(t.priceRaw, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
+        say("you", "I'll settle at " + amt(t.priceRaw, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
         return { bundle: [{ accountId: account, asset: pay, amount: -t.priceRaw }, { accountId: account, asset: get, amount: t.lotRaw }] }
       }
       if(H.done || H.final || H.offers >= OFFERS) return false
@@ -236,7 +259,7 @@
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
       // HAGGLE5 (owner's B176: "That's not a question, that's an offer"): a statement, not a question
-      say("you", "I'll pay " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
+      say("you", "I'll settle at " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
       const ticketId = t.orderId
       return {
         bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],

@@ -183,8 +183,15 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
      the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
   body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate, body.hg .tb-top{ display:none; }
   .hg-tag-price{ font-size:15px; color:var(--tb-ink); }
-  .hg-was{ color:var(--tb-muted); }
-  .hg-deal{ margin:0; font-size:14px; font-weight:600; color:var(--tb-ink); }
+  /* HAGGLE7: their current ask, under the price tag that stays put; "Settle at" answers; Walk away as a plain link */
+  .hg-ask{ font-size:15px; font-weight:700; color:var(--tb-accent); }
+  body.hg .tb-other{ display:none; }
+  .hg-quick{ display:flex; flex-direction:column; gap:6px; }
+  .hg-q{ display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .hg-q-why{ font-weight:500; font-size:12.5px; color:var(--tb-muted); }
+  .hg-own{ margin-top:6px; }
+  .hg-link{ align-self:center; background:none; border:0; padding:8px 12px; min-height:40px; font:inherit; font-size:14px; color:var(--tb-muted); text-decoration:underline; cursor:pointer; }
+  .hg-link:disabled{ cursor:default; opacity:.5; }
   .hg-box{ display:flex; flex-direction:column; gap:10px; }
   .hg-keeper{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .hg-kname{ font-weight:700; overflow-wrap:anywhere; min-width:0; }
@@ -200,7 +207,6 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hg-bub{ max-width:85%; border-radius:12px; padding:6px 10px; font-size:14px; background:var(--tb-well); color:var(--tb-ink); border:1px solid var(--tb-line); overflow-wrap:anywhere; }
   .hg-line.you .hg-bub{ background:var(--tb-accent-soft); color:var(--tb-accent); border-color:var(--tb-accent-soft); }
   .hg-pad{ display:flex; flex-direction:column; gap:6px; border-top:1px dashed var(--tb-line); padding-top:10px; }
-  .hg-out{ font:600 24px/1.25 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); }
   #hgOffer{ width:100%; accent-color:var(--tb-accent); }
   .hg-ends{ display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--tb-muted); }
   .hg-acts{ display:flex; flex-wrap:wrap; gap:6px; }

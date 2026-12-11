@@ -820,41 +820,53 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
 {
   const hg = page => page.evaluate(() => ({
     title: (document.querySelector('.hs-title') || {}).textContent, tag: (document.getElementById('hgTagBig') || {}).textContent,
-    price: (document.getElementById('hgTagPrice') || {}).textContent, was: (document.querySelector('#hgTagPrice .hg-was') || {}).textContent || '', deal: (document.getElementById('hgDeal') || {}).textContent, out: (document.getElementById('hgOut') || {}).textContent,
+    price: (document.getElementById('hgTagPrice') || {}).textContent, ask: (document.getElementById('hgAsk') || {}).hidden ? '' : (document.getElementById('hgAsk') || {}).textContent,
     keeper: (document.getElementById('hgKeeper') || {}).textContent, pips: document.querySelectorAll('#hgPips i.on').length,
     log: [...document.querySelectorAll('#hgLog .hg-line')].map(l => (l.classList.contains('you') ? 'you: ' : 'them: ') + l.textContent),
-    cta: tbCta.textContent, take: (document.getElementById('hgTake') || {}).textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
+    quick: [...document.querySelectorAll('#hgQuick .hg-q')].filter(b => !b.hidden).map(b => b.children[0].textContent + ' | ' + b.children[1].textContent),
+    ctaInPad: !!tbCta.closest('#hgPad'), other: !!(document.getElementById('tbOtherRow') || {}).offsetParent,
+    cta: tbCta.textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
     offer: (document.getElementById('hgOffer') || {}).value, said: tbSaid.hidden ? '' : tbSaid.textContent }))
+  const raw = text => Math.round(Number(String(text).replace(/^Settle at /, '').split(' ')[0]) * 1e6)   // both stand-in tokens have six decimals
+  const answered = page => page.waitForFunction(() => document.querySelector('#hgLog .hg-line:not(.you)') && !/…|Check your wallet/.test(tbCta.textContent), null, { timeout: 40000 }).catch(() => {})
+  const SETTLE = /^Settle at \S+ \S+$/
   // an offer the keeper takes: it rests (GTD) and becomes one transaction you sign
   let { page, ctx, errs, w } = await open('haggle-offer', { connected: true }, '?play=haggle')
-  await label(page, /^Offer this$/)
+  await label(page, SETTLE)
   // TRADE-BUILD1 (owner's B177): the build the page came from, at the bottom
   const stamp = await page.waitForFunction(() => document.getElementById('tbBuild').textContent, null, { timeout: 8000 }).then(x => x.jsonValue()).catch(() => '')
   ok(/^build \S+ · \S+ \S+ UTC$|^build: unbundled \(dev \/ lab\)$/.test(stamp), 'the trade page shows its build at the bottom', stamp)
   let h = await hg(page)
-  ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, what is for sale and its price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
-  // HAGGLE3 (owner 2026-12-11: "make the give get sides clear … I give USD I get hbar"): your side in plain words
-  ok(h.deal === `You give ${h.out} · you get ${h.tag}` && /^\S+ KBRL$|^\S+ KGBP$/.test(h.out), 'under the slider: "You give <your offer> · you get <the lot for sale>"', { deal: h.deal, out: h.out })
+  ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && !h.ask && h.pips === 3 && !h.other, 'Haggle: its heading, what is for sale and its price tag, three offers; the give/get boxes and the repeated other side step aside', h)
+  // HAGGLE7 (owner 2026-12-11: "quick links for how you want to respond … say settle at and put the price in the button")
+  const tag0 = h.price.replace('Price tag: ', '')
+  ok(h.quick.length === 2 && h.quick[0] === `Settle at ${tag0} | the price tag` && /^Settle at \S+ \S+ \| 1% under their ask$/.test(h.quick[1]) && raw(h.quick[1]) < raw(tag0),
+    'the answers start with fixed prices: "Settle at <the price tag>" and "Settle at <1% under>"', h.quick)
+  ok(h.ctaInPad && SETTLE.test(h.cta) && raw(h.cta) === Number(h.offer), 'then the slider, with its price on the main button under it ("Settle at <the slider\'s price>")', { cta: h.cta, offer: h.offer })
   // HAGGLE4 (owner 2026-12-11: "4 sig fig"): the slider moves in the price's fourth significant figure, and so does the offer
   const grid = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return { step: Number(r.step), min: Number(r.min), max: Number(r.max), value: Number(r.value) } })
   ok(grid.step === Math.pow(10, Math.max(0, Math.floor(Math.log10(grid.max)) - 3)) && grid.min % grid.step === 0 && grid.max % grid.step === 0 && grid.value % grid.step === 0, 'the offer slider moves in the price\'s fourth significant figure', grid)
-  await page.click('#tbCta'); await label(page, /^Haggle again$|^Offer again$/, 30000)
+  await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.min + g.step); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
+  h = await hg(page)
+  ok(raw(h.cta) === grid.min + grid.step, 'moving the slider changes the price on the button at once', h.cta)
+  await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.value); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
+  await page.click('#tbCta'); await answered(page); await label(page, /^Haggle again$/, 30000)
   h = await hg(page)
   const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]
   ok(w.offer && w.offer.timeInForce === 'GTD' && w.offer.expiresAt > Date.now() - 60000 && w.offer.expiresAt - w.offer.issuedAt >= 5000 && w.offer.expiresAt - w.offer.issuedAt <= 120000
     && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
     'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
-  ok(w.saved.length === 1 && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
+  ok(w.saved.length === 1 && h.log.some(l => /^you: I'll settle at \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
   // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal the main button starts afresh and sends nothing
   ok(h.cta === 'Haggle again', 'after a deal the main button reads "Haggle again"', h.cta)
   const sentBefore = w.ws.filter(m => m.type === 'game_orderCreate').length
   await page.click('#tbCta'); await page.waitForTimeout(2500)
   h = await hg(page)
-  ok(w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore && w.saved.length === 1 && h.log.length === 0 && h.pips === 3 && h.cta === 'Offer this',
-    '"Haggle again" sends nothing: a fresh haggle, three offers, an empty conversation, and "Offer this" again', { sent: w.ws.filter(m => m.type === 'game_orderCreate').length - sentBefore, log: h.log, pips: h.pips, cta: h.cta })
+  ok(w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore && w.saved.length === 1 && h.log.length === 0 && h.pips === 3 && SETTLE.test(h.cta),
+    '"Haggle again" sends nothing: a fresh haggle, three offers, an empty conversation, and "Settle at …" again', { sent: w.ws.filter(m => m.type === 'game_orderCreate').length - sentBefore, log: h.log, pips: h.pips, cta: h.cta })
   // RECEIPT-KEEP1 (owner 2026-12-11: "when it came back to the page, it was all blank"): a phone often reloads the tab
   // while you sign; the receipt card comes back after a reload
-  await page.reload(); await label(page, /^Offer this$/, 30000)
+  await page.reload(); await label(page, SETTLE, 30000)
   const kept = await page.waitForFunction(() => { const c = document.getElementById('tbReceipt'); return c && !c.hidden && c.offsetParent !== null && c.textContent }, null, { timeout: 8000 }).then(x => x.jsonValue()).catch(() => '')
   ok(kept.includes(w.tx.txid) && /✓ Settled/.test(kept) && w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore,
     'after a reload the receipt card is still there, with its transaction, and nothing was sent', kept.slice(0, 200))
@@ -864,26 +876,30 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
 
   // an offer the keeper answers with a new ticket: the page withdraws its offer and shows the new price
   ;({ page, ctx, errs, w } = await open('haggle-counter', { connected: true }, '?play=haggle'))
-  await label(page, /^Offer this$/)
-  await page.click('#tbCta'); await label(page, /^Offer again$/, 30000)
+  await label(page, SETTLE)
+  const before = (await hg(page)).price
+  await page.click('#tbCta'); await answered(page); await label(page, SETTLE, 30000)
   h = await hg(page)
   const cancel = w.ws.find(m => m.type === 'game_orderCancel')
   ok(cancel && cancel.orderId === '900' && Object.keys(w.myOrders).length === 0, 'once the keeper answers, the page withdraws its own offer (and only that)', cancel)
-  ok(h.log.some(l => /^you: I'll pay \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said what you would pay; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
-  await page.waitForFunction(() => /777001|for/.test(document.getElementById('hgTagBig').textContent), null, { timeout: 8000 }).catch(() => {})
+  ok(h.log.some(l => /^you: I'll settle at \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said your price; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
+  await page.waitForFunction(() => !document.getElementById('hgAsk').hidden, null, { timeout: 8000 }).catch(() => {})
   h = await hg(page)
-  ok(/^\S+ \S+$/.test(h.was) && /^Price tag: \S+ \S+ \S+ \S+$/.test(h.price) && !h.price.startsWith('Price tag: ' + h.was + ' ' + h.was),
-    'HAGGLE5: once the keeper comes down, the tag card keeps the starting price struck through beside the new one', h.price)
+  const ask = h.ask.replace('They ask now: ', '')
+  // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask")
+  ok(h.price === before && /^They ask now: \S+ \S+$/.test(h.ask) && raw(ask) < raw(before.replace('Price tag: ', '')), 'the price tag stays as it was; their lower ask is its own line under it', { price: h.price, ask: h.ask })
+  ok(h.quick[0] === `Settle at ${ask} | their ask now` && /^Settle at \S+ \S+ \| meet halfway$/.test(h.quick[1]) && raw(h.quick[1]) < raw(ask) && raw(h.quick[1]) > Number(w.offer.bundle[0].amount) * -1,
+    'the answers follow: "Settle at <their ask now>" and "Settle at <halfway between your offer and their ask>"', h.quick)
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-counter')
   await ctx.close()
 
-  // taking the ticket is a fill or kill at the tag, as Trade now
+  // settling at their ask is a fill or kill at the ticket, as Trade now
   ;({ page, ctx, errs, w } = await open('fill', { connected: true }, '?play=haggle'))
-  await label(page, /^Offer this$/)
-  await page.click('#hgTake'); await label(page, /^Haggle again$|^Offer again$/, 30000)
+  await label(page, SETTLE)
+  await page.click('#hgTake'); await answered(page); await label(page, /^Haggle again$/, 30000)
   h = await hg(page)
-  ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll pay the tag: /.test(l)) && h.log.some(l => /Done: it's yours\.$/.test(l)), 'Pay the tag: a fill-or-kill at the tag, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
+  ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll settle at /.test(l)) && h.log.some(l => /Done: it's yours\.$/.test(l)), '"Settle at <their ask>": a fill-or-kill at the ticket, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }
