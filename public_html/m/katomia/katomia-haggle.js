@@ -41,6 +41,11 @@
     let best = null
     for(const o of offers || []){
       if(o.give.asset !== get || o.want.asset !== pay) continue
+      // HAGGLE6 (owner's B177, 11 Dec 2026, 10:34 UTC): when the keeper accepts, it sends a fill-or-kill at YOUR price.
+      // For a moment that order sits on the book, cheaper than the tag; read as a ticket it looked like a counter
+      // ("Last word: I'll sell for 0.4640", your own offer), the page withdrew, and the deal expired unsigned.
+      // The keeper's price is only ever a resting (GTD) ticket.
+      if(o.tif === "FOK" || o.tif === "IOC") continue
       const unit = o.want.orig / o.give.orig
       if(!best || unit < best.unit) best = { orderId: o.orderId, name: o.playerName || "The keeper", accountId: o.accountId, lotRaw: o.give.raw, priceRaw: o.want.raw, unit }
     }

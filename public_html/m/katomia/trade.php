@@ -135,6 +135,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
      FEEDBACK-LEAD1 (owner 2026-12-09): a few words say what the buttons are for. */
   .tb-fb{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin-top:32px; }
   .tb-fb-lead{ font-size:14px; color:var(--tb-muted); }
+  .tb-build{ margin:22px 0 0; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-muted); }
   .tb-page .kfb-item{ display:flex; align-items:center; gap:14px; }
   .tb-fresh a{ color:var(--tb-accent); }
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
@@ -348,7 +349,16 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
     <span class="tb-fb-lead">How did we do?</span>
     <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
   </div>
+  <?php /* TRADE-BUILD1 (owner's B177, 11 Dec 2026: "a version number somewhere on the screen so for testing you can see
+     what I'm working with … down the bottom"): the build this page came from, read from the file the deploy writes */ ?>
+  <p class="tb-build" id="tbBuild"></p>
 </div>
+<script>
+  fetch((window.KBASE || "") + "/build-info.json?_=" + Date.now(), { cache: "no-store" })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+    .then(b => { const e = document.getElementById("tbBuild"); if(e) e.textContent = "build " + (b.source_sha || "?") + " · " + String(b.built || "").replace("T", " ").replace("Z", " UTC") })
+    .catch(() => { const e = document.getElementById("tbBuild"); if(e) e.textContent = "build: unbundled (dev / lab)" })
+</script>
 
 <script><?php require_once('config.php'); ?>
   window.CONFIG = {

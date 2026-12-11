@@ -106,7 +106,12 @@ function world(scenario) {
           }, 400)
           return
         }
-        // 'haggle-offer': the keeper takes the offer as it stands, at your price, for the whole lot
+        // 'haggle-offer': the keeper takes the offer as it stands, at your price, for the whole lot. Like the real one
+        // (HAGGLE6, B177) its fill-or-kill at your price shows on the book first, cheaper than the tag, then the deal
+        const kp = w.game.players[ticket.pid]
+        kp.orders['777002'] = { ...ticket.mo, bundle: [ticket.g, { ...ticket.wnt, amount: -give.amount }], timeInForce: 'FOK', expiresAt: null, issuedAt: Date.now() }
+        w.push()
+        setTimeout(() => { delete kp.orders['777002'] }, 400)
         const secs = Math.floor(Date.now() / 1000)
         w.paid = -give.amount; w.got = want.amount; w.maker = ticket.g.accountId
         w.tx = { txid: `${ME}@${secs}.000000001`, pch: 'c0ffee'.repeat(10) + 'c0ff', createdAt: Date.now(), validDurationSeconds: 60, lifecycle: { status: 'pending', isFinalStatus: false },
@@ -810,6 +815,9 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   // an offer the keeper takes: it rests (GTD) and becomes one transaction you sign
   let { page, ctx, errs, w } = await open('haggle-offer', { connected: true }, '?play=haggle')
   await label(page, /^Offer this$/)
+  // TRADE-BUILD1 (owner's B177): the build the page came from, at the bottom
+  const stamp = await page.waitForFunction(() => document.getElementById('tbBuild').textContent, null, { timeout: 8000 }).then(x => x.jsonValue()).catch(() => '')
+  ok(/^build \S+ · \S+ \S+ UTC$|^build: unbundled \(dev \/ lab\)$/.test(stamp), 'the trade page shows its build at the bottom', stamp)
   let h = await hg(page)
   ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, what is for sale and its price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
   // HAGGLE3 (owner 2026-12-11: "make the give get sides clear … I give USD I get hbar"): your side in plain words

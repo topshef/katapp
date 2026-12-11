@@ -100,6 +100,7 @@
      FEEDBACK-LEAD1 (owner 2026-12-09): a few words say what the buttons are for. */
   .tb-fb{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin-top:32px; }
   .tb-fb-lead{ font-size:14px; color:var(--tb-muted); }
+  .tb-build{ margin:22px 0 0; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-muted); }
   .tb-page .kfb-item{ display:flex; align-items:center; gap:14px; }
   .tb-fresh a{ color:var(--tb-accent); }
   .tb-pair{ display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--tb-muted); }
@@ -1503,7 +1504,14 @@ window.katomiaNet = (() => {
     <span class="tb-fb-lead">How did we do?</span>
     <div data-kfb="trade-page" data-kfb-scope="page" data-kfb-label="Simple trade view" data-kfb-down="off" class="kfb-item"></div>
   </div>
+    <p class="tb-build" id="tbBuild"></p>
 </div>
+<script>
+  fetch((window.KBASE || "") + "/build-info.json?_=" + Date.now(), { cache: "no-store" })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+    .then(b => { const e = document.getElementById("tbBuild"); if(e) e.textContent = "build " + (b.source_sha || "?") + " · " + String(b.built || "").replace("T", " ").replace("Z", " UTC") })
+    .catch(() => { const e = document.getElementById("tbBuild"); if(e) e.textContent = "build: unbundled (dev / lab)" })
+</script>
 
 <script>  window.CONFIG = {
     HAPI_BASE: "api.katomia.com/hapi"
@@ -1523,10 +1531,10 @@ window.katomiaNet = (() => {
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1796980655"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-trade.js?v=1796985946"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="katomia-switcher.js?v=1796901866"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <script src="katomia-handshake.js?v=1796948309"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
-<script src="katomia-haggle.js?v=1796985022"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
+<script src="katomia-haggle.js?v=1796985946"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips

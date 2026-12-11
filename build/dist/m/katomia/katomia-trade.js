@@ -102,7 +102,8 @@
           accountId: String(give.accountId),
           // raw = what is left; orig = the order as signed (the matcher compares prices on the originals)
           give: { asset: ga, raw: giveRaw, orig: giveOrig }, want: { asset: wa, raw: wantRaw, orig: wantOrig },
-          price: wantOrig / giveOrig   // raw units wanted per raw unit given
+          price: wantOrig / giveOrig,   // raw units wanted per raw unit given
+          tif: String(order.timeInForce || "")   // HAGGLE6: a fill-or-kill on the book is someone taking, not a price to rest on
         })
       }
     }
