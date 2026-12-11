@@ -334,6 +334,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <script src="<?= kasset('kemoji.js') ?>"></script>
 <script src="<?= kasset('katomia-profile.js') ?>"></script>
 <script src="<?= kasset('katomia-auth.js') ?>"></script>
+<script src="<?= kasset('katomia-kdiag-lite.js') ?>"></script>   <!-- WC-STACK1 A: the wallet bundle's events reach /diag here too (KIX #5288) -->
 <!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
 <?php require_once($_SERVER['DOCUMENT_ROOT'] . "/vendor/walletconnect/kwcScriptTag.php"); ?>
 <script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
