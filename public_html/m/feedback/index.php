@@ -23,7 +23,7 @@ $product = isset($_GET['product']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET[
 <html>
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Send Feedback</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#f7f7f8;color:#333;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box;text-align:center}

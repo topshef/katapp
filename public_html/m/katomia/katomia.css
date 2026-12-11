@@ -1088,6 +1088,14 @@ body{
   background:#f5f5f5;
 }
 
+/* MOBILE-INSET1 (KIX klab-2 #5749, owner 2026-12-11): Chrome on Android's bottom toolbar and gesture
+   bar. Every page says viewport-fit=cover, so Chrome reports how much of the bottom it covers as
+   env(safe-area-inset-bottom) (0 where nothing does: desktop, iPhone without a home bar, Chrome
+   with the toolbar at the top). Bottom-pinned bars add it to their own padding; this gives a
+   scrolling page room at its end, so its last control can be scrolled clear of Chrome's strip.
+   Not on the board, which never scrolls (its dock and footer carry the inset themselves). */
+body:not(.board-page)::after{ content:""; display:block; height:env(safe-area-inset-bottom, 0px); }
+
 
 body[data-network]{
   position:relative;
@@ -3144,7 +3152,9 @@ html.ksize-large{ --ui-scale: 1.45; }
   position:fixed; left:0; right:0; bottom:0; z-index:25;
   box-sizing:border-box;   /* height:var(--kchat-clear-b) must mean TOTAL height, padding in */
   height:min(30dvh, 240px);
-  padding:4px 8px 2px;
+  /* MOBILE-INSET1: the dock is the lowest thing on a phone board, so the send box stands above
+     Chrome's bottom strip (the inset; 0 elsewhere). The height stays the board's clearance. */
+  padding:4px 8px calc(2px + env(safe-area-inset-bottom, 0px));
   overflow:hidden; display:flex; flex-direction:column;
   background:rgba(251,250,246,.92);
   backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
@@ -3332,7 +3342,7 @@ body.board-page.kchat-fullopen .kchat-dock{
   display:flex !important; z-index:2000;
   top:var(--kchat-full-top, 0px); bottom:0 !important; left:0; right:0;
   width:auto !important; height:auto !important; max-height:none;
-  padding:4px 8px 2px; border-left:none; border-top:1px solid rgba(20,28,45,.12);
+  padding:4px 8px calc(2px + env(safe-area-inset-bottom, 0px)); border-left:none;   /* MOBILE-INSET1 */ border-top:1px solid rgba(20,28,45,.12);
 }
 body.board-page.kchat-fullopen .kchat-drag,
 body.board-page.kchat-fullopen .kchat-layer,

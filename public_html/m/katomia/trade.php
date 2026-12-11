@@ -36,7 +36,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <html data-kfb-product="katomia">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="<?= kasset('kfade.js') ?>"></script>
 <link rel="stylesheet" href="<?= kasset('katomia.css') ?>">
 <meta name="color-scheme" content="light dark">

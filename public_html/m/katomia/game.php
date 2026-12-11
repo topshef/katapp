@@ -3,7 +3,7 @@
 <html>
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 	<link rel="stylesheet" href="<?= kasset('katomia.css') ?>" />
 	<!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
 	     generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->

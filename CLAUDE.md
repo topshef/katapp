@@ -39,7 +39,10 @@ register is `topshef/kmigrate` (record `katomia-labs`); log changes there as oth
   the matcher will meet, and looking stays traceless, TRADE-BOX1) and `node qa/board/tradebox.mjs` (Trade now
   in a real browser with a stand-in socket and wallet; `PW_CHROMIUM=<path>` picks the browser),
   `node qa/board/nftpile.mjs` (a store of 2,000 NFT serials paints fast as one chip per collection,
-  and "none" on it repaints once, B95-NFTPILE1).
+  and "none" on it repaints once, B95-NFTPILE1),
+  `node qa/board/inset.mjs` (phone emulation with Chrome's bottom toolbar simulated as a safe-area inset:
+  no pinned control under it, every page says viewport-fit=cover, nothing past the right edge at 412px and
+  340px, MOBILE-INSET1 / MOBILE-OVERFLOW1).
 - **Other sessions share the live testnet** (lab1, the backend, the demo bots). Read kmigrate
   `SESSIONS.md` before changing anything live: checks and tests observe and record, claim a
   todo before changing what it covers, rebase rather than overwrite, and never trade as the demo
