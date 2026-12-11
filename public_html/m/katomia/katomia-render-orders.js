@@ -589,6 +589,7 @@ function createTxRow(tx){
     : autoState === "requesting" ? makeSpan("kchip kchip--req", "✍ signature requested…")
     : autoState === "signed" ? makeSpan("kchip kchip--ok", "✍ signed")
     : autoState === "failed" ? makeSpan("kchip kchip--fail", "✍ request failed — tap to sign")
+    : autoState === "asked" ? makeSpan("kchip kchip--req", "✍ already sent to your wallet — or tap to sign")   // WC-STACK1 B
     : makeSpan("kchip kchip--pend", "pending ⏳")
   heroRow.appendChild(chip)
 
@@ -752,7 +753,33 @@ const TX_LIST_MAX = 50
 // ON). Row shows the request state via the ✍ pill (createTxRow).
 // Local hex/txRead helpers: katomia-board.js has twins but is not loaded on
 // this (game.php) page — small dup over a new shared file (rapid-iteration).
-const _txAutoSign = new Map()   // txid → "requesting" | "signed" | "failed"
+const _txAutoSign = new Map()   // txid → "requesting" | "signed" | "failed" | "asked"
+
+// ── WC-STACK1 B (owner green light 2026-12-11, KIX #5288) ─────────────────────
+// _txAutoSign lives in this page's memory, so a reload (Chrome on Android drops a background tab
+// while the person is in HashPack) or a second Katomia tab asked the wallet AGAIN for a transaction
+// it had already been asked to sign. Seen 10 Dec 22:25: /game/t-order reloaded twice and sent three
+// requests for one transaction. Each request stays in HashPack for WalletConnect's 5 minutes, and a
+// dApp cannot withdraw one, so they stacked. The note below is shared by every tab (localStorage)
+// and kept only until the transaction's window closes: auto-sign asks once per transaction, ever.
+// The person can still sign by hand (tap the row): only the automatic request is skipped.
+// wc-asked:begin (qa/board/wc-asked.test.mjs reads this block)
+const WC_ASKED_KEY = "katomia.wc.asked"
+function wcAskedRead(now = Date.now()){
+  let m = {}
+  try { m = JSON.parse(localStorage.getItem(WC_ASKED_KEY) || "{}") || {} } catch {}
+  for(const k of Object.keys(m)) if(!(Number(m[k]) > now)) delete m[k]   // window closed: forget it
+  return m
+}
+function wcAskedBefore(txid, now = Date.now()){ return !!wcAskedRead(now)[txid] }
+function wcMarkAsked(txid, untilMs, now = Date.now()){
+  try {
+    const m = wcAskedRead(now)
+    m[txid] = untilMs > now ? untilMs : now + 180_000   // window unknown: Hedera's longest, 180 s
+    localStorage.setItem(WC_ASKED_KEY, JSON.stringify(m))
+  } catch {}
+}
+// wc-asked:end
 
 // TXSTATUS-CONSOLIDATE1 S7: order mode's user-visible surface — auto-sign
 // outcomes were kflow/kdiag-only ("a sixth surface that reports nothing to
@@ -827,6 +854,15 @@ async function maybeAutoSignTx(tx){
   }
   let _auth = null
   try { const a = getTxContributorAuth(tx); _auth = { verified: a.verifiedAccts?.size ?? a.verifiedCount, contributors: a.contributorAccts?.size } } catch {}
+  // WC-STACK1 B: already sent to the wallet by an earlier load of this page or another tab
+  if(wcAskedBefore(txid)){
+    _txAutoSign.set(txid, "asked")
+    try { katomiaDiagSend?.("order:autosign:skip-asked", { txid, account: active }) } catch {}
+    renderTransactions()
+    return
+  }
+  const _vsAsk = getTxStartSeconds(tx), _vdAsk = getTxValidDurationSeconds(tx)
+  wcMarkAsked(txid, _vsAsk && _vdAsk ? (_vsAsk + _vdAsk) * 1000 + 10_000 : 0)
   _txAutoSign.set(txid, "requesting")
   try { window.kflow?.("order:autosign", "request", { txid, account: active, auth: _auth }) } catch {}
   renderTransactions()
@@ -843,11 +879,12 @@ async function maybeAutoSignTx(tx){
     if(!bytes) bytes = await orderReadTxBytes(network, txid)
     if(!bytes) throw new Error("transaction bytes unavailable")
     // SIGN-QUIET1: same "your wallet isn't answering" cue as the circle board (katomia-modals.js).
-    // The book signs by itself, so the way to try again here is a reload.
+    // The book signs by itself; since WC-STACK1 B a reload does not ask again, so the way to try
+    // again is the row's own Sign (tap the transaction).
     const stopQuiet = window.katomiaWatchQuietWallet?.(active,
       (message, level, timeout) => orderReportAdvice(txid, { message, level, timeout }),
       stage => { try { katomiaDiagSend?.("order:autosign:quiet", { txid, account: active, stage }) } catch {} },
-      "reload this page to ask again")
+      "tap the transaction to sign it there")   // WC-STACK1 B: a reload no longer asks the wallet again
     let signedTransactionHex
     try { ({ signedTransactionHex } = await wc.signTx({ accountId: active, transactionBytes: bytes })) }
     finally { try { stopQuiet?.() } catch {} }
