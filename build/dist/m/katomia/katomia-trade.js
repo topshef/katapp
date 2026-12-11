@@ -432,6 +432,22 @@
     const f = inflightAll()[S.id]
     return f && Date.now() - Number(f.at) < IF_KEEP_MS && Array.isArray(f.txids) && f.txids.length && f.acct && f.pay && f.get && f.net ? f : null
   }
+  // RECEIPT-DIAG1 (owner 2026-12-11: "add front-end diagnostics the backend can receive"): each step of a trade
+  // says what happened to window.kdiag (katomia-kdiag-lite.js sends them to /diag once the wallet is asked to sign,
+  // with "send diagnostics" on). Ids and outcomes only; never a key or a signature.
+  const diag = (msg, data) => { try { if(typeof root.kdiag === "function") root.kdiag(msg, data) } catch(_){} }
+  // RECEIPT-KEEP3: transactions this browser has already shown a receipt for (an hour), so the backstop below never
+  // shows one twice, nor one you closed
+  const SEEN_KEY = "katomia.trade.seen.v1"
+  function seenAll(){ try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {} } catch(_){ return {} } }
+  function markSeen(txids){
+    try {
+      const all = seenAll(), now = Date.now()
+      for(const k of Object.keys(all)) if(now - Number(all[k]) > 3600e3) delete all[k]
+      for(const t of txids) all[t] = now
+      localStorage.setItem(SEEN_KEY, JSON.stringify(all))
+    } catch(_){}
+  }
   function keptReceipts(){
     try {
       const k = (JSON.parse(localStorage.getItem(RC_KEY) || "{}") || {})[S.id]
@@ -920,11 +936,36 @@
 
   async function readLastTrade(){
     try {
-      const r = await fetch(API + "/game/" + encodeURIComponent(S.id) + "/trades?limit=1")
+      const r = await fetch(API + "/game/" + encodeURIComponent(S.id) + "/trades?limit=5")
       if(!r.ok) return
       const d = await r.json()
       S.lastTrade = (d.trades && d.trades[0]) || null
+      await backstopReceipts(d.trades || [])
     } catch(_){ /* a nicety: the page works without it */ }
+  }
+  // RECEIPT-KEEP3 (owner 2026-12-11, twice on a phone: the deal settled, "last trade settled just now", no receipt):
+  // whatever happened to this page's own trade on the way to the wallet and back, the market's public trade list
+  // says what settled. A trade of your account in this market, settled in the last 10 minutes, that this browser
+  // has not shown yet, gets its receipt from that list (the transfers as settled, your own order as the quote).
+  async function backstopReceipts(trades){
+    const f = inflight(), acct = String(S.account || (f && f.acct) || "")
+    const net = S.game && S.game.network
+    if(!acct || !net) return
+    const seen = seenAll(), shown = new Set((S.receipts || []).map(r => r.txid))
+    const t = trades.find(x => x && x.txid && x.lifecycle && x.lifecycle.status === "SUCCESS" && Date.now() - Number(x.settledAt) < 10 * 60e3
+      && !seen[x.txid] && !shown.has(x.txid) && Object.keys(myLegs(x.pchbasis, acct)).length)
+    if(!t) return
+    const legs = myLegs(t.pchbasis, acct)
+    const pay = Object.keys(legs).find(a => legs[a] < 0), get = Object.keys(legs).find(a => legs[a] > 0)
+    if(!pay || !get) return
+    await Promise.all([loadMeta(pay, net), loadMeta(get, net)])
+    const mine = Object.values((t.source && t.source.orders) || {}).find(o => o && Array.isArray(o.bundle) && o.bundle.length && o.bundle.every(l => String(l.accountId) === acct))
+    const g = mine && mine.bundle.find(l => Number(l.amount) < 0), w = mine && mine.bundle.find(l => Number(l.amount) > 0)
+    showReceipts([{ txid: t.txid, ok: { settledAt: Number(t.settledAt), pchbasis: t.pchbasis } }], { net, acct, pay, get, payRaw: g ? -Number(g.amount) : 0, wantRaw: w ? Number(w.amount) : 0 })
+    diag("trade:receipt:backstop", { txid: t.txid, phase: S.phase })
+    if(f && f.txids.includes(t.txid)) dropInflight()
+    if(!BUSY.has(S.phase)){ S.phase = "done"; S.saidAbove = false; S.said = "Settled."; S.saidKind = "good" }
+    render()
   }
 
   async function tick(){
@@ -932,7 +973,7 @@
     if(document.visibilityState === "hidden" && !BUSY.has(S.phase)) return   // a hidden tab reads nothing; it resumes on return
     try {
       await readBook()
-      if(S.tick++ % TRADES_EVERY === 0) await readLastTrade()
+      if(S.tick++ % TRADES_EVERY === 0 || inflight() || BUSY.has(S.phase)) await readLastTrade()   // RECEIPT-KEEP3
       if(!S.walletTried && S.game && root.WC){ S.walletTried = true; findWallet() }   // once the network is known; never blocks the page
       render()
     } catch(e){
@@ -1101,7 +1142,7 @@
     S.receipts = []; S.saidAbove = false; S.said = ""
     keepReceipts()   // RECEIPT-KEEP1: a new trade replaces the kept cards, as it replaces the ones on screen
     let placed = false, signed = false
-    const stop = (text, kind) => { S.phase = "failed"; say(text, kind || "warn") }
+    const stop = (text, kind) => { diag("trade:stop", { phase: S.phase, text: String(text).slice(0, 120) }); S.phase = "failed"; say(text, kind || "warn") }
     try {
       // 1. a seat. Joining is what the order-book page does on load; here it waits for this press.
       S.phase = "seat"; render()
@@ -1202,6 +1243,7 @@
         handled.add(tx.txid)
         const end = txWindowEnd(tx)
         S.signEnd = end; S.phase = "sign"; render()
+        diag("trade:sign:ask", { txid: tx.txid, windowLeftMs: end ? end - Date.now() : null, ws: !!K.ws })
         if(end && Date.now() > end) return stop("The signing window closed before your wallet was asked. Nothing moved.")
         let bytes = hexToBytes(tx.txhex)
         if(!bytes){
@@ -1224,11 +1266,13 @@
         catch(_){ return stop(signed ? "The wallet did not sign the second part. The first part may still settle; check the full order book." : "The wallet did not sign, so nothing moved. The matched offer goes back on the book when its window closes.") }
         finally { if(tick) clearInterval(tick); if(timer) clearTimeout(timer); S.signEnd = null }
         if(closed) return stop(signed ? "The signing window for the second part closed before your wallet signed. The first part may still settle; check the full order book." : "The signing window closed before your wallet signed. Nothing moved.")
+        diag("trade:sign:back", { txid: tx.txid, closed, ws: !!K.ws, hidden: document.visibilityState === "hidden" })
         const out = hexToBytes(signedHex)
         if(!out) return stop("The wallet returned nothing to send. Nothing moved.", "error")
         if(end && Date.now() > end) return stop("The signing window closed while your wallet was open. Nothing moved.")
         const save = await fetch("/future/?action=txSave", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ network: net, comment: "trade page", response: { signedTransaction: Array.from(out) } }) })
+        diag("trade:save", { txid: tx.txid, status: save.status })
         if(!save.ok) return stop("Your signature could not be handed in (" + save.status + "). Nothing moved.", "error")
         signed = true
         txids.push(tx.txid)
@@ -1245,6 +1289,7 @@
       const results = []
       for(const txid of txids){
         const v = await outcomeOf(net, txid, 150000)
+        diag("trade:outcome", { txid, ok: !!(v && v.ok), failed: !!(v && v.failed), ws: !!K.ws })
         if(!v) return stop("You signed, but this page lost sight of the transaction before it settled. Check it on the full order book.", "error")
         results.push({ txid, ...v })
       }
@@ -1259,6 +1304,7 @@
       say(S.saidAbove ? "Part of it settled; the rest did not. Each card below is one that settled." : "Settled.", S.saidAbove ? "" : "good")
       loadBalances(true)
     } catch(e){
+      diag("trade:error", { message: String(e && e.message || e).slice(0, 160), phase: S.phase })
       // anything unforeseen: say what is known for certain and no more
       stop(signed ? "Something went wrong after you signed. Check the full order book to see if it settled."
         : placed ? "Something went wrong after your order was placed. Nothing is signed, so nothing has moved."
@@ -1282,7 +1328,7 @@
       if(Date.now() - asked >= 2500){
         asked = Date.now()
         const p = await poolOutcome(net, txid)
-        if(p) return p
+        if(p){ diag("trade:outcome:pool", { txid, ok: !!p.ok }); return p }
       }
       await new Promise(r => setTimeout(r, 500))
     }
@@ -1337,6 +1383,8 @@
     })
     const receipts = S.receipts
     keepReceipts()   // RECEIPT-KEEP1
+    markSeen(receipts.map(r => r.txid))   // RECEIPT-KEEP3
+    diag("trade:receipt:shown", { txids: receipts.map(r => r.txid) })
     // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
     for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
       if(S.receipts !== receipts || !text) return
@@ -1364,6 +1412,7 @@
     if((S.receipts || []).some(r => f.txids.includes(r.txid))){ dropInflight(); return }
     for(let i = 0; i < 40 && !S.game; i++) await new Promise(r => setTimeout(r, 500))   // the book first, so the words show
     if(BUSY.has(S.phase)) return
+    diag("trade:resume", { txids: f.txids })
     S.phase = "settle"; say("Checking how your last trade ended…", "")
     try {
       await Promise.all([loadMeta(f.pay, f.net), loadMeta(f.get, f.net)])

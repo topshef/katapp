@@ -215,7 +215,7 @@ const server = createServer(async (req, res) => {
     const b = req.method === 'GET' ? '' : await body(req)
     W && W.http.push(req.method + ' ' + r.path + (url.searchParams.get('txid') ? ' txid' : ''))
     if (r.path === '/hapi/katomia/game/' + ID) return json({ ok: true, eligible: true, game: { ...W.game, txPending: {} } })
-    if (r.path === '/hapi/katomia/game/' + ID + '/trades') return json({ ok: true, trades: [] })
+    if (r.path === '/hapi/katomia/game/' + ID + '/trades') return json({ ok: true, trades: W.trades || [] })
     if (r.path === '/hapi/katomia/enrich') return json({ token_class: TOKENS[url.searchParams.get('tokenId')] || {} })
     // TRADE-NAV1: the games list the switcher and the circles / Markets list read: this book, a second book, a circle
     if (r.path === '/hapi/katomia/games') return json({ ok: true, games: GAMES() })
@@ -824,7 +824,8 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
     keeper: (document.getElementById('hgKeeper') || {}).textContent, pips: document.querySelectorAll('#hgPips i.on').length,
     log: [...document.querySelectorAll('#hgLog .hg-line')].map(l => (l.classList.contains('you') ? 'you: ' : 'them: ') + l.textContent),
     quick: [...document.querySelectorAll('#hgQuick .hg-q')].filter(b => !b.hidden).map(b => b.children[0].textContent + ' | ' + b.children[1].textContent),
-    ctaInPad: !!tbCta.closest('#hgPad'), other: !!(document.getElementById('tbOtherRow') || {}).offsetParent,
+    ctaInPad: !!tbCta.closest('#hgPad'), pct: (document.getElementById('hgPct') || {}).textContent,
+    presets: [...document.querySelectorAll('#hgPresets .hg-preset')].filter(b => !b.hidden).map(b => b.textContent), other: !!(document.getElementById('tbOtherRow') || {}).offsetParent,
     cta: tbCta.textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
     offer: (document.getElementById('hgOffer') || {}).value, said: tbSaid.hidden ? '' : tbSaid.textContent }))
   const raw = text => Math.round(Number(String(text).replace(/^Settle at /, '').split(' ')[0]) * 1e6)   // both stand-in tokens have six decimals
@@ -841,8 +842,10 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && !h.ask && h.pips === 3 && !h.other, 'Haggle: its heading, what is for sale and its price tag, three offers; the give/get boxes and the repeated other side step aside', h)
   // HAGGLE7 (owner 2026-12-11: "quick links for how you want to respond … say settle at and put the price in the button")
   const tag0 = h.price.replace('Price tag: ', '')
-  ok(h.quick.length === 2 && h.quick[0] === `Settle at ${tag0} | the price tag` && /^Offer \S+ \S+ \| 1% under their ask$/.test(h.quick[1]) && raw2(h.quick[1]) < raw(tag0),
-    'the answers start with fixed prices: "Settle at <the price tag>" and "Offer <1% under>" (HAGGLE8: only their ask is settling)', h.quick)
+  // HAGGLE9 (owner 2026-12-11): each turn is one choice: settle at their ask, or offer what the slider says
+  const g1 = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw(tag0))) - 3)), under1 = Math.round(raw(tag0) * 0.99 / g1) * g1
+  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${tag0} | the price tag` && Number(h.offer) === under1 && h.pct === '1.0% under their ask' && JSON.stringify(h.presets) === '["1% under"]',
+    'one "Settle at <the price tag>", and the slider starting 1% under it, saying so in a muted line; presets: "1% under" only, before any offer', { quick: h.quick, offer: h.offer, under1, pct: h.pct, presets: h.presets })
   const order = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return !!(tbCta.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) })
   ok(h.ctaInPad && /^Offer \S+ \S+$/.test(h.cta) && raw2(h.cta) === Number(h.offer) && order, 'then the main button with the slider\'s price ("Offer <price>"), and the slider under it, so a thumb never hides the price', { cta: h.cta, offer: h.offer, order })
   // HAGGLE4 (owner 2026-12-11: "4 sig fig"): the slider moves in the price's fourth significant figure, and so does the offer
@@ -850,10 +853,13 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(grid.step === Math.pow(10, Math.max(0, Math.floor(Math.log10(grid.max)) - 3)) && grid.min % grid.step === 0 && grid.max % grid.step === 0 && grid.value % grid.step === 0, 'the offer slider moves in the price\'s fourth significant figure', grid)
   await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.min + g.step); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
   h = await hg(page)
-  ok(raw2(h.cta) === grid.min + grid.step && /^Offer /.test(h.cta), 'moving the slider changes the price on the button at once', h.cta)
+  ok(raw2(h.cta) === grid.min + grid.step && /^Offer /.test(h.cta) && /^\d+\.\d% under their ask$/.test(h.pct), 'moving the slider changes the price on the button, and the muted % under it, at once', { cta: h.cta, pct: h.pct })
+  const sent0 = w.ws.filter(m => m.type === 'game_orderCreate').length
+  await page.click('#hgP1'); h = await hg(page)
+  ok(Number(h.offer) === under1 && raw2(h.cta) === under1 && w.ws.filter(m => m.type === 'game_orderCreate').length === sent0, 'the "1% under" preset only moves the slider back; nothing is sent', { offer: h.offer, cta: h.cta })
   await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.max); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
   h = await hg(page)
-  ok(h.cta === 'Settle at ' + tag0, 'at the top of the slider (their ask) the button reads "Settle at <their ask>"', h.cta)
+  ok(h.cta === 'Settle at ' + tag0 && h.pct === 'Their ask: this settles', 'at the top of the slider (their ask) the button reads "Settle at <their ask>"', { cta: h.cta, pct: h.pct })
   await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.value); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
   await page.click('#tbCta'); await answered(page); await label(page, /^Haggle again$/, 30000)
   h = await hg(page)
@@ -893,8 +899,11 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   const ask = h.ask.replace('They ask now: ', '')
   // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask")
   ok(h.price === before && /^They ask now: \S+ \S+$/.test(h.ask) && raw(ask) < raw(before.replace('Price tag: ', '')), 'the price tag stays as it was; their lower ask is its own line under it', { price: h.price, ask: h.ask })
-  ok(h.quick[0] === `Settle at ${ask} | their ask now` && /^Offer \S+ \S+ \| meet halfway$/.test(h.quick[1]) && raw2(h.quick[1]) < raw(ask) && raw2(h.quick[1]) > Number(w.offer.bundle[0].amount) * -1,
-    'the answers follow: "Settle at <their ask now>" and "Offer <halfway between your offer and their ask>"', h.quick)
+  const sentC = w.ws.filter(m => m.type === 'game_orderCreate').length
+  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${ask} | their ask now` && JSON.stringify(h.presets) === '["1% under","Meet halfway"]', 'the answer follows their ask now; "Meet halfway" joins the presets', { quick: h.quick, presets: h.presets })
+  await page.click('#hgPHalf'); h = await hg(page)
+  ok(Number(h.offer) < raw(ask) && Number(h.offer) > -Number(w.offer.bundle[0].amount) && raw2(h.cta) === Number(h.offer) && w.ws.filter(m => m.type === 'game_orderCreate').length === sentC,
+    '"Meet halfway" moves the slider between your offer and their ask, and sends nothing', { offer: h.offer, cta: h.cta })
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-counter')
   await ctx.close()
@@ -939,6 +948,32 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(/^✓ Settled/.test(v.head) && !/Checking how your last trade ended/.test(v.said), 'reloading again shows the kept card and does not check the trade again', { head: v.head, said: v.said })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
+}
+
+// ── 17. RECEIPT-KEEP3: the market's trade list as the backstop ─────────────────────────────────────
+// (owner 2026-12-11, twice on a phone: settled, "last trade settled just now", no receipt card)
+{
+  const MAKER = '0.0.5555', secs = Math.floor(Date.now() / 1000)
+  const tradeOf = (n, ago) => ({ txid: `${MAKER}@${secs - ago}.00000000${n}`, lifecycle: { status: 'SUCCESS', isFinalStatus: true }, settledAt: Date.now() - ago * 1000,
+    pchbasis: { network: 'testnet', transfers: { hbarTransfers: [], nftTransfers: [], tokenTransfers: [
+      { accountId: ME, tokenId: KBRL, amount: -10000 }, { accountId: MAKER, tokenId: KBRL, amount: 10000 },
+      { accountId: MAKER, tokenId: KGBP, amount: -1350 }, { accountId: ME, tokenId: KGBP, amount: 1350 }] } },
+    source: { orders: { 1: { bundle: [{ accountId: ME, asset: KBRL, amount: -10000 }, { accountId: ME, asset: KGBP, amount: 1350 }] },
+      2: { bundle: [{ accountId: MAKER, asset: KGBP, amount: -1350 }, { accountId: MAKER, asset: KBRL, amount: 10000 }] } } } })
+  let { page, ctx, errs, w } = await open('fill', { connected: true })
+  W.trades = [tradeOf(1, 20), tradeOf(2, 15 * 60)]   // one of yours 20 s ago; one a quarter of an hour ago (too old)
+  await page.waitForFunction(() => !tbReceipt.hidden, null, { timeout: 30000 }).catch(() => {})
+  let v = await ui(page)
+  ok(v.receipt && v.receipt.txText === W.trades[0].txid && /^✓ Settled/.test(v.head) && v.receipt.withWhom === MAKER && w.ws.length === 0 && w.saved.length === 0,
+    'a trade of yours that settled moments ago shows its receipt from the market\'s trade list, without this page sending anything', { head: v.head, receipt: v.receipt && v.receipt.txText })
+  await page.click('#tbReceipt .tb-rc-x'); await page.waitForTimeout(300)
+  await page.reload()
+  await page.waitForTimeout(6000)
+  v = await ui(page)
+  ok(!v.head && !v.receipt, 'closed with ×, it does not come back after a reload (and the old one never shows)', { head: v.head })
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+  W.trades = []
 }
 
 await browser.close(); server.close()

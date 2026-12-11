@@ -101,15 +101,26 @@
       b.addEventListener("click", fn); quick.appendChild(b); return b
     }
     qbtn("hgTake", () => go("take"))
-    qbtn("hgNear", () => { const n = near(); if(!n) return; range.value = String(n.price); paintPad(); go("offer") })
     pad.appendChild(quick)
-    pad.appendChild(el("span", "hg-lab hg-own", "Or your own price"))
+    pad.appendChild(el("span", "hg-lab hg-own", "Or make an offer"))
     // HAGGLE8 (owner 2026-12-11): "you cannot settle at three prices": only their ask is "Settle at"; every other
     // price is an offer. The page's own button carries the slider's price, and sits ABOVE the slider, so a thumb on
     // the slider never covers the price it is setting. At the top of the slider the button reads "Settle at" (their ask).
     pad.appendChild($("tbCta"))
+    // HAGGLE9 (owner 2026-12-11): how far under their ask the slider is, muted, under the button, as you slide
+    const pct = el("p", "hg-pct"); pct.id = "hgPct"; pct.setAttribute("aria-live", "polite"); pad.appendChild(pct)
     pad.appendChild(range)
     const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
+    // presets only move the slider (nothing is sent): each turn stays one choice, settle at their ask or offer the slider's price
+    const presets = el("div", "hg-presets"); presets.id = "hgPresets"
+    const preset = (id, text, at) => {
+      const b = el("button", "hg-preset", text); b.type = "button"; b.id = id
+      b.addEventListener("click", () => { const p = at(); if(!p) return; range.value = String(p); paintPad(); try { range.focus() } catch(_){} })
+      presets.appendChild(b)
+    }
+    preset("hgP1", "1% under", () => { const t = ticket(); return t ? underBy(t.priceRaw, 1) : 0 })
+    preset("hgPHalf", "Meet halfway", () => { const n = near(); return n ? n.price : 0 })
+    pad.appendChild(presets)
     pad.appendChild($("tbHint"))
     const walk = el("button", "hg-link", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
     walk.addEventListener("click", () => { if(V && V.busy) return; restart() })
@@ -129,7 +140,7 @@
   function restart(){
     const flipped = H.flipped
     H = fresh(); H.flipped = flipped
-    const r = $("hgOffer"); if(r) r.dataset.set = ""
+    const r = $("hgOffer"); if(r) r.dataset.ask = ""
     paintAll()
     try { offering = true; $("tbCta").textContent = offerLabel() } catch(_){}
   }
@@ -155,8 +166,10 @@
       const p = halfway()
       return p > H.last && p < t.priceRaw ? { price: p, why: "meet halfway" } : null
     }
-    return H.offers ? null : { price: Math.round(t.priceRaw * 0.99 / g) * g, why: "1% under their ask" }
+    return null
   }
+  // HAGGLE9: a price `pct` percent under their ask, on its grid
+  function underBy(ask, pct){ const g = gridOf(ask); return Math.round(ask * (1 - pct / 100) / g) * g }
   let offering = false   // the page's button is showing the slider's "Settle at …" (not a step of its own)
   function offerLabel(){
     const r = $("hgOffer"), t = ticket()
@@ -167,9 +180,13 @@
   function paintPad(){
     const t = ticket(), r = $("hgOffer"); if(!t || !r || !V) return
     const mp = V.meta[V.pay]
-    const g = gridOf(t.priceRaw), lo = Math.ceil(t.priceRaw * 0.985 / g) * g, hi = Math.floor(t.priceRaw / g) * g
+    // HAGGLE9 (owner 2026-12-11: "should feel consistent, so probably relative"): the slider runs from 2% under
+    // their ask to their ask, and starts at 1% under it each time their ask changes
+    const g = gridOf(t.priceRaw), lo = Math.ceil(t.priceRaw * 0.98 / g) * g, hi = Math.floor(t.priceRaw / g) * g
     r.step = String(g); r.min = String(lo); r.max = String(hi)
-    if(!r.dataset.set || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(Math.round(t.priceRaw * 0.995 / g) * g); r.dataset.set = "1" }
+    if(r.dataset.ask !== String(t.priceRaw) || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(underBy(t.priceRaw, 1)); r.dataset.ask = String(t.priceRaw) }
+    const under = (t.priceRaw - Number(r.value)) / t.priceRaw * 100
+    $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the ticket's price, so its own book and balance checks apply
@@ -202,10 +219,9 @@
     take.children[0].textContent = t && V ? "Settle at " + amt(t.priceRaw, mp) : "Settle at their ask"
     take.children[1].textContent = down ? "their ask now" : "the price tag"
     take.disabled = busy || !t || !V.account || H.done
-    const n = near(), nb = $("hgNear")
-    nb.hidden = !n
-    if(n){ nb.children[0].textContent = "Offer " + amt(n.price, mp); nb.children[1].textContent = n.why }
-    nb.disabled = busy || !V.account
+    const off = busy || H.final || H.done || !t
+    $("hgP1").disabled = off
+    $("hgPHalf").hidden = !near(); $("hgPHalf").disabled = off
     $("hgWalk").disabled = busy
     $("hgOffer").disabled = busy || H.final || H.done || !t
     paintPad(); paintLog()
