@@ -984,9 +984,9 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = r.max; r.dispatchEvent(new Event('input', { bubbles: true })) })
   await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = String(Number(r.max) - Number(r.step) * 50); r.dispatchEvent(new Event('input', { bubbles: true })) })
   const shortNow = await page.evaluate(() => ({ short: document.getElementById('hgShort').hidden ? '' : document.getElementById('hgShort').textContent,
-    acctInPad: !!document.getElementById('tbAcctRow').closest('#hgPad'), bal: tbBal.textContent, pct: document.getElementById('hgPct').textContent, note: tbNote.offsetParent ? tbNote.textContent : '' }))
-  ok(/^Not enough ℏ: 0\.0\.4242 has 100\.0 ℏ\. Offer less, or trade from another account \(above\)\.$/.test(shortNow.short) && /% under their ask$/.test(shortNow.pct) && shortNow.acctInPad && shortNow.bal === 'has 100.0 ℏ' && !shortNow.note,
-    'an offer above the balance: a red line "Not enough ℏ: … has 100.0 ℏ"; the % line stays information; the account row is at the top of your move', shortNow)
+    acctInPad: !!document.getElementById('tbAcctRow').closest('#hgPad'), acctLab: document.querySelector('#tbAcctRow label').textContent, bal: tbBal.textContent, pct: document.getElementById('hgPct').textContent, note: tbNote.offsetParent ? tbNote.textContent : '' }))
+  ok(/^Not enough ℏ: 0\.0\.4242 has 100\.0 ℏ\. Offer less, or choose another account below\.$/.test(shortNow.short) && /% under their ask$/.test(shortNow.pct) && !shortNow.acctInPad && shortNow.acctLab === 'Your account' && shortNow.bal === 'has 100.0 ℏ' && !shortNow.note,
+    'an offer above the balance: a red line "Not enough ℏ: … has 100.0 ℏ"; the % line stays information; the account row stays below, labelled "Your account" (HAGGLE-NFT6)', shortNow)
   await page.evaluate(() => document.getElementById('hgPad').scrollIntoView())
   await shot(page, 'haggle-nft-short')
   await page.evaluate(() => { const r = document.getElementById('hgOffer'); r.value = '10000000000'; r.dispatchEvent(new Event('input', { bubbles: true })) })

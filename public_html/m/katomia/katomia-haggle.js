@@ -117,9 +117,10 @@
     // halfway once you have offered), then the slider, whose price is on the page's own button under it.
     const pad = el("div", "hg-pad"); pad.id = "hgPad"
     pad.appendChild(el("span", "hg-lab", "Your move"))
-    // HAGGLE-NFT5 (owner 2026-12-11: "it wasn't at all obvious which account I was connected with"): the account you
-    // trade from, what it holds, and the way to change it, at the top of your move (the page's own row, moved here)
-    pad.appendChild($("tbAcctRow"))
+    // HAGGLE-NFT6 (owner 2026-12-11): the account row stays where the page has it, under the buttons (HAGGLE-NFT5 moved it
+    // into "Your move", where it read as the chicken's seller and as a box around the Settle button); its label says
+    // whose it is
+    try { const l = $("tbAcctRow").querySelector("label"); if(l) l.textContent = "Your account" } catch(_){}
     const range = el("input"); range.type = "range"; range.id = "hgOffer"; range.step = "1"
     range.setAttribute("aria-label", "Your price")
     range.addEventListener("input", paintPad)
@@ -259,7 +260,7 @@
     const over = V.have != null && Number(r.value) > V.have
     $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
     $("hgShort").hidden = !over
-    $("hgShort").textContent = over ? "Not enough " + mp.symbol + ": " + V.account + " has " + haveText() + ". Offer less, or trade from another account (above)." : ""
+    $("hgShort").textContent = over ? "Not enough " + mp.symbol + ": " + V.account + " has " + haveText() + ". Offer less, or choose another account below." : ""
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the price you would pay with the main button, so the page's own balance check
