@@ -169,6 +169,13 @@ function world(scenario) {
   // the signature handed in: the transaction settles (or, in 'expire', leaves pending and goes nowhere)
   w.onSave = body => {
     w.saved.push(body)
+    // RECEIPT-KEEP2 (owner 2026-12-11, a phone): the socket is gone by the time the signature is handed in. Only the
+    // pool can say it settled: at once ('dropsocket'), or once the test has reloaded the page ('reloadmid')
+    if (scenario === 'dropsocket' || scenario === 'reloadmid') {
+      try { w.route.close() } catch {}
+      if (scenario === 'dropsocket') setTimeout(() => { w.poolFinal = true }, 1500)
+      return
+    }
     if (scenario === 'twotx') {   // each signature settles its own transaction
       const t = w.txs[w.saved.length - 1]
       setTimeout(() => { w.pending = w.pending.filter(x => x.txid !== t.txid); w.recent = [...w.recent, { ...t, lifecycle: { status: 'SUCCESS', isFinalStatus: true }, settledAt: Date.now() }]; w.push() }, 300)
@@ -214,7 +221,13 @@ const server = createServer(async (req, res) => {
     if (r.path === '/hapi/katomia/games') return json({ ok: true, games: GAMES() })
     if (r.path === '/hapi/katomia/assets' && req.method === 'POST') return json({ ok: true, assets: W.balances })
     // TX-TIMING1: the pool's timing, as it returns it once a transaction has settled
-    if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd', timing: { lastSigAt: 1, submitAt: 1000, receiptAt: 2234, submitToReceiptMs: 1234, lastSigToSubmitMs: 999 } } })
+    if (r.path === '/hapi/kpool/txRead') return json({ result: { hex2: '0a02abcd', timing: { lastSigAt: 1, submitAt: 1000, receiptAt: 2234, submitToReceiptMs: 1234, lastSigToSubmitMs: 999 },
+      // RECEIPT-KEEP2: once final, the pool's record of the settled transaction as the mirror node has it: this account
+      // pays the network fee (to a node and the fee account), which is not part of the trade
+      ...(W.poolFinal && W.tx ? { isStatusFinal: true, mirrorStatus: 'SUCCESS', comboStatus: 'SUCCESS', mirror: { transactions: [{ result: 'SUCCESS',
+        consensus_timestamp: Math.floor(Date.now() / 1000) + '.000000123', charged_tx_fee: 5000,
+        transfers: [{ account: ME, amount: -5000 }, { account: '0.0.3', amount: 4000 }, { account: '0.0.98', amount: 1000 }],
+        token_transfers: W.tx.pchbasis.transfers.tokenTransfers.map(t => ({ token_id: t.tokenId, account: t.accountId, amount: t.amount })) }] } } : {}) } })
     if (r.path === '/hapi/kpool/txSave' && req.method === 'POST') { W.onSave(JSON.parse(b)); return json({ ok: true }) }
     return json({ ok: false, error: 'not in this test' }, 404)
   }
@@ -871,6 +884,38 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   await page.click('#hgTake'); await label(page, /^Haggle again$|^Offer again$/, 30000)
   h = await hg(page)
   ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll pay the tag: /.test(l)) && h.log.some(l => /Done: it's yours\.$/.test(l)), 'Pay the tag: a fill-or-kill at the tag, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+// ── 16. RECEIPT-KEEP2: the socket drops while you are in the wallet, or the page reloads ──────────────
+// (owner 2026-12-11, on a phone: "I didn't get to see any receipt, but a trade definitely went through")
+{
+  let { page, ctx, errs, w } = await open('dropsocket', { connected: true })
+  await page.fill('#tbPayAmt', '0.01')
+  await page.click('#tbCta'); await label(page, /^Trade again$|^Try again$/, 40000)
+  let v = await ui(page)
+  ok(w.saved.length === 1 && v.said === 'Settled.' && /^✓ Settled/.test(v.head), 'the socket closed after the signature was handed in: the pool says it settled, and the page says so', { said: v.said, head: v.head })
+  ok(v.receipt && v.receipt.gave === `${(w.paid / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 6 })} ${TOKENS[w.order.bundle[0].asset].symbol}` && v.receipt.withWhom === w.maker && v.receipt.txText === w.tx.txid,
+    'the receipt comes from the pool\'s record: what moved, with whom (not the network\'s fee accounts), and the transaction', v.receipt)
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+
+  ;({ page, ctx, errs, w } = await open('reloadmid', { connected: true }))
+  await page.fill('#tbPayAmt', '0.01')
+  await page.click('#tbCta')
+  await page.waitForFunction(() => /Settling/.test(tbCta.textContent) || tbCta.textContent === 'Signed. Settling…', null, { timeout: 30000 }).catch(() => {})
+  await page.waitForTimeout(800)
+  ok(w.saved.length === 1, 'the signature was handed in before the page went away', w.saved.length)
+  await page.reload(); W.poolFinal = true
+  await page.waitForFunction(() => !tbReceipt.hidden && /✓ Settled/.test(tbRcHead.textContent), null, { timeout: 30000 }).catch(() => {})
+  v = await ui(page)
+  ok(/^✓ Settled/.test(v.head) && v.receipt && v.receipt.txText === w.tx.txid && w.ws.filter(m => m.type === 'game_orderCreate').length === 1 && w.saved.length === 1,
+    'after a reload mid-trade the page finds out how it ended and shows the receipt; nothing is sent again', { head: v.head, said: v.said })
+  await page.reload()
+  await page.waitForFunction(() => !tbReceipt.hidden, null, { timeout: 15000 }).catch(() => {})
+  v = await ui(page)
+  ok(/^✓ Settled/.test(v.head) && !/Checking how your last trade ended/.test(v.said), 'reloading again shows the kept card and does not check the trade again', { head: v.head, said: v.said })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }

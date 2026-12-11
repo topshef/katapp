@@ -423,6 +423,15 @@
       localStorage.setItem(RC_KEY, JSON.stringify(all))
     } catch(_){}
   }
+  // RECEIPT-KEEP2: a trade signed and handed in, until this page knows how it ended (10 minutes at most)
+  const IF_KEY = "katomia.trade.inflight.v1", IF_KEEP_MS = 10 * 60_000
+  function inflightAll(){ try { return JSON.parse(localStorage.getItem(IF_KEY) || "{}") || {} } catch(_){ return {} } }
+  function keepInflight(f){ try { const all = inflightAll(); all[S.id] = { ...f, at: Date.now() }; localStorage.setItem(IF_KEY, JSON.stringify(all)) } catch(_){} }
+  function dropInflight(){ try { const all = inflightAll(); delete all[S.id]; localStorage.setItem(IF_KEY, JSON.stringify(all)) } catch(_){} }
+  function inflight(){
+    const f = inflightAll()[S.id]
+    return f && Date.now() - Number(f.at) < IF_KEEP_MS && Array.isArray(f.txids) && f.txids.length && f.acct && f.pay && f.get && f.net ? f : null
+  }
   function keptReceipts(){
     try {
       const k = (JSON.parse(localStorage.getItem(RC_KEY) || "{}") || {})[S.id]
@@ -1223,70 +1232,28 @@
         if(!save.ok) return stop("Your signature could not be handed in (" + save.status + "). Nothing moved.", "error")
         signed = true
         txids.push(tx.txid)
+        // RECEIPT-KEEP2: noted as soon as it is handed in, so a reload of this page can still find out how it ended
+        keepInflight({ net, acct, pay, get, payRaw: o.payRaw, wantRaw: o.wantRaw, txids: txids.slice() })
         // another transaction for the same order (rare: more than nine parties) or done signing
         step = myPending(K.state, clientOrderId).filter(t => !handled.has(t.txid)).map(t => ({ tx: t }))[0] || null
       }
 
-      // 5. settled? The transaction leaves "pending": into "recent" on success, nowhere on failure.
+      // 5. settled? RECEIPT-KEEP2 (owner 2026-12-11, on a phone: "a trade definitely went through" but no receipt):
+      //    the socket says so when it can, but a phone drops the socket while you are in the wallet, and this step
+      //    used to give up the moment it had gone. The pool is asked too, over plain HTTP (outcomeOf).
       S.phase = "settle"; render()
       const results = []
       for(const txid of txids){
-        const verdict = () => {
-          const ok = settledTx(K.state, txid)
-          if(ok) return { ok }
-          const still = ((K.state && K.state.tx && K.state.tx.pending) || []).some(t => t.txid === txid)
-          return still ? null : { failed: true }
-        }
-        let v
-        try { v = await until(verdict, 150000) }
-        catch(_){ return stop("You signed, but this page lost sight of the transaction before it settled. Check it on the full order book.", "error") }
+        const v = await outcomeOf(net, txid, 150000)
+        if(!v) return stop("You signed, but this page lost sight of the transaction before it settled. Check it on the full order book.", "error")
         results.push({ txid, ...v })
       }
+      dropInflight()
       const good = results.filter(r => r.ok)
       if(!good.length) return stop("You signed, but it did not settle: the other side did not sign in time, or the network refused it. Nothing moved.")
 
-      // 6. the receipts, from the transactions themselves, not from the estimate. RECEIPT-PERTX1: one per settled
-      //    transaction, each with its own numbers, so a card never sums two transactions into one
-      const hashscan = txid => "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(txid)
-      S.receipts = good.map(r => {
-        const legs = myLegs(r.ok.pchbasis, acct)
-        const gave = -(legs[pay] || 0), got = legs[get] || 0
-        const others = new Set()
-        const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
-        for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
-        // NET-RATE1: o is the order sent; a rate is a ratio, so each transaction's compares with the same quote
-        const nr = netRate(gave, got, mp.decimals, mg.decimals, o.payRaw, o.wantRaw)
-        return {
-          txid: r.txid,
-          // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
-          settledAt: Number(r.ok && r.ok.settledAt) || Date.now(),
-          rate: nr ? "1 " + mp.symbol + " = " + fmtRate(nr.rate) + " " + mg.symbol + (nr.vs ? " (" + nr.vs + ")" : "") : "",
-          gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
-          others: [...others], withWhom: [...others].join(", "),
-          // KPAYLINK1: kpay.uk's receipt takes the hyphen form of the id (katomia-helpers.js kpayTxPath)
-          txs: [{ txid: r.txid, link: hashscan(r.txid), kpay: (net === "mainnet" || net === "testnet") ? "https://kpay.uk/tx/" + net + "/" + kpayTxPath(r.txid) : "" }],
-          deals: [], closed: false
-        }
-      })
-      const receipts = S.receipts
-      keepReceipts()   // RECEIPT-KEEP1
-      // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
-      for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
-        if(S.receipts !== receipts || !text) return
-        receipt.consensus = text
-        keepReceipts()
-        render()
-      })
-      // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
-      loadOrderDeals(net).then(map => {
-        if(S.receipts !== receipts) return
-        let any = false
-        for(const receipt of receipts){
-          receipt.deals = receipt.others.filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
-          if(receipt.deals.length) any = true
-        }
-        if(any){ keepReceipts(); render() }
-      })
+      // 6. the receipts, from the transactions themselves, not from the estimate (showReceipts)
+      showReceipts(good, { net, acct, pay, get, payRaw: o.payRaw, wantRaw: o.wantRaw })
       S.phase = "done"; S.typed = false
       S.saidAbove = good.length < results.length
       say(S.saidAbove ? "Part of it settled; the rest did not. Each card below is one that settled." : "Settled.", S.saidAbove ? "" : "good")
@@ -1297,6 +1264,125 @@
         : placed ? "Something went wrong after your order was placed. Nothing is signed, so nothing has moved."
         : "Something went wrong before any order was placed. Nothing moved.", "error")
       try { console.error("[trade]", e) } catch(_){}
+    }
+  }
+
+  // RECEIPT-KEEP2: how a transaction ended. The socket's state answers when it is alive ("recent" on success, gone
+  // from "pending" on failure); the pool is asked every few seconds as well, over plain HTTP, and its final answer is
+  // enough on its own. null: nobody could tell within `ms`.
+  async function outcomeOf(net, txid, ms){
+    const t0 = Date.now()
+    let asked = 0
+    while(Date.now() - t0 < ms){
+      if(K.ws && K.state){
+        const ok = settledTx(K.state, txid)
+        if(ok) return { ok }
+        if(!((K.state.tx && K.state.tx.pending) || []).some(t => t.txid === txid)) return { failed: true }
+      }
+      if(Date.now() - asked >= 2500){
+        asked = Date.now()
+        const p = await poolOutcome(net, txid)
+        if(p) return p
+      }
+      await new Promise(r => setTimeout(r, 500))
+    }
+    return null
+  }
+  // the pool's record (the same read as "Consensus reached in"): final and SUCCESS, with the transfers as the mirror
+  // node recorded them; final otherwise is a failure; anything else is "not yet"
+  const isSystemAccount = a => { const m = /^0\.0\.(\d+)$/.exec(String(a)); return !!m && Number(m[1]) <= 1000 }   // fee and node accounts
+  async function poolOutcome(net, txid){
+    try {
+      const r = await fetch("/future/?action=txRead&network=" + encodeURIComponent(net) + "&txid=" + encodeURIComponent(txid), { cache: "no-store" })
+      if(!r.ok) return null
+      const j = await r.json(), x = (j && j.result) || {}
+      if(!x.isStatusFinal) return null
+      if(String(x.comboStatus || x.mirrorStatus || "") !== "SUCCESS") return { failed: true }
+      const m = ((x.mirror && x.mirror.transactions) || []).find(t => t && t.result === "SUCCESS")
+      if(!m) return null
+      // the payer's ℏ line includes the network fee, which is not part of the trade
+      const payer = String(txid).split("@")[0], fee = Number(m.charged_tx_fee) || 0
+      const hbarTransfers = (m.transfers || []).filter(t => !isSystemAccount(t.account))
+        .map(t => ({ accountId: String(t.account), amount: Number(t.amount) + (String(t.account) === payer ? fee : 0) }))
+      const tokenTransfers = (m.token_transfers || []).map(t => ({ accountId: String(t.account), tokenId: String(t.token_id), amount: Number(t.amount) }))
+      const [sec, nano] = String(m.consensus_timestamp || "").split(".")
+      return { ok: { settledAt: Number(sec) ? Number(sec) * 1000 + Math.floor(Number(nano || 0) / 1e6) : Date.now(), pchbasis: { transfers: { hbarTransfers, tokenTransfers } } } }
+    } catch(_){ return null }
+  }
+
+  // RECEIPT-PERTX1: one card per settled transaction, each with its own numbers, so a card never sums two
+  // transactions into one. f: { net, acct, pay, get, payRaw, wantRaw } (the order as sent)
+  function showReceipts(good, f){
+    const net = f.net, acct = String(f.acct), mp = S.meta[f.pay], mg = S.meta[f.get]
+    const hashscan = txid => "https://hashscan.io/" + encodeURIComponent(net) + "/transaction/" + encodeURIComponent(txid)
+    S.receipts = good.map(r => {
+      const legs = myLegs(r.ok.pchbasis, acct)
+      const gave = -(legs[f.pay] || 0), got = legs[f.get] || 0
+      const others = new Set()
+      const t = (r.ok.pchbasis && r.ok.pchbasis.transfers) || {}
+      for(const x of [...(t.hbarTransfers || []), ...(t.tokenTransfers || [])]) if(String(x.accountId) !== acct) others.add(String(x.accountId))
+      // NET-RATE1: a rate is a ratio, so each transaction's compares with the same quote (the order as sent)
+      const nr = netRate(gave, got, mp.decimals, mg.decimals, f.payRaw, f.wantRaw)
+      return {
+        txid: r.txid,
+        // SETTLED-AGO1: when it settled, by the circle's record if it gives one, else when this page saw it
+        settledAt: Number(r.ok && r.ok.settledAt) || Date.now(),
+        rate: nr ? "1 " + mp.symbol + " = " + fmtRate(nr.rate) + " " + mg.symbol + (nr.vs ? " (" + nr.vs + ")" : "") : "",
+        gave: fmtAmount(gave, mp.decimals) + " " + mp.symbol, got: fmtAmount(got, mg.decimals) + " " + mg.symbol,
+        others: [...others], withWhom: [...others].join(", "),
+        // KPAYLINK1: kpay.uk's receipt takes the hyphen form of the id (katomia-helpers.js kpayTxPath)
+        txs: [{ txid: r.txid, link: hashscan(r.txid), kpay: (net === "mainnet" || net === "testnet") ? "https://kpay.uk/tx/" + net + "/" + kpayTxPath(r.txid) : "" }],
+        deals: [], closed: false
+      }
+    })
+    const receipts = S.receipts
+    keepReceipts()   // RECEIPT-KEEP1
+    // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
+    for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
+      if(S.receipts !== receipts || !text) return
+      receipt.consensus = text
+      keepReceipts()
+      render()
+    })
+    // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
+    loadOrderDeals(net).then(map => {
+      if(S.receipts !== receipts) return
+      let any = false
+      for(const receipt of receipts){
+        receipt.deals = receipt.others.filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
+        if(receipt.deals.length) any = true
+      }
+      if(any){ keepReceipts(); render() }
+    })
+  }
+
+  // RECEIPT-KEEP2: this page reloaded after a trade was signed and handed in (a phone does that while you are in the
+  // wallet): finish it here. Ask the pool how it ended and show the receipt, or say plainly that it did not settle.
+  async function resumeInflight(){
+    const f = inflight()
+    if(!f) return
+    if((S.receipts || []).some(r => f.txids.includes(r.txid))){ dropInflight(); return }
+    for(let i = 0; i < 40 && !S.game; i++) await new Promise(r => setTimeout(r, 500))   // the book first, so the words show
+    if(BUSY.has(S.phase)) return
+    S.phase = "settle"; say("Checking how your last trade ended…", "")
+    try {
+      await Promise.all([loadMeta(f.pay, f.net), loadMeta(f.get, f.net)])
+      const results = []
+      for(const txid of f.txids){
+        const v = await outcomeOf(f.net, txid, 120000)
+        if(!v) throw new Error("no answer")
+        results.push({ txid, ...v })
+      }
+      dropInflight()
+      const good = results.filter(r => r.ok)
+      if(!good.length){ S.phase = "failed"; return say("Your last trade did not settle: the other side did not sign in time, or the network refused it. Nothing moved.", "warn") }
+      showReceipts(good, f)
+      S.phase = "done"; S.saidAbove = good.length < results.length
+      say(S.saidAbove ? "Part of it settled; the rest did not. Each card below is one that settled." : "Settled.", S.saidAbove ? "" : "good")
+      loadBalances(true)
+    } catch(_){
+      dropInflight(); S.phase = "failed"
+      say("This page could not tell how your last trade ended. Check it on the full order book.", "warn")
     }
   }
 
@@ -1345,6 +1431,7 @@
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") renderHead() })
     status("Reading the book…", "info")
     tick()
+    resumeInflight()   // RECEIPT-KEEP2
   }
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start)
