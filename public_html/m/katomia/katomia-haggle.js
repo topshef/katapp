@@ -133,7 +133,8 @@
     const t = ticket()
     if(V){   // HAGGLE3: the pair in words (on t-haggle: "selling ℏ. You pay in KUSD, the testnet dollar.")
       const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
-      $("hgLede").textContent = (t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : "The keeper") + " is selling " + sell + ". You pay in " + pay
+      const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
+      $("hgLede").textContent = (!who ? "The keeper" : /^[a-z]/.test(who) ? "The " + who : who) + " is selling " + sell + ". You pay in " + pay
         + (pay === "KUSD" ? ", the testnet dollar" : "") + ". Its price tag is where it starts: make up to three offers and see how far its rule bends."
         + " If it takes yours, you both sign and both sides move in one transaction."
     }
