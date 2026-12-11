@@ -1169,7 +1169,10 @@
       }
       // the matcher only books pairs on the network's list; say so now rather than send an order that cannot match
       const allowed = (K.meta && K.meta.config && K.meta.config.allowedPairs) || null
-      if(allowed && !allowed.some(p => (p.base === pay && p.quote === get) || (p.base === get && p.quote === pay)))
+      // HAGGLE-NFT2 (owner 2026-12-11, phone, Purple Chicken #10: "This pair cannot be matched"): when a market has no
+      // list of its own the socket sends the network's list of currency pairs, and the matcher never checks it; an NFT
+      // is never on it, so an NFT pair is not refused here
+      if(allowed && !isNftId(pay) && !isNftId(get) && !allowed.some(p => (p.base === pay && p.quote === get) || (p.base === get && p.quote === pay)))
         return stop("This pair cannot be matched in this circle. Nothing was placed.")
 
       // 2. the order, priced from the freshest book this page has

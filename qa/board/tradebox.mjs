@@ -70,8 +70,8 @@ function world(scenario) {
     meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 },
       // ORDERBOOK-DEFAULTS1: a pair that sorts first and has no orders, as HBAR did when the form opened on it (B161)
       ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : [])],
-      // HAGGLE-NFT1: t-haggle has no allowed-pairs list (live config: tradingMode, txDelaySeconds, validDurationSeconds)
-      ...(w.scenario === 'haggle-nft' ? { allowedPairs: undefined } : {}) } }, state: w.state() }))
+ } }, state: w.state() }))
+      // HAGGLE-NFT2: the NFT scenario keeps this list too, as the live socket sends the network's currency pairs for t-haggle
 
   // the backend's part on the socket
   w.onSocket = ws => {
