@@ -1461,6 +1461,8 @@
   }
 
   function onCta(){
+    const b = $("tbCta")
+    diag("trade:press", { label: b && b.textContent, phase: S.phase, account: S.account, pay: S.pay, get: S.get, amount: $("tbPayAmt").value, have: S.balances[S.pay] ?? null, hint: ($("tbHint") || {}).textContent })
     if(BUSY.has(S.phase) || !S.game) return
     if(!S.account) return connectWallet()
     trade()

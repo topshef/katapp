@@ -192,6 +192,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hg-own{ margin-top:6px; }
   /* HAGGLE9: the slider's distance from their ask, and presets that only move the slider: both muted */
   .hg-pct{ margin:-2px 0 0; text-align:center; font-size:13px; color:var(--tb-muted); }
+  .hg-pct.over{ color:var(--tb-warn); font-weight:600; }
   .hg-presets{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .hg-preset{ border:1px solid var(--tb-line); background:transparent; color:var(--tb-muted); border-radius:999px; padding:6px 12px; min-height:34px; font:inherit; font-size:13px; cursor:pointer; }
   .hg-preset:disabled{ cursor:default; opacity:.5; }

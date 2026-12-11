@@ -22,7 +22,9 @@
 ;(() => {
   if(typeof window.kdiag === "function") return
   const FLUSH_MS = 250, MAX_BATCH = 25, KEEP = 60
-  const ARMS = /^wc:(sign:|redirect$|session:ping$|deaf:)/
+  // HAGGLE-NFT4 (owner 2026-12-11: presses that never reached the wallet left no trace): a press of a trade or game
+  // button (trade:press) arms it too; looking still sends nothing
+  const ARMS = /^wc:(sign:|redirect$|session:ping$|deaf:)|^trade:press$/
   let queue = [], timer = null, armed = false
 
   function remoteOn(){

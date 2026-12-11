@@ -175,6 +175,12 @@
     box.appendChild(pad)
     const form = $("tbForm").firstElementChild
     form.insertBefore(box, form.firstChild)
+    // HAGGLE-NFT4: a press anywhere on Haggle's buttons is reported (a switched-off button does nothing, and said nothing)
+    box.addEventListener("pointerup", e => {
+      const b = e.target && e.target.closest ? e.target.closest("button") : null
+      if(!b) return
+      try { if(typeof root.kdiag === "function") root.kdiag("trade:press", { haggle: b.id || b.className, label: b.textContent.slice(0, 60), off: b.disabled, get: V && V.get, have: V && V.have, offer: ($("hgOffer") || {}).value }) } catch(_){}
+    }, true)
     // HAGGLE2: after a deal, or with the offers used up, the main button starts again and the page's own trade never runs
     $("tbCta").addEventListener("click", e => {
       if(!V || V.busy || !(H.done || H.final)) return
@@ -236,9 +242,16 @@
     if(r.dataset.ask !== String(t.priceRaw)) H.lo = null
     const lo = H.lo != null ? Math.min(H.lo, Math.ceil(t.priceRaw * (1 - BOTTOM / 100) / g) * g) : Math.ceil(t.priceRaw * (1 - BOTTOM / 100) / g) * g
     r.step = String(g); r.min = String(lo); r.max = String(hi)
-    if(r.dataset.ask !== String(t.priceRaw) || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(underBy(t.priceRaw, START)); r.dataset.ask = String(t.priceRaw) }
+    if(r.dataset.ask !== String(t.priceRaw) || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){
+      let v = underBy(t.priceRaw, START)
+      // HAGGLE-NFT4: never start above what you can pay (31.40 ℏ against a 54 ℏ start left the button switched off)
+      if(V.have != null && v > V.have) v = Math.max(lo, Math.floor(V.have / g) * g)
+      r.value = String(v); r.dataset.ask = String(t.priceRaw)
+    }
     const under = (t.priceRaw - Number(r.value)) / t.priceRaw * 100
-    $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
+    const over = V.have != null && Number(r.value) > V.have
+    $("hgPct").textContent = (under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask") + (over ? " · more than your " + amt(V.have, mp) : "")
+    $("hgPct").classList.toggle("over", over)
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the price you would pay with the main button, so the page's own balance check

@@ -976,6 +976,9 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   const after = await hn(page)
   const takeNow = await page.evaluate(() => ({ off: document.getElementById('hgTake').disabled, why: document.querySelector('#hgTake .hg-q-why').textContent }))
   ok(takeNow.off && takeNow.why === 'more than you have', '"Settle at 120.0 ℏ" is off and says "more than you have" with 100 ℏ', takeNow)
+  // HAGGLE-NFT4: the slider starts at what you can pay (100 ℏ, not 10% under 120 ℏ = 108 ℏ), so the button is on
+  const start = await page.evaluate(() => ({ cta: tbCta.textContent, off: tbCta.disabled, pct: document.getElementById('hgPct').textContent }))
+  ok(start.cta === 'Offer 100.0 ℏ' && !start.off && !/more than your/.test(start.pct), 'with 100 ℏ against a 120 ℏ ask the slider starts at 100 ℏ and the button is on', start)
   await page.click('#hgType'); await page.fill('#hgTypeIn', '90'); await page.click('#hgTypeSet'); await page.waitForTimeout(500)
   await page.click('#tbCta'); await page.waitForTimeout(3000)
   const sentB = w.ws.filter(m => m.type === 'game_orderCreate').slice(sentA)
@@ -987,7 +990,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   // an account that cannot receive the token is told so (the mirror, stood in here)
   ;({ page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK))
   await page.route('**/api/v1/accounts/**', r => r.fulfill({ contentType: 'application/json', body: /tokens/.test(r.request().url()) ? '{"tokens":[]}' : '{"max_automatic_token_associations":0}' }))
-  await page.reload(); await page.waitForFunction(() => !document.getElementById('hgAssoc').hidden, null, { timeout: 20000 }).catch(() => {})
+  await page.reload(); await page.waitForFunction(() => { const n = document.getElementById('hgAssoc'); return !!n && !n.hidden }, null, { timeout: 20000 }).catch(() => {})
   n = await hn(page)
   ok(/^0\.0\.4242 can't receive this token yet\. In your wallet, associate token 0\.0\.11834785/.test(n.assoc), 'an account that cannot receive the chicken is told to associate the token first', n.assoc)
   ok(errs.length === 0, 'no page errors', errs)

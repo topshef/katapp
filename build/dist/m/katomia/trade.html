@@ -157,6 +157,7 @@
   .hg-own{ margin-top:6px; }
   /* HAGGLE9: the slider's distance from their ask, and presets that only move the slider: both muted */
   .hg-pct{ margin:-2px 0 0; text-align:center; font-size:13px; color:var(--tb-muted); }
+  .hg-pct.over{ color:var(--tb-warn); font-weight:600; }
   .hg-presets{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .hg-preset{ border:1px solid var(--tb-line); background:transparent; color:var(--tb-muted); border-radius:999px; padding:6px 12px; min-height:34px; font:inherit; font-size:13px; cursor:pointer; }
   .hg-preset:disabled{ cursor:default; opacity:.5; }
@@ -1549,17 +1550,17 @@ window.katomiaNet = (() => {
 <script src="kemoji.js?v=1796729772"></script>
 <script src="katomia-profile.js?v=1796729772"></script>
 <script src="katomia-auth.js?v=1796729772"></script>
-<script src="katomia-kdiag-lite.js?v=1796956358"></script>   <!-- WC-STACK1 A: the wallet bundle's events reach /diag here too (KIX #5288) -->
+<script src="katomia-kdiag-lite.js?v=1797010625"></script>   <!-- WC-STACK1 A: the wallet bundle's events reach /diag here too (KIX #5288) -->
 <!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
 <script type="text/javascript" data-mode="headless" src="/vendor/walletconnect/snapshots/925d5d2/kwc.iife.js" data-config="/vendor/walletconnect/config.json"></script>
 <!-- WC-ANDROIDLINK3 (2026-11-07): on Android, sends each request's "bring the wallet forward" link
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1797010239"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-trade.js?v=1797010625"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="katomia-switcher.js?v=1796901866"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <script src="katomia-handshake.js?v=1796948309"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
-<script src="katomia-haggle.js?v=1797010112"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
+<script src="katomia-haggle.js?v=1797010625"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips
