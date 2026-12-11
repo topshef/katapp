@@ -241,8 +241,11 @@
     $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
-    // the page's own amount box carries the ticket's price, so its own book and balance checks apply
-    const input = $("tbPayAmt"), want = String(Number(t.priceRaw) / Math.pow(10, mp.decimals))
+    // the page's own amount box carries the price you would pay with the main button, so the page's own balance check
+    // judges your offer, not their ask. HAGGLE-NFT3 (owner 2026-12-11: "#10 worked. Can't get any more tho, nothing on
+    // button press"): it carried their ask, so with 31.40 ℏ left every chicken (asks from 40 ℏ) switched the button off,
+    // even for an offer the account could pay.
+    const input = $("tbPayAmt"), want = String(Number(r.value) / Math.pow(10, mp.decimals))
     if(input.value !== want && !V.busy){ input.value = want; input.dispatchEvent(new Event("input", { bubbles: true })) }
   }
   function paintAll(){
@@ -272,8 +275,9 @@
     const busy = !!(V && V.busy)
     const take = $("hgTake")
     take.children[0].textContent = t && V ? "Settle at " + amt(t.priceRaw, mp) : "Settle at their ask"
-    take.children[1].textContent = down ? "their ask now" : "the price tag"
-    take.disabled = busy || !t || !V.account || H.done
+    const short = !!(t && V && V.have != null && t.priceRaw > V.have)
+    take.children[1].textContent = short ? "more than you have" : down ? "their ask now" : "the price tag"
+    take.disabled = busy || !t || !V.account || H.done || short
     const off = busy || H.final || H.done || !t
     $("hgP1").disabled = off; if($("hgP2")) $("hgP2").disabled = off; $("hgType").disabled = off
     $("hgPHalf").hidden = !near(); $("hgPHalf").disabled = off
@@ -326,7 +330,7 @@
       const net = (V.network || "testnet") === "mainnet" ? "mainnet-public" : "testnet"
       const base = "https://" + net + ".mirrornode.hedera.com/api/v1/accounts/" + encodeURIComponent(acct)
       Promise.all([fetch(base + "/tokens?token.id=" + NFT).then(r => r.json()), fetch(base + "?transactions=false").then(r => r.json())])
-        .then(([tk, ac]) => { const has = (tk.tokens || []).length > 0, auto = Number(ac.max_automatic_token_associations); assocSeen[acct] = has || auto !== 0; paintAll() })
+        .then(([tk, ac]) => { const has = (tk.tokens || []).length > 0, auto = Number(ac.max_automatic_token_associations); assocSeen[acct] = has || auto !== 0; try { paintAll() } catch(_){} })
         .catch(() => { assocSeen[acct] = true })
     }
     n.hidden = assocSeen[acct] !== false

@@ -697,6 +697,7 @@
           paySym: mp.symbol, symbols: { [S.pay]: mp.symbol, [S.get]: mg.symbol },
           signLeft: S.phase === "sign" && S.signEnd ? Math.max(0, Math.ceil((S.signEnd - Date.now()) / 1000)) : null,
           otherName: names.join(" + "), receipts: S.receipts.map(r => ({ txid: r.txid })),
+          have: S.balances[S.pay] == null ? null : Number(S.balances[S.pay]),   // HAGGLE-NFT3: what the account holds of what it pays
           // HAGGLE1: the resting offers, as copies, and each token's decimals and symbol
           offers: S.offers.map(x => ({ orderId: x.orderId, playerName: x.playerName, accountId: x.accountId, give: { ...x.give }, want: { ...x.want } })),
           meta: { [S.pay]: { ...mp }, [S.get]: { ...mg } }, account: S.account
@@ -740,7 +741,9 @@
     else if(!root.WC){ label = "Wallet not available"; on = false; text = "The wallet connector did not load on this page. Reload, or trade from the full order book." }
     else if(!S.account){ label = "Connect wallet"; text = "Looking needs no wallet. Connect one to trade." }
     else if(!(payRaw > 0)){ on = false; text = "Type the amount you want to give." }
-    else if(!q.fills.length){ on = false; text = "Nothing on offer for that right now." }
+    // HAGGLE-NFT3: a skin that plans its own orders (Haggle's offers rest for the keeper to take) is not judged by what
+    // fills now: an offer under an NFT's ask never fills at once, and the skin sends nothing without a ticket
+    else if(!q.fills.length && !(root.tbSkin && typeof root.tbSkin.plan === "function")){ on = false; text = "Nothing on offer for that right now." }
     else if(have != null && payRaw > have){ on = false; text = S.account + " has " + fmtAmount(have, mp.decimals) + " " + mp.symbol + ", which is less than this amount." }
     else if(S.phase === "done") label = "Trade again"
     else if(S.phase === "failed") label = "Try again"

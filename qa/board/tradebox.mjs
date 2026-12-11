@@ -275,7 +275,7 @@ async function open(scenario, wallet, qs = '') {
   W = world(scenario)
   const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
   const page = await ctx.newPage()
-  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+  const errs = []; page.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 600)))
   await page.addInitScript(walletStub, wallet)
   await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))   // wss://<alias>/ws, never reaching the real one
   await page.goto(`${BASE}/trade/${ID}${qs}`, { waitUntil: 'domcontentloaded' })
@@ -547,7 +547,7 @@ console.log('10. the full order book: ＋ New order opens on the market\'s pair 
   W = world('fill'); W.hbarPair = true
   const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
   const page = await ctx.newPage()
-  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+  const errs = []; page.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 600)))
   page.on('dialog', d => d.dismiss().catch(() => {}))
   await page.addInitScript(walletStub, { connected: true })
   await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))
@@ -599,7 +599,7 @@ console.log('11. a create-order deep link opens the form filled in, and sends no
     W = world('fill'); W.hbarPair = true
     const ctx = await browser.newContext({ viewport: { width: 400, height: 900 } })
     const page = await ctx.newPage()
-    const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)))
+    const errs = []; page.on('pageerror', e => errs.push(String(e.stack || e.message).slice(0, 600)))
     page.on('dialog', d => d.dismiss().catch(() => {}))
     await page.addInitScript(walletStub, { connected: true })
     await page.routeWebSocket(/\/ws$/, ws => W.onSocket(ws))
@@ -956,6 +956,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   n = await hn(page)
   ok(n.r.min === 2_000_000_000 && n.r.value === 2_000_000_000 && n.cta === 'Offer 20.00 ℏ' && w.ws.filter(m => m.type === 'game_orderCreate').length === sent0,
     '"Enter a price" 20 ℏ: the slider redraws down to it and the button says "Offer 20.00 ℏ"; nothing is sent', { r: n.r, cta: n.cta })
+  w.balances.HBAR = 10_000_000_000   // what the account holds after the deal (the page re-reads it once settled)
   await page.click('#tbCta'); await page.waitForFunction(() => document.querySelector('#hgLog .hg-line:not(.you)'), null, { timeout: 40000 }).catch(() => {})
   await page.waitForFunction(() => !tbReceipt.hidden, null, { timeout: 20000 }).catch(() => {})
   const v = await ui(page)
@@ -963,6 +964,22 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(w.offer && w.offer.timeInForce === 'GTD' && give.asset === 'HBAR' && give.amount === -2_000_000_000 && want.asset === CHICK + '#3' && want.amount === 1,
     'the offer sent: 20 ℏ for Purple Chicken #3, resting for a few seconds', w.offer && w.offer.bundle)
   ok(w.saved.length === 1 && v.receipt && /PCHICK #3$/.test(v.receipt.got) && /20 ℏ$/.test(v.receipt.gave), 'the keeper took it: one signature, and the receipt says you got PCHICK #3 for 20 ℏ', v.receipt)
+  // HAGGLE-NFT3 (owner 2026-12-11: "#10 worked. Can't get any more tho, nothing on button press"): #3 is sold and leaves
+  // the book, and the account has less ℏ left than the next chicken's ask (as the owner's 31.40 ℏ against 40 ℏ):
+  // another chicken can still be haggled with an offer it can pay; settling at the ask says it is more than you have
+  delete w.game.players.pchick.orders[880003]; w.pending = []; w.push()
+  await page.waitForTimeout(1500)
+  const sentA = w.ws.filter(m => m.type === 'game_orderCreate').length
+  n = await hn(page)
+  await page.click('#tbCta').catch(() => {}); await page.waitForTimeout(800)          // "Haggle again", if it says so
+  await page.click('#hgLots .hg-lot[data-asset="' + CHICK + '#2"]').catch(() => {}); await page.waitForTimeout(1500)
+  const after = await hn(page)
+  const takeNow = await page.evaluate(() => ({ off: document.getElementById('hgTake').disabled, why: document.querySelector('#hgTake .hg-q-why').textContent }))
+  ok(takeNow.off && takeNow.why === 'more than you have', '"Settle at 120.0 ℏ" is off and says "more than you have" with 100 ℏ', takeNow)
+  await page.click('#hgType'); await page.fill('#hgTypeIn', '90'); await page.click('#hgTypeSet'); await page.waitForTimeout(500)
+  await page.click('#tbCta'); await page.waitForTimeout(3000)
+  const sentB = w.ws.filter(m => m.type === 'game_orderCreate').slice(sentA)
+  ok(sentB.length === 1 && sentB[0].order.bundle[1].asset === CHICK + '#2' && sentB[0].order.bundle[0].amount === -9_000_000_000, 'after a chicken is sold, another can be haggled: an offer of 90 ℏ with 100 ℏ left is sent, though their ask is 120 ℏ', { before: n.cta, lots: after.lots.map(l => l.a + ':' + l.on), tag: after.tag, cta: after.cta, sent: sentB.map(m => m.order.bundle) , said: (await ui(page)).said })
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-nft')
   await ctx.close()
