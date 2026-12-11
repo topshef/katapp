@@ -29,6 +29,8 @@
   const OFFERS = 3            // the keeper hears three offers (its rule says the same; the page only mirrors it)
   const REST_MS = 30000       // an offer rests this long at most; the keeper answers in seconds
   const $ = id => document.getElementById(id)
+  // the page's own button words while a step runs: those are never replaced by "Haggle again"
+  const BUSY_LABELS = new Set(["Taking a seat…", "Placing your order…", "Check your wallet", "Signed. Settling…"])
   const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e }
 
   let built = false, V = null, mode = null, H = fresh()
@@ -78,11 +80,26 @@
     const take = el("button", "hg-btn", "Take it"); take.type = "button"; take.id = "hgTake"
     take.addEventListener("click", () => go("take"))
     const walk = el("button", "hg-btn ghost", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
-    walk.addEventListener("click", () => { if(V && V.busy) return; H = fresh(); paintAll() })
+    walk.addEventListener("click", () => { if(V && V.busy) return; restart() })
     acts.appendChild(half); acts.appendChild(take); acts.appendChild(walk); pad.appendChild(acts)
     box.appendChild(pad)
     const form = $("tbForm").firstElementChild
     form.insertBefore(box, form.firstChild)
+    // HAGGLE2: after a deal, or with the offers used up, the main button starts again and the page's own trade never runs
+    $("tbCta").addEventListener("click", e => {
+      if(!V || V.busy || !(H.done || H.final)) return
+      if(!V.account) return                  // "Connect wallet" stays the page's own
+      e.stopImmediatePropagation(); e.preventDefault()
+      restart()
+    }, true)
+  }
+  // a fresh haggle: a new conversation, three offers, the slider back near the tag; nothing is sent
+  function restart(){
+    const flipped = H.flipped
+    H = fresh(); H.flipped = flipped
+    const r = $("hgOffer"); if(r) r.dataset.set = ""
+    paintAll()
+    try { $("tbCta").textContent = "Offer this" } catch(_){}
   }
 
   function ticket(){ return V ? ticketIn(V.offers, V.pay, V.get) : null }
@@ -151,9 +168,13 @@
   }
 
   root.tbSkin = {
+    // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal, or once the three offers are used,
+    // the main button starts a fresh haggle and sends nothing (the capture listener in build()); it never re-offers
     label(label, phase){
-      if(label === "Trade now") return H.final ? "Final price: take it or walk away" : "Offer this"
-      if(label === "Trade again" || label === "Try again") return H.final || H.done ? "Haggle again" : "Offer again"
+      if(H.done && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Haggle again"
+      if(H.final && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Start again"
+      if(label === "Trade now") return "Offer this"
+      if(label === "Trade again" || label === "Try again") return H.offers ? "Offer again" : "Offer this"
       if(label === "Placing your order…") return mode === "take" ? "Taking it…" : "Your offer is on the counter…"
       if(label === "Check your wallet") return "Deal! Check your wallet"
       return label
@@ -165,13 +186,13 @@
     },
     plan({ pay, get, account }){
       const t = ticket(), m = mode || "offer"; mode = null
-      if(!t || !V) return null
+      if(!t || !V) return false            // nothing to haggle over: send nothing (never the page's own Trade now)
       if(m === "take"){
         H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
         say("you", "I'll take it at " + amt(t.priceRaw, V.meta[pay]) + ".")
         return { bundle: [{ accountId: account, asset: pay, amount: -t.priceRaw }, { accountId: account, asset: get, amount: t.lotRaw }] }
       }
-      if(H.final || H.offers >= OFFERS) return null
+      if(H.done || H.final || H.offers >= OFFERS) return false
       const offer = Math.max(1, Math.min(t.priceRaw, Number($("hgOffer").value) || 0))
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
@@ -199,6 +220,8 @@
         H.lastPhase = v.phase
       }
       paintAll()
+      // HAGGLE2: the page words its button before this paint, so a deal or a used-up haggle is said here at once
+      if(!v.busy && v.account && (H.done || H.final)) $("tbCta").textContent = H.done ? "Haggle again" : "Start again"
     }
   }
 })(typeof window !== "undefined" ? window : globalThis)

@@ -1096,8 +1096,12 @@
       // (sign once, one transaction or nothing) is unchanged. No skin, or a skin with no plan: exactly as before.
       let plan = null
       if(root.tbSkin && typeof root.tbSkin.plan === "function"){
-        try { plan = root.tbSkin.plan({ pay, get, account: acct, bookOrder: o }) || null } catch(_){ plan = null }
-        if(plan && !(Array.isArray(plan.bundle) && plan.bundle.length === 2)) plan = null
+        try { plan = root.tbSkin.plan({ pay, get, account: acct, bookOrder: o }) } catch(_){ plan = false }
+        // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): a skin that has nothing to send says false, and
+        // then nothing is sent; only a skin with no opinion (undefined/null) leaves the page's own Trade now
+        if(plan === false) return stop("Nothing was sent.", "")
+        if(plan && !(Array.isArray(plan.bundle) && plan.bundle.length === 2)) return stop("Nothing was sent.", "")
+        plan = plan || null
         if(plan){
           const g = plan.bundle.find(l => l.amount < 0), w = plan.bundle.find(l => l.amount > 0)
           if(!g || !w || g.accountId !== acct || w.accountId !== acct || g.asset !== pay || w.asset !== get || !Number.isSafeInteger(g.amount) || !Number.isSafeInteger(w.amount)) plan = null

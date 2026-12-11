@@ -818,6 +818,13 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
     && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
     'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
   ok(w.saved.length === 1 && h.log.some(l => /^them: Inside the rule\. Done\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
+  // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal the main button starts afresh and sends nothing
+  ok(h.cta === 'Haggle again', 'after a deal the main button reads "Haggle again"', h.cta)
+  const sentBefore = w.ws.filter(m => m.type === 'game_orderCreate').length
+  await page.click('#tbCta'); await page.waitForTimeout(2500)
+  h = await hg(page)
+  ok(w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore && w.saved.length === 1 && h.log.length === 0 && h.pips === 3 && h.cta === 'Offer this',
+    '"Haggle again" sends nothing: a fresh haggle, three offers, an empty conversation, and "Offer this" again', { sent: w.ws.filter(m => m.type === 'game_orderCreate').length - sentBefore, log: h.log, pips: h.pips, cta: h.cta })
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-deal')
   await ctx.close()
