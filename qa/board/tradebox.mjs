@@ -867,6 +867,9 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(w.offer && w.offer.timeInForce === 'GTD' && w.offer.expiresAt > Date.now() - 60000 && w.offer.expiresAt - w.offer.issuedAt >= 5000 && w.offer.expiresAt - w.offer.issuedAt <= 120000
     && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
     'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
+  await page.waitForTimeout(1200)
+  const inView = await page.evaluate(() => { const r = tbReceipt.getBoundingClientRect(); return !tbReceipt.hidden && r.top >= 0 && r.top < innerHeight })
+  ok(inView, 'RECEIPT-SCROLL1: the new receipt card is brought into view (it was below the fold on a phone)', inView)
   ok(w.saved.length === 1 && h.log.some(l => /^you: I'll offer \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
   // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal the main button starts afresh and sends nothing
   ok(h.cta === 'Haggle again', 'after a deal the main button reads "Haggle again"', h.cta)

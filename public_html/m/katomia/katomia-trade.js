@@ -1385,6 +1385,10 @@
     keepReceipts()   // RECEIPT-KEEP1
     markSeen(receipts.map(r => r.txid))   // RECEIPT-KEEP3
     diag("trade:receipt:shown", { txids: receipts.map(r => r.txid) })
+    // RECEIPT-SCROLL1 (owner 2026-12-11, diag log 14:30:24 "trade:receipt:shown", yet "no receipt card"): the card
+    // was there, below the fold of a phone under Haggle's box. A new receipt is brought into view.
+    render()
+    setTimeout(() => { try { const c = $("tbReceipt"); if(c && !c.hidden) c.scrollIntoView({ behavior: "smooth", block: "center" }) } catch(_){} }, 50)
     // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
     for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
       if(S.receipts !== receipts || !text) return
