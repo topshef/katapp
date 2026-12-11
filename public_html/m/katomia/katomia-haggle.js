@@ -104,10 +104,13 @@
     qbtn("hgNear", () => { const n = near(); if(!n) return; range.value = String(n.price); paintPad(); go("offer") })
     pad.appendChild(quick)
     pad.appendChild(el("span", "hg-lab hg-own", "Or your own price"))
+    // HAGGLE8 (owner 2026-12-11): "you cannot settle at three prices": only their ask is "Settle at"; every other
+    // price is an offer. The page's own button carries the slider's price, and sits ABOVE the slider, so a thumb on
+    // the slider never covers the price it is setting. At the top of the slider the button reads "Settle at" (their ask).
+    pad.appendChild($("tbCta"))
     pad.appendChild(range)
     const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
-    // the page's own button and its hint move here, under the slider: the slider's price is on the button
-    pad.appendChild($("tbCta")); pad.appendChild($("tbHint"))
+    pad.appendChild($("tbHint"))
     const walk = el("button", "hg-link", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
     walk.addEventListener("click", () => { if(V && V.busy) return; restart() })
     pad.appendChild(walk)
@@ -155,7 +158,12 @@
     return H.offers ? null : { price: Math.round(t.priceRaw * 0.99 / g) * g, why: "1% under their ask" }
   }
   let offering = false   // the page's button is showing the slider's "Settle at …" (not a step of its own)
-  function offerLabel(){ const r = $("hgOffer"), t = ticket(); return t && V && r && r.value ? "Settle at " + amt(Number(r.value), V.meta[V.pay]) : "Make an offer" }
+  function offerLabel(){
+    const r = $("hgOffer"), t = ticket()
+    if(!(t && V && r && r.value)) return "Make an offer"
+    const p = Number(r.value)
+    return (p >= t.priceRaw ? "Settle at " : "Offer ") + amt(p, V.meta[V.pay])
+  }
   function paintPad(){
     const t = ticket(), r = $("hgOffer"); if(!t || !r || !V) return
     const mp = V.meta[V.pay]
@@ -174,7 +182,7 @@
       const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
       const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
       $("hgLede").textContent = (!who ? "The keeper" : /^[a-z]/.test(who) ? "The " + who : who) + " is selling " + sell + ". You pay in " + pay
-        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". The price tag is where it starts: settle at their ask, or offer less (up to three times)"
+        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". The price tag is where it starts: settle at their ask, or offer less (up to three offers)"
         + " and see how far they come down. If they take yours, you both sign and both sides move in one transaction."
     }
     $("hgKeeper").textContent = t ? t.name : "The keeper"
@@ -196,7 +204,7 @@
     take.disabled = busy || !t || !V.account || H.done
     const n = near(), nb = $("hgNear")
     nb.hidden = !n
-    if(n){ nb.children[0].textContent = "Settle at " + amt(n.price, mp); nb.children[1].textContent = n.why }
+    if(n){ nb.children[0].textContent = "Offer " + amt(n.price, mp); nb.children[1].textContent = n.why }
     nb.disabled = busy || !V.account
     $("hgWalk").disabled = busy
     $("hgOffer").disabled = busy || H.final || H.done || !t
@@ -242,12 +250,15 @@
       return label
     },
     hint(text, phase){
-      if(/^Fills now or not at all/.test(text)) return "Each answer is a real offer for a few seconds. If they take it, your wallet asks you to sign once; if not, nothing moves."
+      if(/^Fills now or not at all/.test(text)) return "An offer stands for a few seconds. If they take it, or you settle at their ask, your wallet asks you to sign once; if not, nothing moves."
       if(phase === "order") return H.pending && H.pending.mode === "offer" ? "Waiting for the keeper's answer." : text
       return text
     },
     plan({ pay, get, account }){
-      const t = ticket(), m = mode || "offer"; mode = null
+      const t = ticket()
+      let m = mode || "offer"; mode = null
+      // HAGGLE8: the slider at the top is their ask: that is settling, exactly as the "Settle at" button
+      if(m === "offer" && t && Number($("hgOffer").value) >= t.priceRaw) m = "take"
       if(!t || !V) return false            // nothing to haggle over: send nothing (never the page's own Trade now)
       if(m === "take"){
         H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
@@ -259,7 +270,7 @@
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
       // HAGGLE5 (owner's B176: "That's not a question, that's an offer"): a statement, not a question
-      say("you", "I'll settle at " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
+      say("you", "I'll offer " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
       const ticketId = t.orderId
       return {
         bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],

@@ -829,7 +829,8 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
     offer: (document.getElementById('hgOffer') || {}).value, said: tbSaid.hidden ? '' : tbSaid.textContent }))
   const raw = text => Math.round(Number(String(text).replace(/^Settle at /, '').split(' ')[0]) * 1e6)   // both stand-in tokens have six decimals
   const answered = page => page.waitForFunction(() => document.querySelector('#hgLog .hg-line:not(.you)') && !/…|Check your wallet/.test(tbCta.textContent), null, { timeout: 40000 }).catch(() => {})
-  const SETTLE = /^Settle at \S+ \S+$/
+  const SETTLE = /^(Offer|Settle at) \S+ \S+$/
+  const raw2 = text => Math.round(Number(String(text).replace(/^(Settle at|Offer) /, '').split(' ')[0]) * 1e6)
   // an offer the keeper takes: it rests (GTD) and becomes one transaction you sign
   let { page, ctx, errs, w } = await open('haggle-offer', { connected: true }, '?play=haggle')
   await label(page, SETTLE)
@@ -840,15 +841,19 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && !h.ask && h.pips === 3 && !h.other, 'Haggle: its heading, what is for sale and its price tag, three offers; the give/get boxes and the repeated other side step aside', h)
   // HAGGLE7 (owner 2026-12-11: "quick links for how you want to respond … say settle at and put the price in the button")
   const tag0 = h.price.replace('Price tag: ', '')
-  ok(h.quick.length === 2 && h.quick[0] === `Settle at ${tag0} | the price tag` && /^Settle at \S+ \S+ \| 1% under their ask$/.test(h.quick[1]) && raw(h.quick[1]) < raw(tag0),
-    'the answers start with fixed prices: "Settle at <the price tag>" and "Settle at <1% under>"', h.quick)
-  ok(h.ctaInPad && SETTLE.test(h.cta) && raw(h.cta) === Number(h.offer), 'then the slider, with its price on the main button under it ("Settle at <the slider\'s price>")', { cta: h.cta, offer: h.offer })
+  ok(h.quick.length === 2 && h.quick[0] === `Settle at ${tag0} | the price tag` && /^Offer \S+ \S+ \| 1% under their ask$/.test(h.quick[1]) && raw2(h.quick[1]) < raw(tag0),
+    'the answers start with fixed prices: "Settle at <the price tag>" and "Offer <1% under>" (HAGGLE8: only their ask is settling)', h.quick)
+  const order = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return !!(tbCta.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) })
+  ok(h.ctaInPad && /^Offer \S+ \S+$/.test(h.cta) && raw2(h.cta) === Number(h.offer) && order, 'then the main button with the slider\'s price ("Offer <price>"), and the slider under it, so a thumb never hides the price', { cta: h.cta, offer: h.offer, order })
   // HAGGLE4 (owner 2026-12-11: "4 sig fig"): the slider moves in the price's fourth significant figure, and so does the offer
   const grid = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return { step: Number(r.step), min: Number(r.min), max: Number(r.max), value: Number(r.value) } })
   ok(grid.step === Math.pow(10, Math.max(0, Math.floor(Math.log10(grid.max)) - 3)) && grid.min % grid.step === 0 && grid.max % grid.step === 0 && grid.value % grid.step === 0, 'the offer slider moves in the price\'s fourth significant figure', grid)
   await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.min + g.step); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
   h = await hg(page)
-  ok(raw(h.cta) === grid.min + grid.step, 'moving the slider changes the price on the button at once', h.cta)
+  ok(raw2(h.cta) === grid.min + grid.step && /^Offer /.test(h.cta), 'moving the slider changes the price on the button at once', h.cta)
+  await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.max); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
+  h = await hg(page)
+  ok(h.cta === 'Settle at ' + tag0, 'at the top of the slider (their ask) the button reads "Settle at <their ask>"', h.cta)
   await page.evaluate(g => { const r = document.getElementById('hgOffer'); r.value = String(g.value); r.dispatchEvent(new Event('input', { bubbles: true })) }, grid)
   await page.click('#tbCta'); await answered(page); await label(page, /^Haggle again$/, 30000)
   h = await hg(page)
@@ -856,7 +861,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(w.offer && w.offer.timeInForce === 'GTD' && w.offer.expiresAt > Date.now() - 60000 && w.offer.expiresAt - w.offer.issuedAt >= 5000 && w.offer.expiresAt - w.offer.issuedAt <= 120000
     && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
     'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
-  ok(w.saved.length === 1 && h.log.some(l => /^you: I'll settle at \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
+  ok(w.saved.length === 1 && h.log.some(l => /^you: I'll offer \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
   // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal the main button starts afresh and sends nothing
   ok(h.cta === 'Haggle again', 'after a deal the main button reads "Haggle again"', h.cta)
   const sentBefore = w.ws.filter(m => m.type === 'game_orderCreate').length
@@ -882,14 +887,14 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   h = await hg(page)
   const cancel = w.ws.find(m => m.type === 'game_orderCancel')
   ok(cancel && cancel.orderId === '900' && Object.keys(w.myOrders).length === 0, 'once the keeper answers, the page withdraws its own offer (and only that)', cancel)
-  ok(h.log.some(l => /^you: I'll settle at \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said your price; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
+  ok(h.log.some(l => /^you: I'll offer \S+ \S+ for \S+ \S+\.$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said your price; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
   await page.waitForFunction(() => !document.getElementById('hgAsk').hidden, null, { timeout: 8000 }).catch(() => {})
   h = await hg(page)
   const ask = h.ask.replace('They ask now: ', '')
   // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask")
   ok(h.price === before && /^They ask now: \S+ \S+$/.test(h.ask) && raw(ask) < raw(before.replace('Price tag: ', '')), 'the price tag stays as it was; their lower ask is its own line under it', { price: h.price, ask: h.ask })
-  ok(h.quick[0] === `Settle at ${ask} | their ask now` && /^Settle at \S+ \S+ \| meet halfway$/.test(h.quick[1]) && raw(h.quick[1]) < raw(ask) && raw(h.quick[1]) > Number(w.offer.bundle[0].amount) * -1,
-    'the answers follow: "Settle at <their ask now>" and "Settle at <halfway between your offer and their ask>"', h.quick)
+  ok(h.quick[0] === `Settle at ${ask} | their ask now` && /^Offer \S+ \S+ \| meet halfway$/.test(h.quick[1]) && raw2(h.quick[1]) < raw(ask) && raw2(h.quick[1]) > Number(w.offer.bundle[0].amount) * -1,
+    'the answers follow: "Settle at <their ask now>" and "Offer <halfway between your offer and their ask>"', h.quick)
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-counter')
   await ctx.close()
