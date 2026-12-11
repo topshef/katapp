@@ -289,8 +289,8 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
         <?php /* HAGGLE1 (owner 2026-12-11): game 2 is built; its row opens it (its own market, t-haggle, testnet) */ ?>
         <a class="app-menu-item" data-menu-gamelink="haggle" href="<?= $katomiaBase ?>/trade/t-haggle?play=haggle">🤝 Haggle</a>
         <a class="app-menu-item" data-menu-gamelink="haggle-nft" href="<?= $katomiaBase ?>/trade/t-haggle?play=haggle&amp;nft=0.0.11834785">🐔 Haggle a chicken</a>
-        <button type="button" class="app-menu-item" data-menu-game="noon-bell">🔔 The Noon Bell</button>
-        <p class="app-menu-gamenote" data-menu-gamenote="noon-bell" hidden>Not built yet. It's being designed; check back soon.</p>
+        <?php /* NOONBELL1 (owner 2026-12-11): game 3 is built; its row opens it (its own market, t-bell, testnet) */ ?>
+        <a class="app-menu-item" data-menu-gamelink="noon-bell" href="<?= $katomiaBase ?>/trade/t-bell?play=bell">🔔 The Noon Bell</a>
       </div></div></div>
     </div>
     <?php endif; ?>

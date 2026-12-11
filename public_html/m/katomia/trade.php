@@ -179,6 +179,37 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hs-stamp.new i{ animation:hs-pop .6s ease-out; }
   @keyframes hs-pop{ 0%{ transform:scale(.6) rotate(-8deg); } 70%{ transform:scale(1.15) rotate(-8deg); } 100%{ transform:scale(1) rotate(-8deg); } }
   .hs-card-n, .hs-card-note{ margin:0; font-size:12.5px; color:var(--tb-muted); }
+  /* NOONBELL1 (owner 2026-12-11; KIX klab-2 #6655): The Noon Bell skin (katomia-bell.js, only with ?play=bell). Its own
+     ticket card replaces the page's amount legs; the page's button shows only when there is something to sign. */
+  body.bell .tb-leg, body.bell #tbFlip, body.bell .tb-rate, body.bell .tb-other, body.bell .tb-pair, body.bell .tb-note{ display:none; }
+  body.bell.bell-wait #tbCta, body.bell.bell-wait #tbHint, body.bell .tb-adv{ display:none; }
+  .nb-head{ display:flex; flex-direction:column; gap:4px; margin:0 0 12px; }
+  .nb-kicker{ margin:0; font-size:12.5px; color:var(--tb-muted); }
+  .nb-title{ margin:0; font-size:26px; }
+  .nb-lede{ margin:0; font-size:14.5px; }
+  .nb-bell{ display:flex; align-items:center; gap:12px; border:1px solid var(--tb-line); border-radius:12px; padding:10px 12px; background:var(--tb-well); margin:0 0 12px; }
+  .nb-ico{ font-size:34px; line-height:1; }
+  .nb-count{ display:flex; flex-direction:column; min-width:0; }
+  .nb-eyebrow{ font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--tb-muted); }
+  .nb-clock{ font-size:32px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .nb-small{ font-size:12.5px; color:var(--tb-muted); }
+  .nb-card{ display:flex; flex-direction:column; gap:10px; margin:0 0 12px; }
+  .nb-h{ margin:0; font-size:17px; }
+  .nb-seg{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .nb-chips{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .nb-seg button, .nb-chips button{ min-height:42px; border:1.5px solid var(--tb-line); border-radius:10px; background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
+  .nb-seg button[aria-pressed="true"], .nb-chips button[aria-pressed="true"]{ background:var(--tb-ink); border-color:var(--tb-ink); color:var(--tb-bg, #fff); }
+  .nb-lim{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; font-size:14px; }
+  .nb-lim b{ font-size:24px; font-variant-numeric:tabular-nums; }
+  #nbLimit{ width:100%; min-height:32px; margin:0; }
+  .nb-ends{ display:flex; justify-content:space-between; font-size:12px; color:var(--tb-muted); font-variant-numeric:tabular-nums; }
+  .nb-sentence{ margin:0; font-weight:600; }
+  .nb-odds, .nb-note{ margin:0; font-size:13.5px; color:var(--tb-muted); }
+  .nb-acts{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .nb-pin{ flex:1 1 180px; min-height:46px; border:0; border-radius:12px; background:var(--tb-ink); color:var(--tb-bg, #fff); font:inherit; font-weight:700; cursor:pointer; }
+  .nb-pin:disabled{ opacity:.45; cursor:default; }
+  .nb-down{ min-height:40px; border:1.5px solid var(--tb-line); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:0 14px; }
+  body.bell-call .nb-note{ color:var(--tb-ink); font-weight:600; }
   /* HAGGLE1 (owner 2026-12-11): the Haggle game skin (katomia-haggle.js, only with ?play=haggle). The lot is fixed and
      the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
   body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate, body.hg .tb-top{ display:none; }
@@ -410,6 +441,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <script src="<?= kasset('katomia-switcher.js') ?>"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <script src="<?= kasset('katomia-handshake.js') ?>"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
 <script src="<?= kasset('katomia-haggle.js') ?>"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
+<script src="<?= kasset('katomia-bell.js') ?>"></script>   <!-- NOONBELL1: the game skin; does nothing without ?play=bell -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips

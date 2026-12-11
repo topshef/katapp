@@ -526,10 +526,13 @@
   function choosePair(){
     const want = new URLSearchParams(location.search).get("pair")   // optional ?pair=0.0.a|0.0.b
     const has = p => S.pairs.some(x => x.assets.join("|") === p.join("|"))
-    if(S.pair && has(S.pair)) return
+    // NOONBELL1: a game skin may name its own pair (The Noon Bell's book is empty between bells); it stands with no offers
+    let own = null
+    try { const sp = root.tbSkin && root.tbSkin.pair; if(Array.isArray(sp) && sp.length === 2) own = sp.map(String).sort() } catch(_){}
+    if(S.pair && (has(S.pair) || (own && S.pair.join("|") === own.join("|")))) return
     if(BUSY.has(S.phase)) return   // never swap the pair under a trade in flight
     const asked = want ? want.split("|").sort() : null
-    S.pair = asked && has(asked) ? asked : (S.pairs[0] ? S.pairs[0].assets : null)
+    S.pair = asked && has(asked) ? asked : own ? own : (S.pairs[0] ? S.pairs[0].assets : null)
     if(S.pair){ S.pay = S.pair[0]; S.get = S.pair[1]; S.typed = false }
   }
 
@@ -1101,6 +1104,7 @@
         if(!d || (d.gameId && d.gameId !== S.id)) return
         if(d.type === "game_error"){
           const m = (d.messages || []).find(x => x && x.message)
+          K.lastCode = (m && m.code) || null   // NOONBELL1: tbSay reads a chat refusal ("chat-identity") from here
           K.refused = String((m && m.message) || "The circle refused that.")
           if(!settled){ clearTimeout(t); fail(K.refused) }
         } else if(d.type === "game_state"){
@@ -1121,6 +1125,27 @@
       K.keep = setInterval(() => { try { if(ws.readyState === 1) wsSend({ type: "keepalive" }) } catch(_){} }, 45000)
     })
     return K.open
+  }
+
+  // NOONBELL1 (owner 2026-12-11; KIX klab-2 #6655): a game skin may say one line in this market's chat to one player
+  // only, found by name (The Noon Bell's ticket goes privately to "🔔 bell keeper"). It never places or signs anything.
+  // → "ok" (the line is in the chat), "chat-identity" (the backend wants this player verified first), "absent" (no player
+  // of that name here), or "error".
+  root.tbSay = async function(text, toName){
+    try { await joinCircle() } catch(_){ return "error" }
+    const players = (K.state && K.state.players) || {}
+    const to = Object.keys(players).find(id => players[id] && players[id].name === toName)
+    if(!to) return "absent"
+    const line = String(text).slice(0, 500), sentAt = Date.now()
+    K.lastCode = null
+    try { wsSend({ type: "game_chat", gameId: S.id, text: line, to: [to] }) } catch(_){ return "error" }
+    while(Date.now() - sentAt < 6000){
+      await new Promise(r => setTimeout(r, 250))
+      if(K.lastCode === "chat-identity") return "chat-identity"
+      const said = ((K.state && K.state.chat) || []).some(m => m && m.playerId === K.me && m.text === line && Number(m.ts) >= sentAt - 2000)
+      if(said) return "ok"
+    }
+    return "error"
   }
 
   // Wait until test() is true on some later state. Rejects on a refusal from the circle, a lost

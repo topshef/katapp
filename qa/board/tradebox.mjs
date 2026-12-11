@@ -37,8 +37,8 @@ const GAMES = () => [
   { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'BRL GBP (stand-in)' }, you: { accounts: 1 } },
   { id: 'qa-book2', network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'Second book' }, you: { accounts: 1 } },
   { id: 'qa-circle', network: 'testnet', config: { tradingMode: 'proposal', network: 'testnet' }, profile: { name: 'A circle' }, you: { accounts: 1 } }]
-const CHICK = '0.0.11834785', STALL = '0.0.11834784'
-const TOKENS = { [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' }, [CHICK]: { decimals: '0', symbol: 'PCHICK', name: 'Purple Chickens (testnet)' } }
+const CHICK = '0.0.11834785', STALL = '0.0.11834784', KUSD = '0.0.2341021', HOUSE = '0.0.11820857'
+const TOKENS = { [KUSD]: { decimals: '6', symbol: 'KUSD', name: 'KUSD' }, [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' }, [CHICK]: { decimals: '0', symbol: 'PCHICK', name: 'Purple Chickens (testnet)' } }
 
 // the book: the real snapshot, renamed, with every order alive for the length of the run
 function freshGame() {
@@ -62,14 +62,23 @@ function world(scenario) {
       880003: { bundle: [{ accountId: STALL, asset: CHICK + '#3', amount: -1 }, { accountId: STALL, asset: 'HBAR', amount: 6_000_000_000 }], timeInForce: 'GTD', expiresAt: Date.now() + 3600e3, issuedAt: Date.now() - 1000 } } }
     w.game.accounts = { ...w.game.accounts, ['pchick:' + STALL]: { id: 'pchick:' + STALL, accountId: STALL, label: STALL, playerId: 'pchick', assets: {}, basket: [], mode: 'shop' } }
   }
+  // NOONBELL1: t-bell's book is empty between bells; the bell keeper sits there with the house stall's account
+  if (scenario.startsWith('bell')) {
+    w.game.players = { pbell: { id: 'pbell', name: '🔔 bell keeper', orders: {} } }
+    w.game.accounts = { ['pbell:' + HOUSE]: { id: 'pbell:' + HOUSE, accountId: HOUSE, label: HOUSE, playerId: 'pbell', assets: {}, basket: [], mode: 'shop' } }
+    w.balances = { HBAR: 5_000_000_000, [KUSD]: 50_000_000 }
+    w.chat = []
+  }
   w.state = () => ({
     players: { ...w.game.players, p9: { id: 'p9', name: 'anon', orders: w.myOrders } },
     accounts: w.seated ? { ...w.game.accounts, ['p9:' + ME]: { id: 'p9:' + ME, accountId: ME, label: ME, playerId: 'p9', assets: w.balances, basket: [], mode: 'shop' } } : w.game.accounts,
-    tx: { pending: w.pending, recent: w.recent }, chat: [] })
+    tx: { pending: w.pending, recent: w.recent }, chat: w.chat || [] })
   w.push = () => w.route && w.route.send(JSON.stringify({ type: 'game_state', gameId: ID, seq: ++w.seq, myPlayerId: 'p9', spectator: false,
     meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 },
       // ORDERBOOK-DEFAULTS1: a pair that sorts first and has no orders, as HBAR did when the form opened on it (B161)
-      ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : [])],
+      ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : []),
+      // NOONBELL1: t-bell trades ℏ and KUSD, which the live socket lists among the network's pairs, as for t-order
+      ...(scenario.startsWith('bell') ? [{ base: 'HBAR', quote: KUSD, label: 'HBAR/KUSD', baseDecimals: 8, quoteDecimals: 6 }] : [])],
  } }, state: w.state() }))
       // HAGGLE-NFT2: the NFT scenario keeps this list too, as the live socket sends the network's currency pairs for t-haggle
 
@@ -81,6 +90,13 @@ function world(scenario) {
       w.ws.push(m)
       if (m.type === 'game_join') return w.push()
       if (m.type === 'game_addAccount') { w.seated = true; return w.push() }
+      // NOONBELL1: a ticket is one private chat line to the bell keeper; 'bell-noid' plays the backend's refusal for an
+      // unverified player (CHAT-IDENTITY1)
+      if (m.type === 'game_chat') {
+        if (scenario === 'bell-noid') return w.route.send(JSON.stringify({ type: 'game_error', gameId: ID, messages: [{ type: 'error', code: 'chat-identity', message: '💬 Messaging is for verified players' }] }))
+        w.chat.push({ id: w.chat.length + 1, ts: Date.now(), playerId: 'p9', playerName: 'anon', text: m.text, to: m.to || null })
+        return w.push()
+      }
       // HAGGLE1: the page withdraws its own resting offer once the keeper has answered
       if (m.type === 'game_orderCancel') { delete w.myOrders[m.orderId]; return w.push() }
       if (m.type !== 'game_orderCreate') return
@@ -221,6 +237,8 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/deals/index.json' && W) return json({ deals: [{ dealId: HOUSE_DEAL, role: 'order', network: 'testnet', name: 'Vanilla order deal (stand-in)', file: HOUSE_DEAL + '.json' }] })
   if (url.pathname === '/deals/' + HOUSE_DEAL + '.json' && W) return json({ dealId: HOUSE_DEAL, role: 'order', network: 'testnet', v: 2,
     deal: { v: 2, name: 'Vanilla order deal (stand-in)', network: 'testnet', constants: { ACCOUNT: W.maker || '0.0.0' }, transaction: { type: 'TransferTransaction', side: 'ACCOUNT' } } })
+  // NOONBELL1: the outside HBAR price the bell page reads (the backend's /fx, through /hapi)
+  if (url.pathname === '/hapi/fx/' || url.pathname === '/hapi/fx') return json({ ok: true, rate: 0.0465, from: 'HBAR', to: 'USD', source: 'hedera' })
   const r = route(url)
   if (r && r.kind === 'alias') {
     const b = req.method === 'GET' ? '' : await body(req)
@@ -700,14 +718,13 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
   // GAMES-MENU1 (owner 2026-12-10): the three drafted games sit in the ☰ under 🎲 Games; one not built yet says so
   await page.click('#appMenuBtn')
   await page.click('[data-menu-group="games"] > .app-menu-grouphead')
-  await page.click('[data-menu-game="noon-bell"]')
   const games = await page.evaluate(() => ({ rows: [...document.querySelectorAll('[data-menu-game]')].map(b => b.textContent.trim()),
     built: [...document.querySelectorAll('[data-menu-gamelink]')].map(a => [a.textContent.trim(), a.getAttribute('href')]),
     note: (document.querySelector('[data-menu-gamenote="noon-bell"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
   // HANDSHAKE1 (owner 2026-12-11): Handshake is built, so its row is a link to it; the other two stay placeholders
-  // HAGGLE1: Haggle is built too; The Noon Bell is the one placeholder left
-  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"],["🤝 Haggle","/trade/t-haggle?play=haggle"],["🐔 Haggle a chicken","/trade/t-haggle?play=haggle&nft=0.0.11834785"]]' && JSON.stringify(games.rows) === '["🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
-    'the ☰ has 🎲 Games: 🎡 Handshake, 🤝 Haggle and 🐔 Haggle a chicken (HAGGLE-NFT1) open their games; The Noon Bell, not built yet, says so under its row, and the menu stays open', games)
+  // HAGGLE1: Haggle is built too. NOONBELL1: and The Noon Bell, so no placeholder is left
+  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"],["🤝 Haggle","/trade/t-haggle?play=haggle"],["🐔 Haggle a chicken","/trade/t-haggle?play=haggle&nft=0.0.11834785"],["🔔 The Noon Bell","/trade/t-bell?play=bell"]]' && JSON.stringify(games.rows) === '[]' && games.menuOpen,
+    'the ☰ has 🎲 Games: 🎡 Handshake, 🤝 Haggle, 🐔 Haggle a chicken and 🔔 The Noon Bell (NOONBELL1) open their games; no placeholder is left', games)
   await shot(page, 'games-menu')
   await page.click('#appMenuBtn')
   await page.click('#boardAudience')
@@ -1080,6 +1097,65 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
   W.trades = []
+}
+
+// ── NOONBELL1: The Noon Bell (owner 2026-12-11, KIX klab-2 #6655) ────────────────
+console.log('NOONBELL1. The Noon Bell: a private ticket, one price at the bell, a trade at exactly that price')
+{
+  let { page, ctx, errs, w } = await open('bell', { connected: true }, '?play=bell')
+  await page.waitForFunction(() => document.getElementById('nbLimVal') && /^0\.0\d{4}$/.test(nbLimVal.textContent), null, { timeout: 20000 })
+  let b = await page.evaluate(() => ({ title: (document.querySelector('.nb-title') || {}).textContent, clock: nbClock.textContent, ctaShown: getComputedStyle(tbCta).display !== 'none',
+    lim: nbLimVal.textContent, pin: nbPin.textContent, pinOff: nbPin.disabled, note: nbNote.textContent, legs: getComputedStyle(document.querySelector('.tb-leg')).display }))
+  ok(b.title === 'The Noon Bell' && /^\d+:\d\d$/.test(b.clock), 'the bell page: a heading and a clock counting to the next bell', b)
+  ok(b.lim === '0.04650' && b.legs === 'none', 'the limit starts at the outside price, to five decimals (four figures); the page\'s own amount boxes are hidden', b)
+  ok(!b.ctaShown && b.pin === 'Pin my ticket' && !b.pinOff, 'before a bell there is nothing to sign: the page\'s button is hidden and "Pin my ticket" is ready', b)
+  ok(w.sockets === 0 || !w.ws.some(m => m.type === 'game_orderCreate'), 'looking places nothing')
+  // a generous ticket: buy 10 ℏ, paying up to the top of the band
+  await page.click('.nb-chips button[data-q="10"]')
+  await page.evaluate(() => { const r = nbLimit; r.value = r.max; r.dispatchEvent(new Event('input', { bubbles: true })) })
+  b = await page.evaluate(() => ({ lim: nbLimVal.textContent, sentence: nbSentence.textContent, odds: nbOdds.textContent }))
+  ok(b.lim === '0.04743' && /^Buy 10 ℏ, paying up to 0\.04743 each: at most 0\.4743 KUSD\.$/.test(b.sentence) && /generous/.test(b.odds), 'the ticket reads as a sentence, and says how it sits next to the outside price', b)
+  await page.click('#nbPin')
+  await page.waitForFunction(() => /^Your ticket is up/.test(nbNote.textContent), null, { timeout: 15000 })
+  const said = w.ws.filter(m => m.type === 'game_chat')
+  ok(said.length === 1 && said[0].text === '🔔 ticket buy 10 ℏ up to 0.04743' && JSON.stringify(said[0].to) === '["pbell"]',
+    'the ticket goes as ONE chat line to the bell keeper alone, in the words the keeper reads (kbot/bell/bell-rule.js)', said)
+  ok(!w.ws.some(m => m.type === 'game_orderCreate') && !(await page.evaluate(() => window.__wc.calls.some(c => /^signTx/.test(c)))), 'pinning a ticket places no order and asks the wallet nothing')
+  await shot(page, 'bell-pinned')
+  // the bell rings at 0.04660: the keeper's house stall order stands at exactly that price for 10 ℏ
+  await page.evaluate(() => { const k = 'katomia.bell.ticket.v1', t = JSON.parse(localStorage.getItem(k)); t.bellAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(t)) })
+  w.game.players.pbell.orders = { 555001: { bundle: [{ accountId: HOUSE, asset: 'HBAR', amount: -1_000_000_000 }, { accountId: HOUSE, asset: KUSD, amount: 10 * 4660 * 10 }],
+    timeInForce: 'GTD', expiresAt: Date.now() + 90e3, issuedAt: Date.now() } }
+  await page.reload()
+  await label(page, /^Trade at 0\.04660 now$/)
+  b = await page.evaluate(() => ({ note: nbNote.textContent, ctaShown: getComputedStyle(tbCta).display !== 'none', pinOff: nbPin.disabled, hint: tbHint.textContent, lim: nbLimVal.textContent, adv: getComputedStyle(tbAdv).display }))
+  ok(b.ctaShown && /^The bell rang at 0\.04660\. Your ticket crosses/.test(b.note) && b.pinOff, 'after the bell, a crossing ticket gets the page\'s button: "Trade at 0.04660 now"', b)
+  ok(b.lim === '0.04743' && b.adv === 'none', 'after a reload the form still shows the ticket that is up (0.04743), and the page\'s Advanced rate is hidden', b)
+  await shot(page, 'bell-rang')
+  await page.click('#tbCta')
+  await label(page, /^(Trade again|Rang! Check your wallet)$/, 25000).catch(() => {})
+  await page.waitForFunction(() => !document.getElementById('tbReceipt').hidden, null, { timeout: 25000 }).catch(() => {})
+  const o = w.order
+  ok(o && o.timeInForce === 'FOK' && JSON.stringify(o.bundle) === JSON.stringify([{ accountId: ME, asset: KUSD, amount: -466000 }, { accountId: ME, asset: 'HBAR', amount: 1_000_000_000 }]),
+    'the trade is one fill-or-kill at exactly the bell price: 0.466 KUSD for 10 ℏ (10 × 0.04660), not the ticket\'s 0.04743', { bundle: o && o.bundle, ui: await ui(page), sent: w.ws.map(m => m.type) })
+  ok(w.checks.every(c => c[1]), 'the order is signed and the house stall\'s order meets it', w.checks.filter(c => !c[1]).map(c => c[0]))
+  ok(w.saved.length === 1, 'the wallet signed once and the signature was handed in')
+  ok(await page.evaluate(() => !document.getElementById('tbReceipt').hidden), 'a receipt shows when it settles')
+  ok(await page.evaluate(() => localStorage.getItem('katomia.bell.ticket.v1') === null), 'the ticket is used up')
+  await page.waitForTimeout(500)
+  ok(await page.evaluate(() => getComputedStyle(tbCta).display === 'none' && nbPin.textContent === 'Pin my ticket'), 'afterwards nothing is left to sign: the page\'s button is hidden again and the next ticket can be pinned')
+  await shot(page, 'bell-done')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+  // an unverified player: the backend refuses the chat line, and the page says why and offers to verify
+  ;({ page, ctx, errs, w } = await open('bell-noid', { connected: true }, '?play=bell'))
+  await page.waitForFunction(() => document.getElementById('nbLimVal') && /^0\.0\d{4}$/.test(nbLimVal.textContent), null, { timeout: 20000 })
+  await page.click('#nbPin')
+  await page.waitForFunction(() => /verified/.test(nbNote.textContent), null, { timeout: 15000 })
+  b = await page.evaluate(() => ({ note: nbNote.textContent, kept: localStorage.getItem('katomia.bell.ticket.v1'), pin: nbPin.textContent }))
+  ok(/needs your account verified once/.test(b.note) && /Nothing was pinned/.test(b.note) && b.kept === null && b.pin === 'Pin my ticket', 'refused for an unverified account: it says so, keeps nothing, and the button stays "Pin my ticket"', b)
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
 }
 
 await browser.close(); server.close()

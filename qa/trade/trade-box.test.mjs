@@ -206,8 +206,11 @@ console.log('looking stays traceless')
 const code = fs.readFileSync(SRC, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')   // comments may name what the code must not do
 const count = re => (code.match(re) || []).length
 eq(count(/new WebSocket\(/g), 1, 'the script opens a socket in exactly one place')
-eq(count(/\bjoinCircle\(\)/g), 2, 'that place (joinCircle) is defined once and called once')
-ok(/async function trade\(\)\{[\s\S]*?await joinCircle\(\)/.test(code), 'and the one call is inside trade()')
+// NOONBELL1: and once more in tbSay, which a game skin calls only on a press (The Noon Bell's "Pin my ticket")
+eq(count(/\bjoinCircle\(\)/g), 3, 'that place (joinCircle) is defined once and called twice: by trade() and by tbSay')
+ok(/async function trade\(\)\{[\s\S]*?await joinCircle\(\)/.test(code), 'and one call is inside trade()')
+ok(/root\.tbSay = async function\(text, toName\)\{\s*try \{ await joinCircle\(\) \}/.test(code), 'and the other opens tbSay, which only a skin\'s button press calls')
+ok(!/tbSay\(/.test(code.replace(/root\.tbSay = async function/, '')), 'the trade page itself never calls tbSay: looking stays traceless')
 eq(count(/\btrade\(\)/g), 2, 'trade() is defined once and called once')
 ok(/function onCta\(\)\{[\s\S]*?\btrade\(\)\s*\}/.test(code), 'and the one call is the button press')
 eq(count(/addEventListener\("click", onCta\)/g), 1, 'the press is wired to the Trade now button only')
