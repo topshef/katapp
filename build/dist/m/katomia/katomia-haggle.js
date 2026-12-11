@@ -55,7 +55,9 @@
     const head = el("div", "hs-head")
     head.appendChild(el("p", "hs-kicker", "🎡 The Fun Pair · game 2 · play money on testnet"))
     head.appendChild(el("h2", "hs-title", "Haggle"))
-    head.appendChild(el("p", "hs-lede", "The house stall has a price tag and a rule it keeps to itself. Make up to three offers and see how far the rule bends. If it takes yours, you both sign and both sides move in one transaction."))
+    // HAGGLE3 (owner 2026-12-11: "make the give get sides clear … 20h is the product for sale, right? How much USD will
+    // I pay … I give USD I get hbar"): every line says what is for sale, what you pay, and what you give and get
+    const lede = el("p", "hs-lede"); lede.id = "hgLede"; head.appendChild(lede)
     $("tradeBox").parentNode.insertBefore(head, $("tradeBox"))
 
     const box = el("div", "hg-box"); box.id = "hgBox"
@@ -64,8 +66,9 @@
     const pips = el("span", "hg-pips"); pips.id = "hgPips"; pips.setAttribute("role", "img"); keeper.appendChild(pips)
     box.appendChild(keeper)
     const tag = el("div", "hg-tag"); tag.id = "hgTag"
-    tag.appendChild(el("span", "hg-tag-h", "Price tag"))
+    tag.appendChild(el("span", "hg-tag-h", "For sale"))
     const tb = el("span", "hg-tag-big"); tb.id = "hgTagBig"; tag.appendChild(tb)
+    const tp = el("span", "hg-tag-price"); tp.id = "hgTagPrice"; tag.appendChild(tp)
     box.appendChild(tag)
     const log = el("div", "hg-log"); log.id = "hgLog"; log.setAttribute("aria-live", "polite"); box.appendChild(log)
     const pad = el("div", "hg-pad"); pad.id = "hgPad"
@@ -74,6 +77,7 @@
     const range = el("input"); range.type = "range"; range.id = "hgOffer"; range.step = "1"
     range.addEventListener("input", paintPad); pad.appendChild(range)
     const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
+    const deal = el("p", "hg-deal"); deal.id = "hgDeal"; pad.appendChild(deal)
     const acts = el("div", "hg-acts")
     const half = el("button", "hg-btn", "Meet halfway"); half.type = "button"; half.id = "hgHalf"; half.hidden = true
     half.addEventListener("click", () => { if(!V || !ticket()) return; range.value = String(halfway()); paintPad(); go("offer") })
@@ -117,28 +121,36 @@
     const lo = Math.floor(t.priceRaw * 0.985)
     r.min = String(lo); r.max = String(t.priceRaw)
     if(!r.dataset.set || Number(r.value) > t.priceRaw || Number(r.value) < lo){ r.value = String(Math.round(t.priceRaw * 0.995)); r.dataset.set = "1" }
-    $("hgOfferLab").textContent = "Your offer for " + amt(t.lotRaw, mg)
+    $("hgOfferLab").textContent = "Your offer: you pay"
     $("hgOut").textContent = amt(Number(r.value), mp)
-    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " the tag"
+    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (the tag)"
+    $("hgDeal").textContent = "You give " + amt(Number(r.value), mp) + " · you get " + amt(t.lotRaw, mg)
     // the page's own amount box carries the ticket's price, so its own book and balance checks apply
     const input = $("tbPayAmt"), want = String(Number(t.priceRaw) / Math.pow(10, mp.decimals))
     if(input.value !== want && !V.busy){ input.value = want; input.dispatchEvent(new Event("input", { bubbles: true })) }
   }
   function paintAll(){
     const t = ticket()
+    if(V){   // HAGGLE3: the pair in words (on t-haggle: "selling ℏ. You pay in KUSD, the testnet dollar.")
+      const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
+      $("hgLede").textContent = (t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : "The keeper") + " is selling " + sell + ". You pay in " + pay
+        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". Its price tag is where it starts: make up to three offers and see how far its rule bends."
+        + " If it takes yours, you both sign and both sides move in one transaction."
+    }
     $("hgKeeper").textContent = t ? t.name : "The keeper"
     const pips = $("hgPips"); pips.textContent = ""
     for(let i = 0; i < OFFERS; i++) pips.appendChild(el("i", i < OFFERS - H.offers ? "on" : ""))
     pips.setAttribute("aria-label", "Offers left: " + Math.max(0, OFFERS - H.offers) + " of " + OFFERS)
-    $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) + " for " + amt(t.priceRaw, V.meta[V.pay]) : "No ticket up right now"
+    $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) : "Nothing for sale right now"
+    $("hgTagPrice").textContent = t && V ? "Price tag: " + amt(t.priceRaw, V.meta[V.pay]) : ""
     const busy = !!(V && V.busy)
-    $("hgTake").textContent = t && V ? "Take it at " + amt(t.priceRaw, V.meta[V.pay]) : "Take it"
+    $("hgTake").textContent = t && V ? "Pay the tag: " + amt(t.priceRaw, V.meta[V.pay]) : "Pay the tag"
     $("hgTake").disabled = busy || !t || !V.account
     $("hgWalk").disabled = busy
     $("hgOffer").disabled = busy || H.final || !t
     const canHalf = !busy && !H.final && t && H.last != null && H.last < t.priceRaw && H.offers > 0 && H.offers < OFFERS
     $("hgHalf").hidden = !canHalf
-    if(canHalf) $("hgHalf").textContent = "Meet halfway at " + amt(halfway(), V.meta[V.pay])
+    if(canHalf) $("hgHalf").textContent = "Meet halfway: pay " + amt(halfway(), V.meta[V.pay])
     paintPad(); paintLog()
   }
 
@@ -154,15 +166,15 @@
   function settle(v){
     const was = H.pending; H.pending = null
     if(!was) return
-    if(v.phase === "done"){ H.done = true; say("them", "Inside the rule. Done."); return }
+    if(v.phase === "done"){ H.done = true; say("them", "Inside the rule. Done: it's yours."); return }
     if(was.mode === "take") return
     const now = H.seen || ticketIn(v.offers, v.pay, v.get)
     H.seen = null
     const mp = v.meta[v.pay]
     if(now && now.orderId !== was.ticketId && now.priceRaw < was.priceRaw){
-      say("them", (H.offers >= OFFERS ? "Last word: " : "The rule allows ") + amt(now.priceRaw, mp) + ".")
+      say("them", (H.offers >= OFFERS ? "Last word: I'll sell for " : "Not that low. I'll sell for ") + amt(now.priceRaw, mp) + ".")
     } else if(now && now.orderId !== was.ticketId){
-      say("them", H.offers >= OFFERS ? amt(now.priceRaw, mp) + ". The rule stops here." : "That is outside my rule. Still " + amt(now.priceRaw, mp) + ".")
+      say("them", H.offers >= OFFERS ? "Still " + amt(now.priceRaw, mp) + ". The rule stops here." : "That is outside my rule. Still " + amt(now.priceRaw, mp) + ".")
     } else say("them", "No answer. Your offer lapsed; nothing moved.")
     if(H.offers >= OFFERS) H.final = true
   }
@@ -189,14 +201,14 @@
       if(!t || !V) return false            // nothing to haggle over: send nothing (never the page's own Trade now)
       if(m === "take"){
         H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
-        say("you", "I'll take it at " + amt(t.priceRaw, V.meta[pay]) + ".")
+        say("you", "I'll pay the tag: " + amt(t.priceRaw, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
         return { bundle: [{ accountId: account, asset: pay, amount: -t.priceRaw }, { accountId: account, asset: get, amount: t.lotRaw }] }
       }
       if(H.done || H.final || H.offers >= OFFERS) return false
       const offer = Math.max(1, Math.min(t.priceRaw, Number($("hgOffer").value) || 0))
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
-      say("you", amt(t.lotRaw, V.meta[get]) + " for " + amt(offer, V.meta[pay]) + "?")
+      say("you", "I'll pay " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + "?")
       const ticketId = t.orderId
       return {
         bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],

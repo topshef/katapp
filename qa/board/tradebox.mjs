@@ -802,6 +802,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
 {
   const hg = page => page.evaluate(() => ({
     title: (document.querySelector('.hs-title') || {}).textContent, tag: (document.getElementById('hgTagBig') || {}).textContent,
+    price: (document.getElementById('hgTagPrice') || {}).textContent, deal: (document.getElementById('hgDeal') || {}).textContent, out: (document.getElementById('hgOut') || {}).textContent,
     keeper: (document.getElementById('hgKeeper') || {}).textContent, pips: document.querySelectorAll('#hgPips i.on').length,
     log: [...document.querySelectorAll('#hgLog .hg-line')].map(l => (l.classList.contains('you') ? 'you: ' : 'them: ') + l.textContent),
     cta: tbCta.textContent, take: (document.getElementById('hgTake') || {}).textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
@@ -810,14 +811,16 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   let { page, ctx, errs, w } = await open('haggle-offer', { connected: true }, '?play=haggle')
   await label(page, /^Offer this$/)
   let h = await hg(page)
-  ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+ for \S+ \S+$/.test(h.tag) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, the keeper\'s price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
+  ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, what is for sale and its price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
+  // HAGGLE3 (owner 2026-12-11: "make the give get sides clear … I give USD I get hbar"): your side in plain words
+  ok(h.deal === `You give ${h.out} · you get ${h.tag}` && /^\S+ KBRL$|^\S+ KGBP$/.test(h.out), 'under the slider: "You give <your offer> · you get <the lot for sale>"', { deal: h.deal, out: h.out })
   await page.click('#tbCta'); await label(page, /^Haggle again$|^Offer again$/, 30000)
   h = await hg(page)
   const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]
   ok(w.offer && w.offer.timeInForce === 'GTD' && w.offer.expiresAt > Date.now() - 60000 && w.offer.expiresAt - w.offer.issuedAt >= 5000 && w.offer.expiresAt - w.offer.issuedAt <= 120000
     && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
     'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
-  ok(w.saved.length === 1 && h.log.some(l => /^them: Inside the rule\. Done\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
+  ok(w.saved.length === 1 && h.log.some(l => /^them: Inside the rule\. Done: it's yours\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
   // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal the main button starts afresh and sends nothing
   ok(h.cta === 'Haggle again', 'after a deal the main button reads "Haggle again"', h.cta)
   const sentBefore = w.ws.filter(m => m.type === 'game_orderCreate').length
@@ -836,7 +839,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   h = await hg(page)
   const cancel = w.ws.find(m => m.type === 'game_orderCancel')
   ok(cancel && cancel.orderId === '900' && Object.keys(w.myOrders).length === 0, 'once the keeper answers, the page withdraws its own offer (and only that)', cancel)
-  ok(h.log.some(l => /^them: The rule allows \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
+  ok(h.log.some(l => /^you: I'll pay \S+ \S+ for \S+ \S+\?$/.test(l)) && h.log.some(l => /^them: Not that low\. I'll sell for \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'you said what you would pay; the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
   await page.waitForFunction(() => /777001|for/.test(document.getElementById('hgTagBig').textContent), null, { timeout: 8000 }).catch(() => {})
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-counter')
@@ -847,7 +850,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   await label(page, /^Offer this$/)
   await page.click('#hgTake'); await label(page, /^Haggle again$|^Offer again$/, 30000)
   h = await hg(page)
-  ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll take it at /.test(l)) && h.log.some(l => /Done\.$/.test(l)), 'Take it: a fill-or-kill at the tag, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
+  ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll pay the tag: /.test(l)) && h.log.some(l => /Done: it's yours\.$/.test(l)), 'Pay the tag: a fill-or-kill at the tag, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }

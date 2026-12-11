@@ -180,7 +180,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hs-card-n, .hs-card-note{ margin:0; font-size:12.5px; color:var(--tb-muted); }
   /* HAGGLE1 (owner 2026-12-11): the Haggle game skin (katomia-haggle.js, only with ?play=haggle). The lot is fixed and
      the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
-  body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate{ display:none; }
+  body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate, body.hg .tb-top{ display:none; }
+  .hg-tag-price{ font-size:15px; color:var(--tb-ink); }
+  .hg-deal{ margin:0; font-size:14px; font-weight:600; color:var(--tb-ink); }
   .hg-box{ display:flex; flex-direction:column; gap:10px; }
   .hg-keeper{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .hg-kname{ font-weight:700; overflow-wrap:anywhere; min-width:0; }
