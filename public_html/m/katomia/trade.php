@@ -195,6 +195,19 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hg-presets{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .hg-preset{ border:1px solid var(--tb-line); background:transparent; color:var(--tb-muted); border-radius:999px; padding:6px 12px; min-height:34px; font:inherit; font-size:13px; cursor:pointer; }
   .hg-preset:disabled{ cursor:default; opacity:.5; }
+  /* HAGGLE-NFT1: the lots on offer, the picture of the one you haggle over, a typed price, and the association note */
+  body.hg .tb-pair{ display:none; }
+  .hg-lots{ display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+  .hg-lot{ flex:none; display:flex; flex-direction:column; align-items:center; gap:2px; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); border-radius:12px; padding:6px 8px; font:inherit; font-size:12.5px; cursor:pointer; min-width:72px; }
+  .hg-lot.on{ border-color:var(--tb-accent); box-shadow:0 0 0 2px var(--tb-accent-soft); }
+  .hg-lot img{ width:56px; height:56px; border-radius:8px; }
+  .hg-lot-n{ font-weight:700; }
+  .hg-lot-p{ color:var(--tb-muted); }
+  .hg-lots-none{ margin:0; font-size:13px; color:var(--tb-muted); }
+  .hg-pic{ align-self:center; width:min(220px,60vw); height:auto; border-radius:14px; margin:4px 0 6px; }
+  .hg-assoc{ margin:0; font-size:13.5px; border:1px solid var(--tb-line); border-left:4px solid var(--tb-accent); border-radius:10px; padding:8px 10px; color:var(--tb-ink); background:var(--tb-well); }
+  .hg-typed{ display:flex; gap:8px; justify-content:center; }
+  .hg-typed input{ width:9em; font:inherit; padding:6px 8px; border:1px solid var(--tb-line); border-radius:8px; background:var(--tb-card); color:var(--tb-ink); }
   .hg-link{ align-self:center; background:none; border:0; padding:8px 12px; min-height:40px; font:inherit; font-size:14px; color:var(--tb-muted); text-decoration:underline; cursor:pointer; }
   .hg-link:disabled{ cursor:default; opacity:.5; }
   .hg-box{ display:flex; flex-direction:column; gap:10px; }

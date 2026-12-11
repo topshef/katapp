@@ -27,6 +27,27 @@
   if(!on) return
 
   const HBAR = "HBAR"
+  // HAGGLE-NFT1 (owner 2026-12-11, KIX klab-2 #4674: "NFT is probably where the primary use case would be"):
+  // ?play=haggle&nft=<token>[&serial=<n>] haggles over that token's NFTs, one lot each. Purple Chickens (testnet) has its
+  // pictures on this site; any other token shows its name only.
+  let NFT = null, SERIAL0 = null
+  try { const q = new URLSearchParams(location.search); const t = q.get("nft"); if(/^\d+\.\d+\.\d+$/.test(t || "")) NFT = t; SERIAL0 = Number(q.get("serial")) || null } catch(_){}
+  const CHICKENS = "0.0.11834785"
+  const isNft = a => /#\d+$/.test(String(a || ""))
+  const serialOf = a => Number(String(a).split("#")[1]) || null
+  const picOf = a => NFT === CHICKENS && serialOf(a) ? "/nft/purple-chickens/" + serialOf(a) + ".svg" : ""
+  const names = {}   // asset → "Purple Chicken #3: Plum", from the token's own metadata on this site
+  function nameOf(a){
+    if(!isNft(a)) return ""
+    if(names[a] == null && NFT === CHICKENS){
+      names[a] = ""
+      fetch("/nft/purple-chickens/" + serialOf(a) + ".json").then(r => r.ok ? r.json() : null).then(j => { if(j && j.name){ names[a] = String(j.name); try { paintAll() } catch(_){} } }).catch(() => {})
+    }
+    return names[a] || ((V && V.meta[a] && V.meta[a].symbol) || a)
+  }
+  // HAGGLE-NFT1 (owner: "for an NFT … you could go full Morocco style market"): the slider reaches far further under an
+  // NFT's ask than a currency's, starts further under it, and a price can be typed (both kinds)
+  const BOTTOM = NFT ? 50 : 2, START = NFT ? 10 : 1
   const OFFERS = 3            // the keeper hears three offers (its rule says the same; the page only mirrors it)
   const REST_MS = 30000       // an offer rests this long at most; the keeper answers in seconds
   const $ = id => document.getElementById(id)
@@ -35,7 +56,7 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e }
 
   let built = false, V = null, mode = null, H = fresh()
-  function fresh(){ return { offers: 0, last: null, pending: null, log: [], final: false, done: false, lastPhase: "idle" } }
+  function fresh(){ return { offers: 0, last: null, pending: null, log: [], final: false, done: false, lastPhase: "idle", lo: null } }
 
   // the keeper's ticket: the cheapest offer that gives what you get for what you pay (in t-haggle, the keeper's)
   function ticketIn(offers, pay, get){
@@ -78,12 +99,17 @@
     const kn = el("b", "hg-kname"); kn.id = "hgKeeper"; keeper.appendChild(kn)
     const pips = el("span", "hg-pips"); pips.id = "hgPips"; pips.setAttribute("role", "img"); keeper.appendChild(pips)
     box.appendChild(keeper)
+    // HAGGLE-NFT1: the lots on offer (one chip per NFT, its picture and ask), and a note when your account cannot
+    // receive this token yet
+    const lots = el("div", "hg-lots"); lots.id = "hgLots"; lots.hidden = !NFT; box.appendChild(lots)
     const tag = el("div", "hg-tag"); tag.id = "hgTag"
+    const pic = el("img", "hg-pic"); pic.id = "hgPic"; pic.hidden = true; pic.width = 220; pic.height = 220; tag.appendChild(pic)
     tag.appendChild(el("span", "hg-tag-h", "For sale"))
     const tb = el("span", "hg-tag-big"); tb.id = "hgTagBig"; tag.appendChild(tb)
     const tp = el("span", "hg-tag-price"); tp.id = "hgTagPrice"; tag.appendChild(tp)
     const ask = el("span", "hg-ask"); ask.id = "hgAsk"; ask.hidden = true; tag.appendChild(ask)
     box.appendChild(tag)
+    const assoc = el("p", "hg-assoc"); assoc.id = "hgAssoc"; assoc.hidden = true; box.appendChild(assoc)
     const log = el("div", "hg-log"); log.id = "hgLog"; log.setAttribute("aria-live", "polite"); box.appendChild(log)
     // HAGGLE7 (owner 2026-12-11: "the button presses should be basically like quick links for how you want to respond …
     // the text for the slider could actually be inside the button … we'll just say settle at and put the price in the
@@ -118,9 +144,30 @@
       b.addEventListener("click", () => { const p = at(); if(!p) return; range.value = String(p); paintPad(); try { range.focus() } catch(_){} })
       presets.appendChild(b)
     }
-    preset("hgP1", "1% under", () => { const t = ticket(); return t ? underBy(t.priceRaw, 1) : 0 })
+    preset("hgP1", START + "% under", () => { const t = ticket(); return t ? underBy(t.priceRaw, START) : 0 })
+    if(NFT) preset("hgP2", "25% under", () => { const t = ticket(); return t ? underBy(t.priceRaw, 25) : 0 })
     preset("hgPHalf", "Meet halfway", () => { const n = near(); return n ? n.price : 0 })
+    // HAGGLE-NFT1 (owner 2026-12-11: "you might well have a button … enter price … and it recalibrates the slider"):
+    // type a price; one under the slider's bottom redraws the slider down to it. Nothing is sent until you press Offer.
+    const typeBtn = el("button", "hg-preset", "Enter a price"); typeBtn.type = "button"; typeBtn.id = "hgType"; presets.appendChild(typeBtn)
     pad.appendChild(presets)
+    const typed = el("div", "hg-typed"); typed.id = "hgTyped"; typed.hidden = true
+    const tin = el("input"); tin.type = "number"; tin.id = "hgTypeIn"; tin.min = "0"; tin.step = "any"; tin.inputMode = "decimal"; tin.setAttribute("aria-label", "Your price")
+    const tset = el("button", "hg-preset", "Set"); tset.type = "button"; tset.id = "hgTypeSet"
+    typed.appendChild(tin); typed.appendChild(tset); pad.appendChild(typed)
+    typeBtn.addEventListener("click", () => { typed.hidden = !typed.hidden; if(!typed.hidden) try { tin.focus() } catch(_){} })
+    const setTyped = () => {
+      const t = ticket(); if(!t || !V) return
+      const m = V.meta[V.pay], g = gridOf(t.priceRaw)
+      let p = Math.round(Number(tin.value) * Math.pow(10, m.decimals) / g) * g
+      if(!(p > 0)) return
+      p = Math.min(p, Math.floor(t.priceRaw / g) * g)
+      H.lo = Math.min(p, H.lo == null ? p : H.lo)
+      paintPad(); range.value = String(p); paintPad()
+      typed.hidden = true; try { range.focus() } catch(_){}
+    }
+    tset.addEventListener("click", setTyped)
+    tin.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); setTyped() } })
     pad.appendChild($("tbHint"))
     const walk = el("button", "hg-link", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
     walk.addEventListener("click", () => { if(V && V.busy) return; restart() })
@@ -146,6 +193,7 @@
   }
 
   function ticket(){ return V ? ticketIn(V.offers, V.pay, V.get) : null }
+  const lotText = t => isNft(V.get) ? nameOf(V.get) : amt(t.lotRaw, V.meta[V.get])
   // HAGGLE4 (owner 2026-12-11: "Reduce decimals to human level eg 4 sig fig"): offers move in steps of the price's
   // fourth significant figure (0.0001 KUSD at about 0.47 KUSD), the grid the keeper prices on, so every amount shown
   // is short and is exactly the amount sent
@@ -182,9 +230,13 @@
     const mp = V.meta[V.pay]
     // HAGGLE9 (owner 2026-12-11: "should feel consistent, so probably relative"): the slider runs from 2% under
     // their ask to their ask, and starts at 1% under it each time their ask changes
-    const g = gridOf(t.priceRaw), lo = Math.ceil(t.priceRaw * 0.98 / g) * g, hi = Math.floor(t.priceRaw / g) * g
+    // HAGGLE-NFT1: an NFT's slider reaches 50% under their ask and starts 10% under; a typed price lower than the
+    // slider's bottom redraws the slider down to it (H.lo), until their ask changes
+    const g = gridOf(t.priceRaw), hi = Math.floor(t.priceRaw / g) * g
+    if(r.dataset.ask !== String(t.priceRaw)) H.lo = null
+    const lo = H.lo != null ? Math.min(H.lo, Math.ceil(t.priceRaw * (1 - BOTTOM / 100) / g) * g) : Math.ceil(t.priceRaw * (1 - BOTTOM / 100) / g) * g
     r.step = String(g); r.min = String(lo); r.max = String(hi)
-    if(r.dataset.ask !== String(t.priceRaw) || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(underBy(t.priceRaw, 1)); r.dataset.ask = String(t.priceRaw) }
+    if(r.dataset.ask !== String(t.priceRaw) || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(underBy(t.priceRaw, START)); r.dataset.ask = String(t.priceRaw) }
     const under = (t.priceRaw - Number(r.value)) / t.priceRaw * 100
     $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
@@ -196,7 +248,7 @@
   function paintAll(){
     const t = ticket()
     if(V){   // HAGGLE3: the pair in words (on t-haggle: "selling ℏ. You pay in KUSD, the testnet dollar.")
-      const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
+      const sell = isNft(V.get) ? nameOf(V.get) : V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
       const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
       $("hgLede").textContent = (!who ? "The keeper" : /^[a-z]/.test(who) ? "The " + who : who) + " is selling " + sell + ". You pay in " + pay
         + (pay === "KUSD" ? ", the testnet dollar" : "") + ". The price tag is where it starts: settle at their ask, or offer less (up to three offers)"
@@ -206,7 +258,10 @@
     const pips = $("hgPips"); pips.textContent = ""
     for(let i = 0; i < OFFERS; i++) pips.appendChild(el("i", i < OFFERS - H.offers ? "on" : ""))
     pips.setAttribute("aria-label", "Offers left: " + Math.max(0, OFFERS - H.offers) + " of " + OFFERS)
-    $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) : "Nothing for sale right now"
+    $("hgTagBig").textContent = t && V ? lotText(t) : "Nothing for sale right now"
+    const pic = t && V ? picOf(V.get) : ""
+    $("hgPic").hidden = !pic; if(pic && $("hgPic").getAttribute("src") !== pic){ $("hgPic").src = pic; $("hgPic").alt = nameOf(V.get) }
+    paintLots(); paintAssoc()
     // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask"): the
     // tag as it stood when you made your first offer stays as it is; their ask, once lower, is its own line under it
     if(t && (H.startTag == null || H.offers === 0)) H.startTag = t.priceRaw
@@ -220,11 +275,62 @@
     take.children[1].textContent = down ? "their ask now" : "the price tag"
     take.disabled = busy || !t || !V.account || H.done
     const off = busy || H.final || H.done || !t
-    $("hgP1").disabled = off
+    $("hgP1").disabled = off; if($("hgP2")) $("hgP2").disabled = off; $("hgType").disabled = off
     $("hgPHalf").hidden = !near(); $("hgPHalf").disabled = off
     $("hgWalk").disabled = busy
     $("hgOffer").disabled = busy || H.final || H.done || !t
     paintPad(); paintLog()
+  }
+
+  // HAGGLE-NFT1: one chip per NFT of the token on offer, cheapest ask shown; choosing one switches the page's pair
+  function lotsIn(){
+    const out = new Map()
+    for(const o of (V && V.offers) || []){
+      if(!isNft(o.give.asset) || String(o.give.asset).split("#")[0] !== NFT || o.want.asset !== HBAR) continue
+      const p = o.want.raw, a = o.give.asset
+      if(!out.has(a) || p < out.get(a)) out.set(a, p)
+    }
+    return [...out.entries()].sort((x, y) => serialOf(x[0]) - serialOf(y[0]))
+  }
+  function chooseLot(a){
+    if(!V || V.busy || a === V.get) return
+    const sel = $("tbPair"), want = [HBAR, a].sort().join("|")
+    if(![...sel.options].some(o => o.value === want)) return
+    sel.value = want; sel.dispatchEvent(new Event("change", { bubbles: true }))
+    H = fresh(); const r = $("hgOffer"); if(r) r.dataset.ask = ""
+  }
+  function paintLots(){
+    const box = $("hgLots"); if(!box || !NFT || !V) return
+    const lots = lotsIn(), key = lots.map(x => x.join(":")).join(",") + "|" + V.get
+    if(box.dataset.key === key) return
+    box.dataset.key = key; box.textContent = ""
+    if(!lots.length){ box.appendChild(el("p", "hg-lots-none", "Nothing of this token is on offer right now.")); return }
+    if(SERIAL0 && !box.dataset.picked){ box.dataset.picked = "1"; const a = NFT + "#" + SERIAL0; if(lots.some(x => x[0] === a) && a !== V.get) setTimeout(() => chooseLot(a), 0) }
+    for(const [a, p] of lots){
+      const b = el("button", "hg-lot" + (a === V.get ? " on" : "")); b.type = "button"; b.dataset.asset = a
+      b.setAttribute("aria-pressed", a === V.get ? "true" : "false")
+      const src = picOf(a); if(src){ const i = el("img"); i.src = src; i.alt = ""; i.width = 56; i.height = 56; b.appendChild(i) }
+      b.appendChild(el("span", "hg-lot-n", "#" + serialOf(a)))
+      b.appendChild(el("span", "hg-lot-p", amt(p, V.meta[HBAR])))
+      b.addEventListener("click", () => chooseLot(a))
+      box.appendChild(b)
+    }
+  }
+  const assocSeen = {}   // account → true (can receive) / false / undefined (not known yet)
+  function paintAssoc(){
+    const n = $("hgAssoc"); if(!n) return
+    const acct = V && V.account
+    if(!NFT || !acct){ n.hidden = true; return }
+    if(!(acct in assocSeen)){
+      assocSeen[acct] = undefined
+      const net = (V.network || "testnet") === "mainnet" ? "mainnet-public" : "testnet"
+      const base = "https://" + net + ".mirrornode.hedera.com/api/v1/accounts/" + encodeURIComponent(acct)
+      Promise.all([fetch(base + "/tokens?token.id=" + NFT).then(r => r.json()), fetch(base + "?transactions=false").then(r => r.json())])
+        .then(([tk, ac]) => { const has = (tk.tokens || []).length > 0, auto = Number(ac.max_automatic_token_associations); assocSeen[acct] = has || auto !== 0; paintAll() })
+        .catch(() => { assocSeen[acct] = true })
+    }
+    n.hidden = assocSeen[acct] !== false
+    n.textContent = assocSeen[acct] === false ? acct + " can't receive this token yet. In your wallet, associate token " + NFT + " (HashPack: add token), then come back: until then a deal cannot settle." : ""
   }
 
   // press the page's own button; plan() below tells the page what to send
@@ -254,6 +360,7 @@
   }
 
   root.tbSkin = {
+    nft: NFT,   // HAGGLE-NFT1: the trade page takes this token's NFT offers in (katomia-trade.js nftWanted)
     // HAGGLE2 (owner 2026-12-11: "Haggle again triggered a trade"): after a deal, or once the three offers are used,
     // the main button starts a fresh haggle and sends nothing (the capture listener in build()); it never re-offers
     label(label, phase){
@@ -278,7 +385,7 @@
       if(!t || !V) return false            // nothing to haggle over: send nothing (never the page's own Trade now)
       if(m === "take"){
         H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
-        say("you", "I'll settle at " + amt(t.priceRaw, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
+        say("you", "I'll settle at " + amt(t.priceRaw, V.meta[pay]) + " for " + lotText(t) + ".")
         return { bundle: [{ accountId: account, asset: pay, amount: -t.priceRaw }, { accountId: account, asset: get, amount: t.lotRaw }] }
       }
       if(H.done || H.final || H.offers >= OFFERS) return false
@@ -286,7 +393,7 @@
       H.offers += 1; H.last = offer
       H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
       // HAGGLE5 (owner's B176: "That's not a question, that's an offer"): a statement, not a question
-      say("you", "I'll offer " + amt(offer, V.meta[pay]) + " for " + amt(t.lotRaw, V.meta[get]) + ".")
+      say("you", "I'll offer " + amt(offer, V.meta[pay]) + " for " + lotText(t) + ".")
       const ticketId = t.orderId
       return {
         bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],
@@ -303,8 +410,9 @@
       if(!built) return
       V = v
       // Haggle buys the base asset (ℏ when it is in the pair): set the page's way round once
-      const base = v.pay === HBAR || v.get === HBAR ? HBAR : v.pair && v.pair[0]
-      if(v.get !== base && !v.busy && !H.flipped){ H.flipped = true; $("tbFlip").click(); return }
+      const base = NFT ? (isNft(v.pay) ? v.pay : v.get) : v.pay === HBAR || v.get === HBAR ? HBAR : v.pair && v.pair[0]
+      const pairKey = (v.pair || []).join("|")
+      if(v.get !== base && !v.busy && H.flipped !== pairKey){ H.flipped = pairKey; $("tbFlip").click(); return }
       if(v.phase !== H.lastPhase){
         if((v.phase === "done" || v.phase === "failed") && H.lastPhase !== "idle") settle(v)
         H.lastPhase = v.phase

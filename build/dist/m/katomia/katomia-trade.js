@@ -42,6 +42,10 @@
   const HBAR = "HBAR"
   // a fungible token id or HBAR. An NFT ("0.0.x#serial") has no rate, so it is not a trade-box asset.
   function isFungibleId(a){ return a === HBAR || /^\d+\.\d+\.\d+$/.test(String(a)) }
+  // HAGGLE-NFT1 (owner 2026-12-11, KIX klab-2 #4674): an NFT is "<token>#<serial>". The page only takes NFT offers in
+  // when a game skin asks for that token (window.tbSkin.nft, Haggle with &nft=<token>); without it, nothing changes.
+  function isNftId(a){ return /^\d+\.\d+\.\d+#\d+$/.test(String(a)) }
+  function nftWanted(a){ try { const t = root.tbSkin && root.tbSkin.nft; return !!t && isNftId(a) && String(a).split("#")[0] === String(t) } catch(_){ return false } }
 
   // the (orderId, ratio) legs of one fill: same three shapes katomia-helpers.js fillLegs() reads
   function fillLegs(f){
@@ -88,7 +92,7 @@
         const give = b.find(l => Number(l.amount) < 0), want = b.find(l => Number(l.amount) > 0)
         if(!give || !want || String(give.accountId) !== String(want.accountId)) continue
         const ga = String(give.asset), wa = String(want.asset)
-        if(!isFungibleId(ga) || !isFungibleId(wa) || ga === wa) continue
+        if(!(isFungibleId(ga) || nftWanted(ga)) || !(isFungibleId(wa) || nftWanted(wa)) || ga === wa) continue
         if(order.expiresAt && Number(order.expiresAt) <= now) continue
         if(!seated.has(String(give.accountId))) continue
         const giveOrig = -Number(give.amount), wantOrig = Number(want.amount)
@@ -262,6 +266,11 @@
     const acct = String(accountId), out = {}, t = (pchbasis && pchbasis.transfers) || {}
     for(const h of t.hbarTransfers || []) if(String(h.accountId) === acct) out[HBAR] = (out[HBAR] || 0) + Number(h.amount)
     for(const k of t.tokenTransfers || []) if(String(k.accountId) === acct) out[String(k.tokenId)] = (out[String(k.tokenId)] || 0) + Number(k.amount)
+    for(const n of t.nftTransfers || []){   // HAGGLE-NFT1: one NFT is one unit of "<token>#<serial>"
+      const a = String(n.tokenId) + "#" + String(n.serialNumber)
+      if(String(n.senderAccountId) === acct) out[a] = (out[a] || 0) - 1
+      if(String(n.receiverAccountId) === acct) out[a] = (out[a] || 0) + 1
+    }
     return out
   }
   // when a transaction's signing window closes (ms since 1970), read from its id "payer@seconds.nanos"
@@ -481,6 +490,10 @@
   }
   async function loadMeta(asset, network){
     if(S.meta[asset]) return S.meta[asset]
+    if(isNftId(asset)){   // HAGGLE-NFT1: the token's details, and this one's serial; whole units
+      const [tok, serial] = String(asset).split("#"), base = await loadMeta(tok, network)
+      return (S.meta[asset] = { symbol: base.symbol + " #" + serial, name: base.name, decimals: 0, nft: true, token: tok, serial: Number(serial) })
+    }
     const key = "ktradeMeta:" + network + ":" + asset
     try { const c = JSON.parse(sessionStorage.getItem(key) || "null"); if(c && Number.isInteger(c.decimals)){ S.meta[asset] = c; return c } } catch(_){}
     const r = await fetch(API + "/enrich?network=" + encodeURIComponent(network) + "&tokenId=" + encodeURIComponent(asset))
@@ -1162,10 +1175,11 @@
       // 2. the order, priced from the freshest book this page has
       S.phase = "order"; render()
       const bookO = takerOrder(S.offers, pay, get, typedRaw, acct)
-      if(!bookO) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
+      const skinPlans = !!(root.tbSkin && typeof root.tbSkin.plan === "function")
+      if(!bookO && !skinPlans) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
       // TRADE-OWNRATE1: with your rate, the same give, wanting at least give × your rate (fill or kill as ever)
       const own = ownRateText()
-      let o = own ? withOwnRate(bookO, own, mp.decimals, mg.decimals) : bookO
+      let o = own && bookO ? withOwnRate(bookO, own, mp.decimals, mg.decimals) : bookO
       // HAGGLE1 (owner 2026-12-11): a game skin may send its own order instead: a priced offer that rests for a few
       // seconds (GTD) so a stall keeper can take it, or a fill-or-kill at the keeper's ticket. The rest of the trade
       // (sign once, one transaction or nothing) is unchanged. No skin, or a skin with no plan: exactly as before.
@@ -1197,7 +1211,7 @@
       // katomiaMarket step 3 cancels an FOK it cannot fill in full; IOC-REST1 cancels one whose transaction
       // fails). minFill null: several makers may share the fill. expiresAt null: an FOK never rests.
       wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: tif, expiresAt,
-        clientOrderId, issuedAt, matchConditions: null, intentSignature, orderType: "simple-ft" } })
+        clientOrderId, issuedAt, matchConditions: null, intentSignature, orderType: isNftId(pay) || isNftId(get) ? "simple-nft" : "simple-ft" } })
       placed = true
       const sentAt = Date.now()
 
@@ -1351,8 +1365,9 @@
       const hbarTransfers = (m.transfers || []).filter(t => !isSystemAccount(t.account))
         .map(t => ({ accountId: String(t.account), amount: Number(t.amount) + (String(t.account) === payer ? fee : 0) }))
       const tokenTransfers = (m.token_transfers || []).map(t => ({ accountId: String(t.account), tokenId: String(t.token_id), amount: Number(t.amount) }))
+      const nftTransfers = (m.nft_transfers || []).map(t => ({ tokenId: String(t.token_id), serialNumber: Number(t.serial_number), senderAccountId: String(t.sender_account_id), receiverAccountId: String(t.receiver_account_id) }))
       const [sec, nano] = String(m.consensus_timestamp || "").split(".")
-      return { ok: { settledAt: Number(sec) ? Number(sec) * 1000 + Math.floor(Number(nano || 0) / 1e6) : Date.now(), pchbasis: { transfers: { hbarTransfers, tokenTransfers } } } }
+      return { ok: { settledAt: Number(sec) ? Number(sec) * 1000 + Math.floor(Number(nano || 0) / 1e6) : Date.now(), pchbasis: { transfers: { hbarTransfers, tokenTransfers, nftTransfers } } } }
     } catch(_){ return null }
   }
 

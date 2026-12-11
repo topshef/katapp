@@ -37,7 +37,8 @@ const GAMES = () => [
   { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'BRL GBP (stand-in)' }, you: { accounts: 1 } },
   { id: 'qa-book2', network: 'testnet', config: { tradingMode: 'orderBook', network: 'testnet' }, profile: { name: 'Second book' }, you: { accounts: 1 } },
   { id: 'qa-circle', network: 'testnet', config: { tradingMode: 'proposal', network: 'testnet' }, profile: { name: 'A circle' }, you: { accounts: 1 } }]
-const TOKENS = { [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' } }
+const CHICK = '0.0.11834785', STALL = '0.0.11834784'
+const TOKENS = { [KBRL]: { decimals: '6', symbol: 'KBRL', name: 'K-BRL-24' }, [KGBP]: { decimals: '6', symbol: 'KGBP', name: 'KGBP-24' }, [CHICK]: { decimals: '0', symbol: 'PCHICK', name: 'Purple Chickens (testnet)' } }
 
 // the book: the real snapshot, renamed, with every order alive for the length of the run
 function freshGame() {
@@ -53,6 +54,14 @@ function world(scenario) {
   w.balances = { HBAR: 5_000_000_000, [KGBP]: 5_000_000, [KBRL]: 9_000_000 }
   // VIS-ORDERS1: in 'mine', this account already has an order resting on the book (placed on the full order book)
   if (scenario === 'mine') w.game.players.p77 = { id: 'p77', name: 'me elsewhere', orders: { 999001: { bundle: [{ accountId: ME, asset: KGBP, amount: -1000 }, { accountId: ME, asset: KBRL, amount: 7400 }], timeInForce: 'GTC', expiresAt: null, issuedAt: Date.now() - 5000, settled: [{ numerator: 1, denominator: 4 }] }, 999000: { bundle: [{ accountId: ME, asset: KGBP, amount: -500 }, { accountId: ME, asset: KBRL, amount: 3700 }], timeInForce: 'IOC', settled: [{ numerator: 1, denominator: 1 }] } } }
+  // HAGGLE-NFT1: the chicken stall rests two tickets: Purple Chicken #2 at 120 ℏ and #3 at 60 ℏ
+  if (scenario === 'haggle-nft') {
+    w.balances.HBAR = 50_000_000_000
+    w.game.players.pchick = { id: 'pchick', name: '🟣 chicken stall · Haggle keeper', orders: {
+      880002: { bundle: [{ accountId: STALL, asset: CHICK + '#2', amount: -1 }, { accountId: STALL, asset: 'HBAR', amount: 12_000_000_000 }], timeInForce: 'GTD', expiresAt: Date.now() + 3600e3, issuedAt: Date.now() - 1000 },
+      880003: { bundle: [{ accountId: STALL, asset: CHICK + '#3', amount: -1 }, { accountId: STALL, asset: 'HBAR', amount: 6_000_000_000 }], timeInForce: 'GTD', expiresAt: Date.now() + 3600e3, issuedAt: Date.now() - 1000 } } }
+    w.game.accounts = { ...w.game.accounts, ['pchick:' + STALL]: { id: 'pchick:' + STALL, accountId: STALL, label: STALL, playerId: 'pchick', assets: {}, basket: [], mode: 'shop' } }
+  }
   w.state = () => ({
     players: { ...w.game.players, p9: { id: 'p9', name: 'anon', orders: w.myOrders } },
     accounts: w.seated ? { ...w.game.accounts, ['p9:' + ME]: { id: 'p9:' + ME, accountId: ME, label: ME, playerId: 'p9', assets: w.balances, basket: [], mode: 'shop' } } : w.game.accounts,
@@ -60,7 +69,9 @@ function world(scenario) {
   w.push = () => w.route && w.route.send(JSON.stringify({ type: 'game_state', gameId: ID, seq: ++w.seq, myPlayerId: 'p9', spectator: false,
     meta: { id: ID, network: 'testnet', config: { tradingMode: 'orderBook', allowedPairs: [{ base: KBRL, quote: KGBP, label: 'KBRL/KGBP', baseDecimals: 6, quoteDecimals: 6 },
       // ORDERBOOK-DEFAULTS1: a pair that sorts first and has no orders, as HBAR did when the form opened on it (B161)
-      ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : [])] } }, state: w.state() }))
+      ...(w.hbarPair ? [{ base: 'HBAR', quote: KGBP, label: 'HBAR/KGBP', baseDecimals: 8, quoteDecimals: 6 }] : [])],
+      // HAGGLE-NFT1: t-haggle has no allowed-pairs list (live config: tradingMode, txDelaySeconds, validDurationSeconds)
+      ...(w.scenario === 'haggle-nft' ? { allowedPairs: undefined } : {}) } }, state: w.state() }))
 
   // the backend's part on the socket
   w.onSocket = ws => {
@@ -695,8 +706,8 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
     note: (document.querySelector('[data-menu-gamenote="noon-bell"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
   // HANDSHAKE1 (owner 2026-12-11): Handshake is built, so its row is a link to it; the other two stay placeholders
   // HAGGLE1: Haggle is built too; The Noon Bell is the one placeholder left
-  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"],["🤝 Haggle","/trade/t-haggle?play=haggle"]]' && JSON.stringify(games.rows) === '["🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
-    'the ☰ has 🎲 Games: 🎡 Handshake and 🤝 Haggle open their games; The Noon Bell, not built yet, says so under its row, and the menu stays open', games)
+  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"],["🤝 Haggle","/trade/t-haggle?play=haggle"],["🐔 Haggle a chicken","/trade/t-haggle?play=haggle&nft=0.0.11834785"]]' && JSON.stringify(games.rows) === '["🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
+    'the ☰ has 🎲 Games: 🎡 Handshake, 🤝 Haggle and 🐔 Haggle a chicken (HAGGLE-NFT1) open their games; The Noon Bell, not built yet, says so under its row, and the menu stays open', games)
   await shot(page, 'games-menu')
   await page.click('#appMenuBtn')
   await page.click('#boardAudience')
@@ -844,7 +855,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   const tag0 = h.price.replace('Price tag: ', '')
   // HAGGLE9 (owner 2026-12-11): each turn is one choice: settle at their ask, or offer what the slider says
   const g1 = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw(tag0))) - 3)), under1 = Math.round(raw(tag0) * 0.99 / g1) * g1
-  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${tag0} | the price tag` && Number(h.offer) === under1 && h.pct === '1.0% under their ask' && JSON.stringify(h.presets) === '["1% under"]',
+  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${tag0} | the price tag` && Number(h.offer) === under1 && h.pct === '1.0% under their ask' && JSON.stringify(h.presets) === '["1% under","Enter a price"]',
     'one "Settle at <the price tag>", and the slider starting 1% under it, saying so in a muted line; presets: "1% under" only, before any offer', { quick: h.quick, offer: h.offer, under1, pct: h.pct, presets: h.presets })
   const order = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return !!(tbCta.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) })
   ok(h.ctaInPad && /^Offer \S+ \S+$/.test(h.cta) && raw2(h.cta) === Number(h.offer) && order, 'then the main button with the slider\'s price ("Offer <price>"), and the slider under it, so a thumb never hides the price', { cta: h.cta, offer: h.offer, order })
@@ -903,7 +914,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   // HAGGLE7 (owner 2026-12-11: "in a haggling situation, the price tag doesn't change … it's the current ask")
   ok(h.price === before && /^They ask now: \S+ \S+$/.test(h.ask) && raw(ask) < raw(before.replace('Price tag: ', '')), 'the price tag stays as it was; their lower ask is its own line under it', { price: h.price, ask: h.ask })
   const sentC = w.ws.filter(m => m.type === 'game_orderCreate').length
-  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${ask} | their ask now` && JSON.stringify(h.presets) === '["1% under","Meet halfway"]', 'the answer follows their ask now; "Meet halfway" joins the presets', { quick: h.quick, presets: h.presets })
+  ok(h.quick.length === 1 && h.quick[0] === `Settle at ${ask} | their ask now` && JSON.stringify(h.presets) === '["1% under","Meet halfway","Enter a price"]', 'the answer follows their ask now; "Meet halfway" joins the presets', { quick: h.quick, presets: h.presets })
   await page.click('#hgPHalf'); h = await hg(page)
   ok(Number(h.offer) < raw(ask) && Number(h.offer) > -Number(w.offer.bundle[0].amount) && raw2(h.cta) === Number(h.offer) && w.ws.filter(m => m.type === 'game_orderCreate').length === sentC,
     '"Meet halfway" moves the slider between your offer and their ask, and sends nothing', { offer: h.offer, cta: h.cta })
@@ -917,6 +928,51 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   await page.click('#hgTake'); await answered(page); await label(page, /^Haggle again$/, 30000)
   h = await hg(page)
   ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll settle at /.test(l)) && h.log.some(l => /Done: it's yours\.$/.test(l)), '"Settle at <their ask>": a fill-or-kill at the ticket, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+// ── 15b. HAGGLE-NFT1: haggling over an NFT (owner 2026-12-11, KIX klab-2 #4674) ──────────────────────
+{
+  const hn = page => page.evaluate(() => ({
+    lots: [...document.querySelectorAll('#hgLots .hg-lot')].map(b => ({ a: b.dataset.asset, on: b.getAttribute('aria-pressed'), img: !!b.querySelector('img'), text: b.textContent })),
+    pic: (document.getElementById('hgPic') || {}).getAttribute ? document.getElementById('hgPic').getAttribute('src') : '', picShown: !document.getElementById('hgPic').hidden,
+    tag: document.getElementById('hgTagBig').textContent, price: document.getElementById('hgTagPrice').textContent, cta: tbCta.textContent,
+    r: (() => { const r = document.getElementById('hgOffer'); return { min: Number(r.min), max: Number(r.max), value: Number(r.value) } })(),
+    assoc: document.getElementById('hgAssoc').hidden ? '' : document.getElementById('hgAssoc').textContent, lede: document.getElementById('hgLede').textContent }))
+  let { page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK + '&serial=3')
+  await page.waitForFunction(() => /^Offer /.test(tbCta.textContent) && /#3/.test(document.getElementById('hgTagBig').textContent + (document.querySelector('#hgLots .hg-lot.on') || {}).textContent), null, { timeout: 30000 }).catch(() => {})
+  await page.waitForTimeout(800)
+  let n = await hn(page)
+  ok(n.lots.length === 2 && n.lots.every(l => l.img) && n.lots.find(l => l.a === CHICK + '#3').on === 'true' && /#2/.test(n.lots[0].text) && /120/.test(n.lots[0].text),
+    'the chickens on offer show as chips with their pictures and asks; &serial=3 picks #3', n.lots)
+  ok(n.picShown && n.pic === '/nft/purple-chickens/3.svg' && n.tag === 'Purple Chicken #3: Lavender' && n.price === 'Price tag: 60.00 ℏ' && /selling Purple Chicken #3: Lavender\. You pay in ℏ/.test(n.lede),
+    'the lot is the chicken: its picture, its name from its metadata, its price tag in ℏ', { pic: n.pic, tag: n.tag, price: n.price })
+  ok(n.r.max === 6_000_000_000 && n.r.min === 3_000_000_000 && n.r.value === 5_400_000_000 && n.cta === 'Offer 54.00 ℏ',
+    'an NFT\'s slider reaches 50% under the ask and starts 10% under it', { r: n.r, cta: n.cta })
+  // Enter a price: lower than the slider's bottom, the slider redraws down to it; nothing is sent
+  const sent0 = w.ws.filter(m => m.type === 'game_orderCreate').length
+  await page.click('#hgType'); await page.fill('#hgTypeIn', '20'); await page.click('#hgTypeSet')
+  n = await hn(page)
+  ok(n.r.min === 2_000_000_000 && n.r.value === 2_000_000_000 && n.cta === 'Offer 20.00 ℏ' && w.ws.filter(m => m.type === 'game_orderCreate').length === sent0,
+    '"Enter a price" 20 ℏ: the slider redraws down to it and the button says "Offer 20.00 ℏ"; nothing is sent', { r: n.r, cta: n.cta })
+  await page.click('#tbCta'); await page.waitForFunction(() => document.querySelector('#hgLog .hg-line:not(.you)'), null, { timeout: 40000 }).catch(() => {})
+  await page.waitForFunction(() => !tbReceipt.hidden, null, { timeout: 20000 }).catch(() => {})
+  const v = await ui(page)
+  const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]
+  ok(w.offer && w.offer.timeInForce === 'GTD' && give.asset === 'HBAR' && give.amount === -2_000_000_000 && want.asset === CHICK + '#3' && want.amount === 1,
+    'the offer sent: 20 ℏ for Purple Chicken #3, resting for a few seconds', w.offer && w.offer.bundle)
+  ok(w.saved.length === 1 && v.receipt && /PCHICK #3$/.test(v.receipt.got) && /20 ℏ$/.test(v.receipt.gave), 'the keeper took it: one signature, and the receipt says you got PCHICK #3 for 20 ℏ', v.receipt)
+  ok(errs.length === 0, 'no page errors', errs)
+  await shot(page, 'haggle-nft')
+  await ctx.close()
+
+  // an account that cannot receive the token is told so (the mirror, stood in here)
+  ;({ page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK))
+  await page.route('**/api/v1/accounts/**', r => r.fulfill({ contentType: 'application/json', body: /tokens/.test(r.request().url()) ? '{"tokens":[]}' : '{"max_automatic_token_associations":0}' }))
+  await page.reload(); await page.waitForFunction(() => !document.getElementById('hgAssoc').hidden, null, { timeout: 20000 }).catch(() => {})
+  n = await hn(page)
+  ok(/^0\.0\.4242 can't receive this token yet\. In your wallet, associate token 0\.0\.11834785/.test(n.assoc), 'an account that cannot receive the chicken is told to associate the token first', n.assoc)
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }
