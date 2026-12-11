@@ -839,6 +839,12 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   h = await hg(page)
   ok(w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore && w.saved.length === 1 && h.log.length === 0 && h.pips === 3 && h.cta === 'Offer this',
     '"Haggle again" sends nothing: a fresh haggle, three offers, an empty conversation, and "Offer this" again', { sent: w.ws.filter(m => m.type === 'game_orderCreate').length - sentBefore, log: h.log, pips: h.pips, cta: h.cta })
+  // RECEIPT-KEEP1 (owner 2026-12-11: "when it came back to the page, it was all blank"): a phone often reloads the tab
+  // while you sign; the receipt card comes back after a reload
+  await page.reload(); await label(page, /^Offer this$/, 30000)
+  const kept = await page.waitForFunction(() => { const c = document.getElementById('tbReceipt'); return c && !c.hidden && c.offsetParent !== null && c.textContent }, null, { timeout: 8000 }).then(x => x.jsonValue()).catch(() => '')
+  ok(kept.includes(w.tx.txid) && /✓ Settled/.test(kept) && w.ws.filter(m => m.type === 'game_orderCreate').length === sentBefore,
+    'after a reload the receipt card is still there, with its transaction, and nothing was sent', kept.slice(0, 200))
   ok(errs.length === 0, 'no page errors', errs)
   await shot(page, 'haggle-deal')
   await ctx.close()

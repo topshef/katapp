@@ -408,6 +408,29 @@
   const LINK = deepLink(location.search)   // DEEPLINK1: applied once, when the page first shows the pair
   const CLOSED = Symbol("the signing window closed")   // SIGN-WINDOW1
 
+  // RECEIPT-KEEP1 (owner 2026-12-11: "a receipt card still remains on the page after a transaction has gone through,
+  // rather than just wiping the whole page"): on a phone the tab often reloads while you sign in the wallet, and the
+  // receipt lived only in this page's memory. The cards are kept in this browser, per market, for 30 minutes after
+  // they settle, and come back on a reload. × on a card, or the next trade, replaces them. Only what the card shows.
+  const RC_KEY = "katomia.trade.receipts.v1", RC_KEEP_MS = 30 * 60_000
+  function keepReceipts(){
+    try {
+      const all = JSON.parse(localStorage.getItem(RC_KEY) || "{}") || {}, now = Date.now()
+      for(const k of Object.keys(all)) if(!(all[k] && now - all[k].at < RC_KEEP_MS)) delete all[k]
+      const open = (S.receipts || []).filter(r => !r.closed)
+      if(open.length) all[S.id] = { at: Math.max(...open.map(r => Number(r.settledAt) || now)), receipts: open }
+      else delete all[S.id]
+      localStorage.setItem(RC_KEY, JSON.stringify(all))
+    } catch(_){}
+  }
+  function keptReceipts(){
+    try {
+      const k = (JSON.parse(localStorage.getItem(RC_KEY) || "{}") || {})[S.id]
+      if(!k || !(Date.now() - Number(k.at) < RC_KEEP_MS) || !Array.isArray(k.receipts)) return []
+      return k.receipts.filter(r => r && typeof r.txid === "string" && Array.isArray(r.txs) && !r.closed)
+    } catch(_){ return [] }
+  }
+
   // token details. HBAR is fixed; the rest come from the backend's cached mirror read. Names on
   // Hedera are not unique, so the page always shows the id beside the symbol.
   S.meta[HBAR] = { symbol: "ℏ", name: "HBAR", decimals: 8 }
@@ -1067,6 +1090,7 @@
     const mp = S.meta[pay], mg = S.meta[get]
     const typedRaw = toRaw($("tbPayAmt").value, mp.decimals)
     S.receipts = []; S.saidAbove = false; S.said = ""
+    keepReceipts()   // RECEIPT-KEEP1: a new trade replaces the kept cards, as it replaces the ones on screen
     let placed = false, signed = false
     const stop = (text, kind) => { S.phase = "failed"; say(text, kind || "warn") }
     try {
@@ -1245,10 +1269,12 @@
         }
       })
       const receipts = S.receipts
+      keepReceipts()   // RECEIPT-KEEP1
       // TX-TIMING1: after the fact, and only to show: how long consensus took, as the pool timed it
       for(const receipt of receipts) readConsensus(net, receipt.txid).then(text => {
         if(S.receipts !== receipts || !text) return
         receipt.consensus = text
+        keepReceipts()
         render()
       })
       // KEA-ORDERS1: after the fact, and only to show: which published deal the other side signs under
@@ -1259,7 +1285,7 @@
           receipt.deals = receipt.others.filter(a => map[a]).map(a => ({ account: a, dealId: map[a].dealId, name: map[a].name }))
           if(receipt.deals.length) any = true
         }
-        if(any) render()
+        if(any){ keepReceipts(); render() }
       })
       S.phase = "done"; S.typed = false
       S.saidAbove = good.length < results.length
@@ -1294,6 +1320,7 @@
       const card = x.closest(".tb-result"), r = (S.receipts || [])[Number(card && card.dataset.rcI)]
       if(!r) return
       r.closed = true
+      keepReceipts()
       render()
     })
     $("tbFlip").addEventListener("click", () => { const p = S.pay; S.pay = S.get; S.get = p; S.typed = false; $("tbAdvRate").value = ""; render() })
@@ -1307,6 +1334,8 @@
     })
     $("tbAcct").addEventListener("change", e => { S.account = String(e.target.value); S.balances = {}; S.balancesFor = null; loadBalances(true); render() })
     $("tbCta").addEventListener("click", onCta)
+    const kept = keptReceipts()   // RECEIPT-KEEP1: the cards come back after a reload
+    if(kept.length) S.receipts = kept
     if(typeof root.loadNerdMode === "function") root.loadNerdMode()   // the saved nerd mode (katomia-profile.js), for nerd-only bits
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") tick() })
     setInterval(renderFresh, 5000)   // keeps "read 12 s ago" honest between reads
