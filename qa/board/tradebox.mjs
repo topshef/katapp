@@ -637,11 +637,13 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
   // GAMES-MENU1 (owner 2026-12-10): the three drafted games sit in the ☰ under 🎲 Games; one not built yet says so
   await page.click('#appMenuBtn')
   await page.click('[data-menu-group="games"] > .app-menu-grouphead')
-  await page.click('[data-menu-game="fun-pair"]')
+  await page.click('[data-menu-game="haggle"]')
   const games = await page.evaluate(() => ({ rows: [...document.querySelectorAll('[data-menu-game]')].map(b => b.textContent.trim()),
-    note: (document.querySelector('[data-menu-gamenote="fun-pair"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
-  ok(JSON.stringify(games.rows) === '["🎡 The Fun Pair","🤝 Haggle","🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
-    'the ☰ has 🎲 Games with the three drafted games; one not built yet says so under its row, and the menu stays open', games)
+    built: [...document.querySelectorAll('[data-menu-gamelink]')].map(a => [a.textContent.trim(), a.getAttribute('href')]),
+    note: (document.querySelector('[data-menu-gamenote="haggle"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
+  // HANDSHAKE1 (owner 2026-12-11): Handshake is built, so its row is a link to it; the other two stay placeholders
+  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"]]' && JSON.stringify(games.rows) === '["🤝 Haggle","🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
+    'the ☰ has 🎲 Games: 🎡 Handshake opens the game; the two not built yet say so under their rows, and the menu stays open', games)
   await shot(page, 'games-menu')
   await page.click('#appMenuBtn')
   await page.click('#boardAudience')
@@ -697,6 +699,68 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
     ok(r['qa-trade'] === `trade/${ID}` && r['qa-circle'] === 'board/qa-circle', 'Home\'s Recently visited: an order book seen last on its full order book reopens on its trade page; a circle on its board', r)
     ok(e.length === 0, 'no page errors on Home', e)
   }
+}
+
+console.log('14. Handshake, game 1 of The Fun Pair: the same trade, framed as a game (HANDSHAKE1)')
+{
+  // without ?play=handshake the page is the plain trade page: nothing of the game shows
+  let { page, ctx, errs } = await open('fill', { connected: false })
+  const plain = await page.evaluate(() => ({ head: !!document.querySelector('.hs-head'), seg: !!document.getElementById('hsSeg'), cta: tbCta.textContent, flip: getComputedStyle(tbFlip).display }))
+  ok(!plain.head && !plain.seg && plain.flip !== 'none' && /^(Trade now|Connect wallet)$/.test(plain.cta), 'without ?play=handshake the trade page is unchanged', plain)
+  await ctx.close()
+
+  let w
+  ;({ page, ctx, errs, w } = await open('fill', { connected: true }, '?play=handshake'))
+  await page.evaluate(() => { try { localStorage.removeItem('katomia.handshake.v1') } catch {} })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await label(page, /^Shake on it$/)
+  const look = () => page.evaluate(() => ({
+    title: (document.querySelector('.hs-title') || {}).textContent, kicker: (document.querySelector('.hs-kicker') || {}).textContent,
+    ways: [...document.querySelectorAll('#hsSeg button')].map(b => [b.textContent, b.getAttribute('aria-pressed')]),
+    flip: getComputedStyle(tbFlip).display, chips: [...document.querySelectorAll('#hsChips button')].map(b => b.textContent),
+    pay: tbPayAsset.textContent, get: tbGetAsset.textContent, cta: tbCta.textContent,
+    stamps: Object.fromEntries([...document.querySelectorAll('.hs-stamp')].map(s => [s.id.replace('hsStamp-', ''), s.classList.contains('on')])),
+    count: (document.getElementById('hsCount') || {}).textContent, seats: document.getElementById('hsSeats').hidden ? null :
+      { you: document.querySelector('#hsSeat-you .hs-lamp').textContent, them: document.querySelector('#hsSeat-them .hs-lamp').textContent,
+        signed: [...document.querySelectorAll('.hs-seat.signed')].length, failed: document.getElementById('hsSeats').classList.contains('failed') },
+    saved: (() => { try { return JSON.parse(localStorage.getItem('katomia.handshake.v1') || 'null') } catch { return null } })() }))
+  let h = await look()
+  const base = h.ways[0][0].replace(/^Buy /, '')
+  ok(h.title === 'Handshake' && /The Fun Pair/.test(h.kicker) && h.cta === 'Shake on it', 'Handshake: its heading, and "Shake on it" on the button', h)
+  ok(h.ways.length === 2 && h.ways[1][0] === 'Sell ' + base && h.ways.filter(x => x[1] === 'true').length === 1 && h.flip === 'none', 'Buy / Sell of one asset, one pressed, in place of the ⇅ button', h.ways)
+  ok(h.chips.length === 3 && h.chips.every(c => c.endsWith(' ' + h.pay)), 'three amounts to tap, in the asset you give', h.chips)
+  ok(h.stamps.found === true && h.stamps.first === false && h.stamps.both === false && h.stamps.five === false && h.count === 'No handshakes yet.', 'the stamp card: "Found the stall" on arrival, the rest still to earn', h)
+  // the other way round: the page's own ⇅ is pressed, so what is given and got swap
+  const other = h.ways.find(x => x[1] === 'false')[0]
+  await page.click(`#hsSeg button:text-is("${other}")`)
+  const h2 = await look()
+  ok(h2.pay === h.get && h2.get === h.pay && h2.ways.find(x => x[0] === other)[1] === 'true', 'pressing the other way swaps what you give and get', { before: [h.pay, h.get], after: [h2.pay, h2.get] })
+  await page.click('#hsChips button')
+  const tapped = await page.evaluate(() => tbPayAmt.value)
+  ok(tapped === h2.chips[0].split(' ')[0], 'an amount chip types that amount into the box', { tapped, chip: h2.chips[0] })
+  await page.fill('#tbPayAmt', h2.pay === 'KGBP' ? '0.001' : '0.01')
+  await page.click('#tbCta'); await label(page, /^Shake again$/, 30000)
+  h = await look()
+  ok(w.order && w.order.timeInForce === 'FOK' && JSON.stringify(w.ws.map(m => m.type)) === '["game_join","game_addAccount","game_orderCreate"]', 'the trade is the same as Trade now: one fill-or-kill order', { order: w.order && w.order.timeInForce, ws: w.ws.map(m => m.type) })
+  ok(h.seats && h.seats.signed === 2 && h.seats.you === 'signed' && h.seats.them === 'signed', 'both seats light up once it settles', h.seats)
+  ok(h.stamps.first === true && h.count === 'Handshakes so far: 1' && h.saved && h.saved.txids.length === 1 && h.saved.txids[0] === w.tx.txid, 'the first handshake earns its stamp, counted once by its transaction id, in this browser', { stamps: h.stamps, count: h.count, saved: h.saved })
+  await shot(page, 'handshake-done')
+  await page.reload({ waitUntil: 'domcontentloaded' }); await label(page, /^Shake on it$/)
+  h = await look()
+  ok(h.stamps.first === true && h.count === 'Handshakes so far: 1', 'the card is still there after a reload, and a reload counts nothing twice', h)
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+
+  // a wallet that does not sign: nothing moves and the card earns nothing
+  ;({ page, ctx, errs, w } = await open('fill', { connected: true, refuse: true }, '?play=handshake'))
+  await page.evaluate(() => { try { localStorage.removeItem('katomia.handshake.v1') } catch {} })
+  await page.reload({ waitUntil: 'domcontentloaded' }); await label(page, /^Shake on it$/)
+  await page.click('#tbCta'); await label(page, /^Try again$/, 30000)
+  h = await look()
+  ok(h.seats && h.seats.failed && h.seats.signed === 0 && /nothing moved/.test(h.seats.them) && h.stamps.first === false && w.saved.length === 0, 'a handshake you do not sign: no seat lights, nothing moved, no stamp', h)
+  await shot(page, 'handshake-refused')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
 }
 
 await browser.close(); server.close()

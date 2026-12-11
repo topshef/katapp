@@ -625,6 +625,19 @@
     renderCta(mp, payRaw, q)
     status("", "")
     renderFresh()
+    // HANDSHAKE1 (owner 2026-12-11): a game skin (katomia-handshake.js, only with ?play=handshake) frames this same
+    // trade. It gets a read-only view after every render and can never stop a trade: any error in it is dropped.
+    if(root.tbSkin && typeof root.tbSkin.render === "function"){
+      const names = [...new Set(q.fills.map(f => f.playerName).filter(Boolean))]
+      try {
+        root.tbSkin.render(Object.freeze({
+          phase: S.phase, busy: BUSY.has(S.phase), pay: S.pay, get: S.get, pair: S.pair ? S.pair.slice() : null,
+          paySym: mp.symbol, symbols: { [S.pay]: mp.symbol, [S.get]: mg.symbol },
+          signLeft: S.phase === "sign" && S.signEnd ? Math.max(0, Math.ceil((S.signEnd - Date.now()) / 1000)) : null,
+          otherName: names.join(" + "), receipts: S.receipts.map(r => ({ txid: r.txid }))
+        }))
+      } catch(_){}
+    }
   }
 
   // the account that would trade, and what it holds of the asset being given
@@ -666,6 +679,8 @@
     else if(have != null && payRaw > have){ on = false; text = S.account + " has " + fmtAmount(have, mp.decimals) + " " + mp.symbol + ", which is less than this amount." }
     else if(S.phase === "done") label = "Trade again"
     else if(S.phase === "failed") label = "Try again"
+    // HANDSHAKE1: a game skin may word the button its own way ("Shake on it"); what a press does is unchanged
+    if(root.tbSkin && typeof root.tbSkin.label === "function"){ try { label = root.tbSkin.label(label, S.phase) || label } catch(_){} }
     b.textContent = label
     b.disabled = !on
     // while a step is running the hint is the step; otherwise the last outcome (if any) stays readable

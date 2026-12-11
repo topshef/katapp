@@ -284,8 +284,8 @@ $katomiaInCircle = in_array($katomiaPage, ['board', 'game'], true);
     <div class="app-menu-group" data-menu-group="games">
       <button type="button" class="app-menu-grouphead" aria-expanded="false"><span class="app-menu-groupicon">🎲</span><span class="app-menu-grouplabel">Games</span><span class="app-menu-groupcaret" aria-hidden="true">›</span></button>
       <div class="app-menu-groupbody"><div class="app-menu-groupinner"><div class="app-menu-grouppad">
-        <button type="button" class="app-menu-item" data-menu-game="fun-pair">🎡 The Fun Pair</button>
-        <p class="app-menu-gamenote" data-menu-gamenote="fun-pair" hidden>Not built yet. It's being designed; check back soon.</p>
+        <?php /* HANDSHAKE1 (owner 2026-12-11): game 1 of The Fun Pair is built; its row opens it (the stall's market, testnet) */ ?>
+        <a class="app-menu-item" data-menu-gamelink="handshake" href="<?= $katomiaBase ?>/trade/t-order?play=handshake">🎡 Handshake</a>
         <button type="button" class="app-menu-item" data-menu-game="haggle">🤝 Haggle</button>
         <p class="app-menu-gamenote" data-menu-gamenote="haggle" hidden>Not built yet. It's being designed; check back soon.</p>
         <button type="button" class="app-menu-item" data-menu-game="noon-bell">🔔 The Noon Bell</button>

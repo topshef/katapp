@@ -147,6 +147,37 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .tb-adv-row{ display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--tb-ink); }
   .tb-adv-row input{ font:15px/1.3 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); background:var(--tb-well); border:1px solid var(--tb-line); border-radius:8px; padding:6px 8px; width:9em; min-width:0; }
   .tb-adv-note{ font-size:12.5px; line-height:1.4; margin:0; }
+  /* HANDSHAKE1 (owner 2026-12-11): the Handshake game skin (katomia-handshake.js, only with ?play=handshake).
+     Colours come from the page's own tokens, so light and dark follow the page. */
+  .hs-head{ display:flex; flex-direction:column; gap:4px; margin:0 0 12px; }
+  .hs-kicker{ font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--tb-muted); margin:0; }
+  .hs-title{ font-size:28px; line-height:1.1; margin:0; }
+  .hs-lede{ font-size:14.5px; line-height:1.45; color:var(--tb-muted); margin:0; }
+  body.hs .tb-flip, body.hs .tb-kicker{ display:none; }   /* the pill names the market; the game's heading leads */
+  .hs-seg{ display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--tb-line); border-radius:12px; overflow:hidden; }
+  .hs-seg button{ border:0; background:var(--tb-card); color:var(--tb-ink); font:inherit; font-weight:700; padding:10px; min-height:44px; cursor:pointer; }
+  .hs-seg button[aria-pressed="true"]{ background:var(--tb-accent-soft); color:var(--tb-accent); }
+  .hs-seg button:disabled{ cursor:default; }
+  .hs-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .hs-chips button{ border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); border-radius:999px; padding:4px 12px; font:inherit; font-size:13px; font-weight:600; min-height:34px; cursor:pointer; }
+  .hs-seats{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  .hs-seat{ border:1.5px dashed var(--tb-line); border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .hs-seat-nm{ font-weight:700; overflow-wrap:anywhere; }
+  .hs-lamp{ font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--tb-muted); }
+  .hs-seat.signed{ border-style:solid; border-color:var(--tb-good); background:var(--tb-good-soft); }
+  .hs-seat.signed .hs-lamp{ color:var(--tb-good); }
+  .hs-seat.signed .hs-lamp::before{ content:"✓ "; }
+  .hs-seats.failed .hs-seat{ opacity:.7; }
+  .hs-card{ border:1px solid var(--tb-line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .hs-card-h{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .hs-stamps{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 4px; }
+  .hs-stamp{ display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; font-size:11.5px; line-height:1.25; color:var(--tb-muted); }
+  .hs-stamp i{ width:48px; height:48px; border-radius:50%; border:2px dashed var(--tb-line); display:grid; place-items:center; font-style:normal; font-weight:800; font-size:14px; color:var(--tb-line); }
+  .hs-stamp.on{ color:var(--tb-ink); }
+  .hs-stamp.on i{ border:2.5px solid var(--tb-accent); color:var(--tb-accent); transform:rotate(-8deg); }
+  .hs-stamp.new i{ animation:hs-pop .6s ease-out; }
+  @keyframes hs-pop{ 0%{ transform:scale(.6) rotate(-8deg); } 70%{ transform:scale(1.15) rotate(-8deg); } 100%{ transform:scale(1) rotate(-8deg); } }
+  .hs-card-n, .hs-card-note{ margin:0; font-size:12.5px; color:var(--tb-muted); }
   .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
   @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
 </style>
@@ -307,6 +338,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <?php require_once($_SERVER['DOCUMENT_ROOT'] . "/vendor/walletconnect/kwcScriptTag.php"); ?>
 <script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="<?= kasset('katomia-switcher.js') ?>"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
+<script src="<?= kasset('katomia-handshake.js') ?>"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips
