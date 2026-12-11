@@ -46,7 +46,13 @@
     }
     return best
   }
-  const amt = (raw, m) => m ? (Number(raw) / Math.pow(10, m.decimals)).toLocaleString("en-GB", { maximumFractionDigits: m.decimals }) + " " + m.symbol : String(raw)
+  // HAGGLE4: a price on the grid shows all four of its figures ("0.4640 KUSD", not "0.464"); anything else shows in full
+  let PRICE_GRID = 0
+  const amt = (raw, m) => {
+    if(!m) return String(raw)
+    const g = PRICE_GRID && Number(raw) % PRICE_GRID === 0 ? Math.max(0, m.decimals - Math.round(Math.log10(PRICE_GRID))) : null
+    return (Number(raw) / Math.pow(10, m.decimals)).toLocaleString("en-GB", g != null && m === (V && V.meta[V.pay]) ? { minimumFractionDigits: g, maximumFractionDigits: g } : { maximumFractionDigits: m.decimals }) + " " + m.symbol
+  }
 
   function build(){
     if(built || !$("tradeBox")) return
@@ -135,6 +141,7 @@
   }
   function paintAll(){
     const t = ticket()
+    PRICE_GRID = t ? gridOf(t.priceRaw) : 0
     if(V){   // HAGGLE3: the pair in words (on t-haggle: "selling ℏ. You pay in KUSD, the testnet dollar.")
       const sell = V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
       const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
