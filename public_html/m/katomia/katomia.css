@@ -2500,6 +2500,11 @@ select:focus{
 .trade-cols{
   display:grid;
   grid-template-columns:repeat(auto-fit, minmax(360px, 1fr));
+  /* MOBILE-OVERFLOW1 (owner 2026-12-11): a track never narrower than 360px is wider than a phone
+     whose column is under 360px (a small screen, or Chrome's text size turned up), and the whole
+     book / trades column then ran off the right edge. min(360px, 100%) is the standard form: two
+     columns where there is room, one column as wide as the screen where there is not. */
+  grid-template-columns:repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap:16px;
   align-items:start;
 }
@@ -3595,6 +3600,19 @@ body[data-kchat-mode="panel"] .knav-sheet{ left: calc((100vw - var(--kchat-clear
   #transactionsSection .tx-row > .tx-assets--lines{ display:flex; flex-direction:column; align-items:flex-start; }
   #transactionsSection .tx-assets--lines > .tx-swapline{ display:flex; }
 }
+/* MOBILE-OVERFLOW1 (owner 2026-12-11, screenshot of /game Trades on a phone: "page is bleeding off
+   rhs"): the grid's max-content columns are as wide as the longest line however narrow the card,
+   so on a phone "+KUSD 0.046297" and the time ran past the right edge. The columns now size
+   between their shortest and longest form (auto), so an amount breaks at its space ("+KUSD" over
+   "0.046297") before it overflows. The hero row wraps (rate and time go under the chip), and a
+   long unbroken string (a full rate in nerd mode) may break anywhere rather than widen the card. */
+#transactionsSection .tx-row > .tx-assets--lines{ grid-template-columns:max-content auto max-content auto; }
+#transactionsSection .tx-row,
+#transactionsSection .tx-row > *{ min-width:0; max-width:100%; box-sizing:border-box; }
+#transactionsSection .tx-give,
+#transactionsSection .tx-get,
+#transactionsSection .tx-hero .tx-rate{ min-width:0; overflow-wrap:anywhere; }
+.tx-hero{ flex-wrap:wrap; row-gap:2px; }
 /* RATE-DISPLAY1: nerd mode shows the full figure with the digits past the fifth faded */
 .rate-tail{ opacity:.38; font-weight:400; }
 .tx-give{ color:#b3282d; }
