@@ -939,6 +939,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
     pic: (document.getElementById('hgPic') || {}).getAttribute ? document.getElementById('hgPic').getAttribute('src') : '', picShown: !document.getElementById('hgPic').hidden,
     tag: document.getElementById('hgTagBig').textContent, price: document.getElementById('hgTagPrice').textContent, cta: tbCta.textContent,
     r: (() => { const r = document.getElementById('hgOffer'); return { min: Number(r.min), max: Number(r.max), value: Number(r.value) } })(),
+    endsR: [...document.getElementById('hgEnds').lastElementChild.children].map(e => e.textContent),
     assoc: document.getElementById('hgAssoc').hidden ? '' : document.getElementById('hgAssoc').textContent, lede: document.getElementById('hgLede').textContent }))
   let { page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK + '&serial=3')
   await page.waitForFunction(() => /^Offer /.test(tbCta.textContent) && /#3/.test(document.getElementById('hgTagBig').textContent + (document.querySelector('#hgLots .hg-lot.on') || {}).textContent), null, { timeout: 30000 }).catch(() => {})
@@ -950,6 +951,7 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
     'the lot is the chicken: its picture, its name from its metadata, its price tag in ℏ', { pic: n.pic, tag: n.tag, price: n.price })
   ok(n.r.max === 6_000_000_000 && n.r.min === 3_000_000_000 && n.r.value === 5_400_000_000 && n.cta === 'Offer 54.00 ℏ',
     'an NFT\'s slider reaches 50% under the ask and starts 10% under it', { r: n.r, cta: n.cta })
+  ok(JSON.stringify(n.endsR) === '["60.00 ℏ","their ask"]', 'HAGGLE-UI10: under the slider\'s end, their ask\'s price, and "their ask" on the line below', n.endsR)
   // Enter a price: lower than the slider's bottom, the slider redraws down to it; nothing is sent
   const sent0 = w.ws.filter(m => m.type === 'game_orderCreate').length
   await page.click('#hgType'); await page.fill('#hgTypeIn', '20'); await page.click('#hgTypeSet')

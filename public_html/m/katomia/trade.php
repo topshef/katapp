@@ -231,7 +231,9 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hg-line.you .hg-bub{ background:var(--tb-accent-soft); color:var(--tb-accent); border-color:var(--tb-accent-soft); }
   .hg-pad{ display:flex; flex-direction:column; gap:6px; border-top:1px dashed var(--tb-line); padding-top:10px; }
   #hgOffer{ width:100%; accent-color:var(--tb-accent); }
-  .hg-ends{ display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--tb-muted); }
+  .hg-ends{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:12px; color:var(--tb-muted); }
+  .hg-ends > span:last-child{ display:flex; flex-direction:column; align-items:flex-end; text-align:right; }
+  .hg-ends b{ font-weight:600; }
   .hg-acts{ display:flex; flex-wrap:wrap; gap:6px; }
   .hg-btn{ flex:1 1 auto; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); border-radius:10px; padding:9px 12px; font:inherit; font-weight:700; min-height:42px; cursor:pointer; }
   .hg-btn.ghost{ background:transparent; color:var(--tb-muted); }

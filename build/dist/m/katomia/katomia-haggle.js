@@ -261,7 +261,9 @@
     $("hgPct").textContent = under <= 0.005 ? "Their ask: this settles" : under.toFixed(1) + "% under their ask"
     $("hgShort").hidden = !over
     $("hgShort").textContent = over ? "Not enough " + mp.symbol + ": " + V.account + " has " + haveText() + ". Offer less, or choose another account below." : ""
-    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (their ask)"
+    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); // HAGGLE-UI10 (owner B179: "put the 52 right at the end"): their ask's price sits right under the slider's end,
+    // "their ask" on its own line below it, so the price is not read as the middle of the scale
+    ends[1].textContent = ""; ends[1].appendChild(el("b", null, amt(t.priceRaw, mp))); ends[1].appendChild(el("span", null, "their ask"))
     if(offering && !V.busy && !H.done && !H.final) $("tbCta").textContent = offerLabel()
     // the page's own amount box carries the price you would pay with the main button, so the page's own balance check
     // judges your offer, not their ask. HAGGLE-NFT3 (owner 2026-12-11: "#10 worked. Can't get any more tho, nothing on
