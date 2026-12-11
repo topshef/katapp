@@ -634,7 +634,10 @@
           phase: S.phase, busy: BUSY.has(S.phase), pay: S.pay, get: S.get, pair: S.pair ? S.pair.slice() : null,
           paySym: mp.symbol, symbols: { [S.pay]: mp.symbol, [S.get]: mg.symbol },
           signLeft: S.phase === "sign" && S.signEnd ? Math.max(0, Math.ceil((S.signEnd - Date.now()) / 1000)) : null,
-          otherName: names.join(" + "), receipts: S.receipts.map(r => ({ txid: r.txid }))
+          otherName: names.join(" + "), receipts: S.receipts.map(r => ({ txid: r.txid })),
+          // HAGGLE1: the resting offers, as copies, and each token's decimals and symbol
+          offers: S.offers.map(x => ({ orderId: x.orderId, playerName: x.playerName, accountId: x.accountId, give: { ...x.give }, want: { ...x.want } })),
+          meta: { [S.pay]: { ...mp }, [S.get]: { ...mg } }, account: S.account
         }))
       } catch(_){}
     }
@@ -683,6 +686,8 @@
     if(root.tbSkin && typeof root.tbSkin.label === "function"){ try { label = root.tbSkin.label(label, S.phase) || label } catch(_){} }
     b.textContent = label
     b.disabled = !on
+    // HAGGLE1: and the line under it, where a game's step is not "fill now or not at all"
+    if(root.tbSkin && typeof root.tbSkin.hint === "function"){ try { text = root.tbSkin.hint(text, S.phase) || text } catch(_){} }
     // while a step is running the hint is the step; otherwise the last outcome (if any) stays readable
     hint.textContent = text
     const out = $("tbSaid")
@@ -1085,19 +1090,34 @@
       if(!bookO) return stop("The offers moved and nothing is on offer for that amount now. Nothing was placed.")
       // TRADE-OWNRATE1: with your rate, the same give, wanting at least give × your rate (fill or kill as ever)
       const own = ownRateText()
-      const o = own ? withOwnRate(bookO, own, mp.decimals, mg.decimals) : bookO
+      let o = own ? withOwnRate(bookO, own, mp.decimals, mg.decimals) : bookO
+      // HAGGLE1 (owner 2026-12-11): a game skin may send its own order instead: a priced offer that rests for a few
+      // seconds (GTD) so a stall keeper can take it, or a fill-or-kill at the keeper's ticket. The rest of the trade
+      // (sign once, one transaction or nothing) is unchanged. No skin, or a skin with no plan: exactly as before.
+      let plan = null
+      if(root.tbSkin && typeof root.tbSkin.plan === "function"){
+        try { plan = root.tbSkin.plan({ pay, get, account: acct, bookOrder: o }) || null } catch(_){ plan = null }
+        if(plan && !(Array.isArray(plan.bundle) && plan.bundle.length === 2)) plan = null
+        if(plan){
+          const g = plan.bundle.find(l => l.amount < 0), w = plan.bundle.find(l => l.amount > 0)
+          if(!g || !w || g.accountId !== acct || w.accountId !== acct || g.asset !== pay || w.asset !== get || !Number.isSafeInteger(g.amount) || !Number.isSafeInteger(w.amount)) plan = null
+          else o = { bundle: [g, w], payRaw: -g.amount, wantRaw: w.amount }
+        }
+      }
       if(!o) return stop("At your rate that amount asks for nothing, or too much to send. Nothing was placed.")
       if(!root.WC) return stop("The wallet connector is not available. Nothing was placed.")
       try { await root.WC.ensureNetwork(net); root.WC.setActiveAccount(acct) }
       catch(_){ return stop("Your wallet is not connected as " + acct + " on " + net + ". Nothing was placed.") }
       const clientOrderId = crypto.randomUUID(), issuedAt = Date.now()
       const kp = await root.getOrCreatePlayerKeypair()   // katomia-core.js: this browser's intent key (it cannot be copied out)
-      const payload = sigPayload({ gameId: S.id, network: net, clientOrderId, issuedAt, bundleHash: await sha256Hex(JSON.stringify(o.bundle)), timeInForce: "FOK", minFill: null })
+      const tif = plan && plan.timeInForce === "GTD" ? "GTD" : "FOK"
+      const expiresAt = tif === "GTD" ? Date.now() + Math.max(5000, Math.min(120000, Number(plan.restMs) || 45000)) : null
+      const payload = sigPayload({ gameId: S.id, network: net, clientOrderId, issuedAt, bundleHash: await sha256Hex(JSON.stringify(o.bundle)), timeInForce: tif, minFill: null })
       const intentSignature = await root.signOrder(payload, kp.privateKey, kp.publicKeyJwk)
       // TRADE-FOK1: FOK, the whole amount now at the order's minimum or better, or nothing (the backend's
       // katomiaMarket step 3 cancels an FOK it cannot fill in full; IOC-REST1 cancels one whose transaction
       // fails). minFill null: several makers may share the fill. expiresAt null: an FOK never rests.
-      wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: "FOK", expiresAt: null,
+      wsSend({ type: "game_orderCreate", gameId: S.id, order: { bundle: o.bundle, minFill: null, timeInForce: tif, expiresAt,
         clientOrderId, issuedAt, matchConditions: null, intentSignature, orderType: "simple-ft" } })
       placed = true
       const sentAt = Date.now()
@@ -1108,21 +1128,32 @@
       //    seconds with fresh states and no transaction say the same thing.
       let seen = false
       const handled = new Set()
+      // HAGGLE1: a resting offer is also over when the skin says so (the keeper answered with a new price)
+      // it is handed the offers resting in the socket's latest state (fresher than the page's last read of the book)
+      const stopped = () => { if(!plan || typeof plan.stopWhen !== "function") return false; try { return !!plan.stopWhen({ offers: restingOffers(K.state || {}, Date.now()) }) } catch(_){ return false } }
       const next = () => {
         const txs = myPending(K.state, clientOrderId).filter(tx => !handled.has(tx.txid))
         if(txs.length) return { tx: txs[0] }
         const mine = myOrderIn(K.state, K.me, clientOrderId)
         if(mine) seen = true
         else if(seen) return { gone: true }
-        else if(K.stateAt > sentAt && Date.now() - sentAt > 8000) return { gone: true }
+        else if(tif === "FOK" && K.stateAt > sentAt && Date.now() - sentAt > 8000) return { gone: true }
+        if(tif === "GTD" && Date.now() > expiresAt) return { gone: true }
+        if(mine && stopped()) return { stopped: mine.orderId }
         return null
       }
+      // HAGGLE1: an offer that was not taken is withdrawn, so it never rests on after the page has moved on
+      const withdraw = () => { const mine = myOrderIn(K.state, K.me, clientOrderId); if(mine) wsSend({ type: "game_orderCancel", gameId: S.id, orderId: mine.orderId }) }
       let step
-      try { step = await until(next, 25000) }
+      try { step = await until(next, tif === "GTD" ? Math.max(0, expiresAt - Date.now()) + 8000 : 25000) }
       catch(e){
+        if(tif === "GTD"){ withdraw(); if(e.code !== "refused") return stop((plan && plan.goneText) || "Nobody took your offer. Nothing moved.") }
         if(e.code === "refused") return stop("The circle refused the order: " + e.message + " Nothing moved.")
         return stop("This page lost sight of your order, so it cannot say if it matched. Nothing is signed, so nothing has moved; check the full order book.", "error")
       }
+      // a skin that tells the outcome itself (Haggle's conversation) passes stoppedText "" so no banner repeats it
+      if(step.stopped){ withdraw(); return stop(plan && typeof plan.stoppedText === "string" ? plan.stoppedText : "Your offer was withdrawn. Nothing moved.", "") }
+      if(step.gone && tif === "GTD"){ withdraw(); return stop((plan && plan.goneText) || "Nobody took your offer. Nothing moved.") }
       if(step.gone) return stop(o.ownRate ? "Nothing filled at your rate: the book can't fill all of it at " + o.ownRate + " or better. Nothing moved."
         : "Nothing filled: the offers moved before your order arrived. The numbers above are fresh; nothing moved.")
 

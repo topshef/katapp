@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="kfade.js?v=1796948422"></script>
-<link rel="stylesheet" href="katomia.css?v=1796952068">
+<script src="kfade.js?v=1796729772"></script>
+<link rel="stylesheet" href="katomia.css?v=1796956358">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1796948422">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796948422"><title>Katomia — trade</title>
+<link rel="stylesheet" href="katomia-dark.css?v=1796729772">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1796729772"><title>Katomia — trade</title>
 <style>
   /* every colour is a token, light first, dark under the media query: no rule below names a colour */
   .tb-page{
@@ -143,6 +143,31 @@
   .hs-stamp.new i{ animation:hs-pop .6s ease-out; }
   @keyframes hs-pop{ 0%{ transform:scale(.6) rotate(-8deg); } 70%{ transform:scale(1.15) rotate(-8deg); } 100%{ transform:scale(1) rotate(-8deg); } }
   .hs-card-n, .hs-card-note{ margin:0; font-size:12.5px; color:var(--tb-muted); }
+  /* HAGGLE1 (owner 2026-12-11): the Haggle game skin (katomia-haggle.js, only with ?play=haggle). The lot is fixed and
+     the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
+  body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate{ display:none; }
+  .hg-box{ display:flex; flex-direction:column; gap:10px; }
+  .hg-keeper{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .hg-kname{ font-weight:700; overflow-wrap:anywhere; min-width:0; }
+  .hg-pips{ display:flex; gap:5px; flex:none; }
+  .hg-pips i{ width:12px; height:12px; border-radius:50%; border:2px solid var(--tb-accent); display:block; }
+  .hg-pips i.on{ background:var(--tb-accent); }
+  .hg-tag{ border:1px dashed var(--tb-line); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; background:var(--tb-well); }
+  .hg-tag-h, .hg-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .hg-tag-big{ font:600 20px/1.25 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); overflow-wrap:anywhere; }
+  .hg-log{ display:flex; flex-direction:column; gap:6px; }
+  .hg-line{ display:flex; }
+  .hg-line.you{ justify-content:flex-end; }
+  .hg-bub{ max-width:85%; border-radius:12px; padding:6px 10px; font-size:14px; background:var(--tb-well); color:var(--tb-ink); border:1px solid var(--tb-line); overflow-wrap:anywhere; }
+  .hg-line.you .hg-bub{ background:var(--tb-accent-soft); color:var(--tb-accent); border-color:var(--tb-accent-soft); }
+  .hg-pad{ display:flex; flex-direction:column; gap:6px; border-top:1px dashed var(--tb-line); padding-top:10px; }
+  .hg-out{ font:600 24px/1.25 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); }
+  #hgOffer{ width:100%; accent-color:var(--tb-accent); }
+  .hg-ends{ display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--tb-muted); }
+  .hg-acts{ display:flex; flex-wrap:wrap; gap:6px; }
+  .hg-btn{ flex:1 1 auto; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); border-radius:10px; padding:9px 12px; font:inherit; font-weight:700; min-height:42px; cursor:pointer; }
+  .hg-btn.ghost{ background:transparent; color:var(--tb-muted); }
+  .hg-btn:disabled{ cursor:default; opacity:.5; }
   .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
   @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
 </style>
@@ -351,8 +376,7 @@
       <button type="button" class="app-menu-grouphead" aria-expanded="false"><span class="app-menu-groupicon">🎲</span><span class="app-menu-grouplabel">Games</span><span class="app-menu-groupcaret" aria-hidden="true">›</span></button>
       <div class="app-menu-groupbody"><div class="app-menu-groupinner"><div class="app-menu-grouppad">
                 <a class="app-menu-item" data-menu-gamelink="handshake" href="/trade/t-order?play=handshake">🎡 Handshake</a>
-        <button type="button" class="app-menu-item" data-menu-game="haggle">🤝 Haggle</button>
-        <p class="app-menu-gamenote" data-menu-gamenote="haggle" hidden>Not built yet. It's being designed; check back soon.</p>
+                <a class="app-menu-item" data-menu-gamelink="haggle" href="/trade/t-haggle?play=haggle">🤝 Haggle</a>
         <button type="button" class="app-menu-item" data-menu-game="noon-bell">🔔 The Noon Bell</button>
         <p class="app-menu-gamenote" data-menu-gamenote="noon-bell" hidden>Not built yet. It's being designed; check back soon.</p>
       </div></div></div>
@@ -971,11 +995,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1796948422" defer></script>
+<script src="kfeedbits.js?v=1796836979" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1796948422" defer></script>
-<script src="kchanges-log.js?v=1796948422" defer></script>
-<script src="kchanges.js?v=1796948422" defer></script>
+<script src="katomia-createmodal.js?v=1796729772" defer></script>
+<script src="kchanges-log.js?v=1796729772" defer></script>
+<script src="kchanges.js?v=1796729772" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1484,21 +1508,22 @@ window.katomiaNet = (() => {
 </script>
 
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-core.js?v=1796948422"></script>
-<script src="katomia-helpers.js?v=1796948422"></script>
-<script src="kemoji.js?v=1796948422"></script>
-<script src="katomia-profile.js?v=1796948422"></script>
-<script src="katomia-auth.js?v=1796948422"></script>
-<script src="katomia-kdiag-lite.js?v=1796951460"></script>   <!-- WC-STACK1 A: the wallet bundle's events reach /diag here too (KIX #5288) -->
+<script src="katomia-core.js?v=1796729772"></script>
+<script src="katomia-helpers.js?v=1796729772"></script>
+<script src="kemoji.js?v=1796729772"></script>
+<script src="katomia-profile.js?v=1796729772"></script>
+<script src="katomia-auth.js?v=1796729772"></script>
+<script src="katomia-kdiag-lite.js?v=1796956358"></script>   <!-- WC-STACK1 A: the wallet bundle's events reach /diag here too (KIX #5288) -->
 <!-- WalletConnect (window.WC), as circles.php loads it: needed before katomia-trade.js runs -->
 <script type="text/javascript" data-mode="headless" src="/vendor/walletconnect/snapshots/925d5d2/kwc.iife.js" data-config="/vendor/walletconnect/config.json"></script>
 <!-- WC-ANDROIDLINK3 (2026-11-07): on Android, sends each request's "bring the wallet forward" link
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
 <script src="/assets/js/kwc-deeplink.js"></script>
 
-<script src="katomia-trade.js?v=1796949606"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
-<script src="katomia-switcher.js?v=1796948422"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
-<script src="katomia-handshake.js?v=1796949606"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
+<script src="katomia-trade.js?v=1796958080"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
+<script src="katomia-switcher.js?v=1796901866"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
+<script src="katomia-handshake.js?v=1796948309"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
+<script src="katomia-haggle.js?v=1796958080"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips
@@ -1510,6 +1535,6 @@ window.katomiaNet = (() => {
         data-screenshot="0"
         data-kinds="default"
         data-fullscreen="phone"></script>
-<script src="kfeedbits.js?v=1796948422"></script>
+<script src="kfeedbits.js?v=1796836979"></script>
 </body>
 </html>

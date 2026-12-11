@@ -1,0 +1,204 @@
+/* katomia-haggle.js — HAGGLE1 (owner 2026-12-11: "Go ahead with Haggle next"; DECIDE "Own market, Firm keeper";
+ * KIX klab-2 #7648). Haggle, game 2 of The Fun Pair (design https://claude.ai/artifact/7Vga7jAvQ8qGNtGCGZbLuq).
+ *
+ * WHAT IT IS
+ *   A game skin on the simple trade page, switched on by ?play=haggle, for the market t-haggle where the house stall
+ *   is the only keeper (hbarlive_hts kbot/haggle/keeper.js). The keeper has a price tag for a lot (20 ℏ) and a rule
+ *   it keeps private: a floor, how far it gives each time, and three offers. You:
+ *     · Offer this: your price for the lot rests for a few seconds as a real offer (GTD). The keeper either takes
+ *       it (then you sign once and both sides move in one transaction), or answers with a new ticket: a lower price,
+ *       or the same price again, which means no.
+ *     · Take it: fill or kill at the keeper's ticket, exactly as Trade now.
+ *     · Meet halfway: an offer at the middle of your last offer and its ticket.
+ *     · Walk away: start again.
+ *   The conversation is read off the book itself: what the keeper's ticket did after your offer. Nothing is
+ *   guessed or played back from a script, and nothing moves unless both of you sign.
+ *
+ * HOW IT HOOKS IN
+ *   Like katomia-handshake.js: window.tbSkin.label / render, plus plan(), which katomia-trade.js asks for the
+ *   order to send. This file never touches the trade's state; it types into the page's own amount box (so the
+ *   page's own checks of balance and book still apply) and presses the page's own button.
+ */
+(function(root){
+  "use strict"
+  let on = false
+  try { on = new URLSearchParams(location.search).get("play") === "haggle" } catch(_){}
+  if(!on) return
+
+  const HBAR = "HBAR"
+  const OFFERS = 3            // the keeper hears three offers (its rule says the same; the page only mirrors it)
+  const REST_MS = 30000       // an offer rests this long at most; the keeper answers in seconds
+  const $ = id => document.getElementById(id)
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e }
+
+  let built = false, V = null, mode = null, H = fresh()
+  function fresh(){ return { offers: 0, last: null, pending: null, log: [], final: false, done: false, lastPhase: "idle" } }
+
+  // the keeper's ticket: the cheapest offer that gives what you get for what you pay (in t-haggle, the keeper's)
+  function ticketIn(offers, pay, get){
+    let best = null
+    for(const o of offers || []){
+      if(o.give.asset !== get || o.want.asset !== pay) continue
+      const unit = o.want.orig / o.give.orig
+      if(!best || unit < best.unit) best = { orderId: o.orderId, name: o.playerName || "The keeper", accountId: o.accountId, lotRaw: o.give.raw, priceRaw: o.want.raw, unit }
+    }
+    return best
+  }
+  const amt = (raw, m) => m ? (Number(raw) / Math.pow(10, m.decimals)).toLocaleString("en-GB", { maximumFractionDigits: m.decimals }) + " " + m.symbol : String(raw)
+
+  function build(){
+    if(built || !$("tradeBox")) return
+    built = true
+    document.body.classList.add("hg")
+    const head = el("div", "hs-head")
+    head.appendChild(el("p", "hs-kicker", "🎡 The Fun Pair · game 2 · play money on testnet"))
+    head.appendChild(el("h2", "hs-title", "Haggle"))
+    head.appendChild(el("p", "hs-lede", "The house stall has a price tag and a rule it keeps to itself. Make up to three offers and see how far the rule bends. If it takes yours, you both sign and both sides move in one transaction."))
+    $("tradeBox").parentNode.insertBefore(head, $("tradeBox"))
+
+    const box = el("div", "hg-box"); box.id = "hgBox"
+    const keeper = el("div", "hg-keeper")
+    const kn = el("b", "hg-kname"); kn.id = "hgKeeper"; keeper.appendChild(kn)
+    const pips = el("span", "hg-pips"); pips.id = "hgPips"; pips.setAttribute("role", "img"); keeper.appendChild(pips)
+    box.appendChild(keeper)
+    const tag = el("div", "hg-tag"); tag.id = "hgTag"
+    tag.appendChild(el("span", "hg-tag-h", "Price tag"))
+    const tb = el("span", "hg-tag-big"); tb.id = "hgTagBig"; tag.appendChild(tb)
+    box.appendChild(tag)
+    const log = el("div", "hg-log"); log.id = "hgLog"; log.setAttribute("aria-live", "polite"); box.appendChild(log)
+    const pad = el("div", "hg-pad"); pad.id = "hgPad"
+    const lab = el("label", "hg-lab"); lab.htmlFor = "hgOffer"; lab.id = "hgOfferLab"; pad.appendChild(lab)
+    const out = el("output", "hg-out"); out.id = "hgOut"; pad.appendChild(out)
+    const range = el("input"); range.type = "range"; range.id = "hgOffer"; range.step = "1"
+    range.addEventListener("input", paintPad); pad.appendChild(range)
+    const ends = el("div", "hg-ends"); ends.appendChild(el("span", null, "")); ends.appendChild(el("span", null, "")); ends.id = "hgEnds"; pad.appendChild(ends)
+    const acts = el("div", "hg-acts")
+    const half = el("button", "hg-btn", "Meet halfway"); half.type = "button"; half.id = "hgHalf"; half.hidden = true
+    half.addEventListener("click", () => { if(!V || !ticket()) return; range.value = String(halfway()); paintPad(); go("offer") })
+    const take = el("button", "hg-btn", "Take it"); take.type = "button"; take.id = "hgTake"
+    take.addEventListener("click", () => go("take"))
+    const walk = el("button", "hg-btn ghost", "Walk away"); walk.type = "button"; walk.id = "hgWalk"
+    walk.addEventListener("click", () => { if(V && V.busy) return; H = fresh(); paintAll() })
+    acts.appendChild(half); acts.appendChild(take); acts.appendChild(walk); pad.appendChild(acts)
+    box.appendChild(pad)
+    const form = $("tbForm").firstElementChild
+    form.insertBefore(box, form.firstChild)
+  }
+
+  function ticket(){ return V ? ticketIn(V.offers, V.pay, V.get) : null }
+  function halfway(){ const t = ticket(); return t && H.last != null ? Math.round((H.last + t.priceRaw) / 2) : 0 }
+  function say(who, text){ H.log.push({ who, text }); if(H.log.length > 12) H.log.shift(); paintLog() }
+
+  function paintLog(){
+    const log = $("hgLog"); if(!log) return
+    log.textContent = ""
+    for(const l of H.log){ const d = el("div", "hg-line " + l.who); d.appendChild(el("span", "hg-bub", l.text)); log.appendChild(d) }
+  }
+  function paintPad(){
+    const t = ticket(), r = $("hgOffer"); if(!t || !r || !V) return
+    const mp = V.meta[V.pay], mg = V.meta[V.get]
+    const lo = Math.floor(t.priceRaw * 0.985)
+    r.min = String(lo); r.max = String(t.priceRaw)
+    if(!r.dataset.set || Number(r.value) > t.priceRaw || Number(r.value) < lo){ r.value = String(Math.round(t.priceRaw * 0.995)); r.dataset.set = "1" }
+    $("hgOfferLab").textContent = "Your offer for " + amt(t.lotRaw, mg)
+    $("hgOut").textContent = amt(Number(r.value), mp)
+    const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " the tag"
+    // the page's own amount box carries the ticket's price, so its own book and balance checks apply
+    const input = $("tbPayAmt"), want = String(Number(t.priceRaw) / Math.pow(10, mp.decimals))
+    if(input.value !== want && !V.busy){ input.value = want; input.dispatchEvent(new Event("input", { bubbles: true })) }
+  }
+  function paintAll(){
+    const t = ticket()
+    $("hgKeeper").textContent = t ? t.name : "The keeper"
+    const pips = $("hgPips"); pips.textContent = ""
+    for(let i = 0; i < OFFERS; i++) pips.appendChild(el("i", i < OFFERS - H.offers ? "on" : ""))
+    pips.setAttribute("aria-label", "Offers left: " + Math.max(0, OFFERS - H.offers) + " of " + OFFERS)
+    $("hgTagBig").textContent = t && V ? amt(t.lotRaw, V.meta[V.get]) + " for " + amt(t.priceRaw, V.meta[V.pay]) : "No ticket up right now"
+    const busy = !!(V && V.busy)
+    $("hgTake").textContent = t && V ? "Take it at " + amt(t.priceRaw, V.meta[V.pay]) : "Take it"
+    $("hgTake").disabled = busy || !t || !V.account
+    $("hgWalk").disabled = busy
+    $("hgOffer").disabled = busy || H.final || !t
+    const canHalf = !busy && !H.final && t && H.last != null && H.last < t.priceRaw && H.offers > 0 && H.offers < OFFERS
+    $("hgHalf").hidden = !canHalf
+    if(canHalf) $("hgHalf").textContent = "Meet halfway at " + amt(halfway(), V.meta[V.pay])
+    paintPad(); paintLog()
+  }
+
+  // press the page's own button; plan() below tells the page what to send
+  function go(m){
+    if(!V || V.busy) return
+    if(m === "offer" && (H.final || H.offers >= OFFERS)) return
+    mode = m
+    $("tbCta").click()
+  }
+
+  // what an attempt came to, read off the book: the keeper's ticket after your offer
+  function settle(v){
+    const was = H.pending; H.pending = null
+    if(!was) return
+    if(v.phase === "done"){ H.done = true; say("them", "Inside the rule. Done."); return }
+    if(was.mode === "take") return
+    const now = H.seen || ticketIn(v.offers, v.pay, v.get)
+    H.seen = null
+    const mp = v.meta[v.pay]
+    if(now && now.orderId !== was.ticketId && now.priceRaw < was.priceRaw){
+      say("them", (H.offers >= OFFERS ? "Last word: " : "The rule allows ") + amt(now.priceRaw, mp) + ".")
+    } else if(now && now.orderId !== was.ticketId){
+      say("them", H.offers >= OFFERS ? amt(now.priceRaw, mp) + ". The rule stops here." : "That is outside my rule. Still " + amt(now.priceRaw, mp) + ".")
+    } else say("them", "No answer. Your offer lapsed; nothing moved.")
+    if(H.offers >= OFFERS) H.final = true
+  }
+
+  root.tbSkin = {
+    label(label, phase){
+      if(label === "Trade now") return H.final ? "Final price: take it or walk away" : "Offer this"
+      if(label === "Trade again" || label === "Try again") return H.final || H.done ? "Haggle again" : "Offer again"
+      if(label === "Placing your order…") return mode === "take" ? "Taking it…" : "Your offer is on the counter…"
+      if(label === "Check your wallet") return "Deal! Check your wallet"
+      return label
+    },
+    hint(text, phase){
+      if(/^Fills now or not at all/.test(text)) return "Your offer rests for a few seconds. If the keeper takes it, your wallet asks you to sign once; if not, nothing moves."
+      if(phase === "order") return H.pending && H.pending.mode === "offer" ? "Waiting for the keeper's answer." : text
+      return text
+    },
+    plan({ pay, get, account }){
+      const t = ticket(), m = mode || "offer"; mode = null
+      if(!t || !V) return null
+      if(m === "take"){
+        H.pending = { mode: "take", ticketId: t.orderId, priceRaw: t.priceRaw }
+        say("you", "I'll take it at " + amt(t.priceRaw, V.meta[pay]) + ".")
+        return { bundle: [{ accountId: account, asset: pay, amount: -t.priceRaw }, { accountId: account, asset: get, amount: t.lotRaw }] }
+      }
+      if(H.final || H.offers >= OFFERS) return null
+      const offer = Math.max(1, Math.min(t.priceRaw, Number($("hgOffer").value) || 0))
+      H.offers += 1; H.last = offer
+      H.pending = { mode: "offer", ticketId: t.orderId, priceRaw: t.priceRaw }
+      say("you", amt(t.lotRaw, V.meta[get]) + " for " + amt(offer, V.meta[pay]) + "?")
+      const ticketId = t.orderId
+      return {
+        bundle: [{ accountId: account, asset: pay, amount: -offer }, { accountId: account, asset: get, amount: t.lotRaw }],
+        timeInForce: "GTD", restMs: REST_MS,
+        // the keeper answered: its ticket is a new one (a lower price, or the same price again: no)
+        // (read off the socket's latest state, which is fresher than the page's last read of the book: kept for settle())
+        stopWhen: ({ offers }) => { const now = ticketIn(offers, pay, get); if(now && now.orderId !== ticketId){ H.seen = now; return true } return false },
+        stoppedText: "",   // the conversation says it ("The rule allows …"); no banner repeats it
+        goneText: "The keeper did not take your offer. Nothing moved."
+      }
+    },
+    render(v){
+      build()
+      if(!built) return
+      V = v
+      // Haggle buys the base asset (ℏ when it is in the pair): set the page's way round once
+      const base = v.pay === HBAR || v.get === HBAR ? HBAR : v.pair && v.pair[0]
+      if(v.get !== base && !v.busy && !H.flipped){ H.flipped = true; $("tbFlip").click(); return }
+      if(v.phase !== H.lastPhase){
+        if((v.phase === "done" || v.phase === "failed") && H.lastPhase !== "idle") settle(v)
+        H.lastPhase = v.phase
+      }
+      paintAll()
+    }
+  }
+})(typeof window !== "undefined" ? window : globalThis)

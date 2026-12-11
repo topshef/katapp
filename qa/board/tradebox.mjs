@@ -70,6 +70,8 @@ function world(scenario) {
       w.ws.push(m)
       if (m.type === 'game_join') return w.push()
       if (m.type === 'game_addAccount') { w.seated = true; return w.push() }
+      // HAGGLE1: the page withdraws its own resting offer once the keeper has answered
+      if (m.type === 'game_orderCancel') { delete w.myOrders[m.orderId]; return w.push() }
       if (m.type !== 'game_orderCreate') return
       const o = m.order
       // 1. the signature, verified the way katomiaOrderSig.js does: rebuild the payload from the
@@ -84,6 +86,38 @@ function world(scenario) {
       w.checks.push(['the order is signed by the intent key in format 049f1b69 and the signature verifies', sigOk && o.intentSignature.spec === '049f1b69' && o.intentSignature.alg === 'Ed25519'])
       // 2. the shape: two lines, one account, give then want, whole numbers, fill now or drop, no minimum
       const [give, want] = o.bundle
+      // HAGGLE1: an offer rests (GTD) for the keeper; the stand-in keeper takes it, or answers with a new ticket
+      if (o.timeInForce === 'GTD' && scenario.startsWith('haggle')) {
+        w.offer = o
+        w.myOrders = { 900: { ...o, createdAt: Date.now() } }
+        w.push()
+        const ticket = Object.entries(w.game.players).flatMap(([pid, p]) => Object.entries(p.orders).map(([id, mo]) => ({ id, pid, mo })))
+          .map(x => ({ ...x, g: x.mo.bundle.find(l => l.amount < 0), wnt: x.mo.bundle.find(l => l.amount > 0) }))
+          .filter(x => x.g.asset === want.asset && x.wnt.asset === give.asset)
+          .sort((a, b) => a.wnt.amount / -a.g.amount - b.wnt.amount / -b.g.amount)[0]
+        w.ticket = ticket
+        if (scenario === 'haggle-counter') {   // a new ticket a little lower: the keeper's counter
+          setTimeout(() => {
+            const p = w.game.players[ticket.pid]
+            delete p.orders[ticket.id]
+            w.newPrice = Math.round(ticket.wnt.amount * 0.997)
+            p.orders['777001'] = { ...ticket.mo, bundle: [ticket.g, { ...ticket.wnt, amount: w.newPrice }], issuedAt: Date.now(), expiresAt: Date.now() + 3600e3 }
+            w.push()
+          }, 400)
+          return
+        }
+        // 'haggle-offer': the keeper takes the offer as it stands, at your price, for the whole lot
+        const secs = Math.floor(Date.now() / 1000)
+        w.paid = -give.amount; w.got = want.amount; w.maker = ticket.g.accountId
+        w.tx = { txid: `${ME}@${secs}.000000001`, pch: 'c0ffee'.repeat(10) + 'c0ff', createdAt: Date.now(), validDurationSeconds: 60, lifecycle: { status: 'pending', isFinalStatus: false },
+          pchbasis: { network: 'testnet', type: 'TransferTransaction', transfers: { hbarTransfers: [], nftTransfers: [], tokenTransfers: [
+            { accountId: ME, tokenId: give.asset, amount: give.amount }, { accountId: w.maker, tokenId: give.asset, amount: -give.amount },
+            { accountId: w.maker, tokenId: want.asset, amount: -want.amount }, { accountId: ME, tokenId: want.asset, amount: want.amount }] } },
+          source: { fills: [{ fillId: 1, orderId: '900', takerOrderId: '777002', numerator: 1, denominator: 1, takerNumerator: 1, takerDenominator: 1 }],
+            orders: { 900: w.myOrders[900] }, offers: [], context: { gameId: ID, network: 'testnet' } } }
+        setTimeout(() => { w.pending = [w.tx]; w.push() }, 400)
+        return
+      }
       w.checks.push(['the order is a two-line swap for the connected account, fill or kill (FOK, TRADE-FOK1), with no minimum',
         o.bundle.length === 2 && give.accountId === ME && want.accountId === ME && give.amount < 0 && want.amount > 0 && Number.isInteger(give.amount) && Number.isInteger(want.amount)
         && JSON.stringify(Object.keys(give)) === '["accountId","asset","amount"]' && o.timeInForce === 'FOK' && o.minFill === null && o.expiresAt === null && o.matchConditions === null, o])
@@ -637,13 +671,14 @@ console.log('13. the trade page wears the circle header: the switcher pill, no w
   // GAMES-MENU1 (owner 2026-12-10): the three drafted games sit in the ☰ under 🎲 Games; one not built yet says so
   await page.click('#appMenuBtn')
   await page.click('[data-menu-group="games"] > .app-menu-grouphead')
-  await page.click('[data-menu-game="haggle"]')
+  await page.click('[data-menu-game="noon-bell"]')
   const games = await page.evaluate(() => ({ rows: [...document.querySelectorAll('[data-menu-game]')].map(b => b.textContent.trim()),
     built: [...document.querySelectorAll('[data-menu-gamelink]')].map(a => [a.textContent.trim(), a.getAttribute('href')]),
-    note: (document.querySelector('[data-menu-gamenote="haggle"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
+    note: (document.querySelector('[data-menu-gamenote="noon-bell"]:not([hidden])') || {}).textContent || '', menuOpen: !document.getElementById('appMenu').classList.contains('hidden') }))
   // HANDSHAKE1 (owner 2026-12-11): Handshake is built, so its row is a link to it; the other two stay placeholders
-  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"]]' && JSON.stringify(games.rows) === '["🤝 Haggle","🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
-    'the ☰ has 🎲 Games: 🎡 Handshake opens the game; the two not built yet say so under their rows, and the menu stays open', games)
+  // HAGGLE1: Haggle is built too; The Noon Bell is the one placeholder left
+  ok(JSON.stringify(games.built) === '[["🎡 Handshake","/trade/t-order?play=handshake"],["🤝 Haggle","/trade/t-haggle?play=haggle"]]' && JSON.stringify(games.rows) === '["🔔 The Noon Bell"]' && /Not built yet/.test(games.note) && games.menuOpen,
+    'the ☰ has 🎲 Games: 🎡 Handshake and 🤝 Haggle open their games; The Noon Bell, not built yet, says so under its row, and the menu stays open', games)
   await shot(page, 'games-menu')
   await page.click('#appMenuBtn')
   await page.click('#boardAudience')
@@ -759,6 +794,53 @@ console.log('14. Handshake, game 1 of The Fun Pair: the same trade, framed as a 
   h = await look()
   ok(h.seats && h.seats.failed && h.seats.signed === 0 && /nothing moved/.test(h.seats.them) && h.stamps.first === false && w.saved.length === 0, 'a handshake you do not sign: no seat lights, nothing moved, no stamp', h)
   await shot(page, 'handshake-refused')
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+}
+
+console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off the book (HAGGLE1)')
+{
+  const hg = page => page.evaluate(() => ({
+    title: (document.querySelector('.hs-title') || {}).textContent, tag: (document.getElementById('hgTagBig') || {}).textContent,
+    keeper: (document.getElementById('hgKeeper') || {}).textContent, pips: document.querySelectorAll('#hgPips i.on').length,
+    log: [...document.querySelectorAll('#hgLog .hg-line')].map(l => (l.classList.contains('you') ? 'you: ' : 'them: ') + l.textContent),
+    cta: tbCta.textContent, take: (document.getElementById('hgTake') || {}).textContent, legs: [...document.querySelectorAll('.tb-leg')].filter(e => e.offsetParent).length,
+    offer: (document.getElementById('hgOffer') || {}).value, said: tbSaid.hidden ? '' : tbSaid.textContent }))
+  // an offer the keeper takes: it rests (GTD) and becomes one transaction you sign
+  let { page, ctx, errs, w } = await open('haggle-offer', { connected: true }, '?play=haggle')
+  await label(page, /^Offer this$/)
+  let h = await hg(page)
+  ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+ for \S+ \S+$/.test(h.tag) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, the keeper\'s price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
+  await page.click('#tbCta'); await label(page, /^Haggle again$|^Offer again$/, 30000)
+  h = await hg(page)
+  const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]
+  ok(w.offer && w.offer.timeInForce === 'GTD' && w.offer.expiresAt > Date.now() - 60000 && w.offer.expiresAt - w.offer.issuedAt >= 5000 && w.offer.expiresAt - w.offer.issuedAt <= 120000
+    && give.accountId === ME && want.accountId === ME && want.amount === -w.ticket.g.amount && -give.amount < w.ticket.wnt.amount && -give.amount === Number(h.offer),
+    'the offer sent rests for a few seconds (GTD), for the whole lot on the tag, at the price on the slider (below the tag)', w.offer)
+  ok(w.saved.length === 1 && h.log.some(l => /^them: Inside the rule\. Done\.$/.test(l)) && /✓ Settled/.test(await page.evaluate(() => tbRcHead.textContent)), 'the keeper took it: you signed once, it settled, and the keeper says so', h)
+  ok(errs.length === 0, 'no page errors', errs)
+  await shot(page, 'haggle-deal')
+  await ctx.close()
+
+  // an offer the keeper answers with a new ticket: the page withdraws its offer and shows the new price
+  ;({ page, ctx, errs, w } = await open('haggle-counter', { connected: true }, '?play=haggle'))
+  await label(page, /^Offer this$/)
+  await page.click('#tbCta'); await label(page, /^Offer again$/, 30000)
+  h = await hg(page)
+  const cancel = w.ws.find(m => m.type === 'game_orderCancel')
+  ok(cancel && cancel.orderId === '900' && Object.keys(w.myOrders).length === 0, 'once the keeper answers, the page withdraws its own offer (and only that)', cancel)
+  ok(h.log.some(l => /^them: The rule allows \S+ \S+\.$/.test(l)) && h.pips === 2 && w.saved.length === 0, 'the keeper\'s new ticket shows as its answer; one offer used; nothing signed, nothing moved', h)
+  await page.waitForFunction(() => /777001|for/.test(document.getElementById('hgTagBig').textContent), null, { timeout: 8000 }).catch(() => {})
+  ok(errs.length === 0, 'no page errors', errs)
+  await shot(page, 'haggle-counter')
+  await ctx.close()
+
+  // taking the ticket is a fill or kill at the tag, as Trade now
+  ;({ page, ctx, errs, w } = await open('fill', { connected: true }, '?play=haggle'))
+  await label(page, /^Offer this$/)
+  await page.click('#hgTake'); await label(page, /^Haggle again$|^Offer again$/, 30000)
+  h = await hg(page)
+  ok(w.order && w.order.timeInForce === 'FOK' && w.saved.length === 1 && h.log.some(l => /^you: I'll take it at /.test(l)) && h.log.some(l => /Done\.$/.test(l)), 'Take it: a fill-or-kill at the tag, signed once, settled', { tif: w.order && w.order.timeInForce, log: h.log })
   ok(errs.length === 0, 'no page errors', errs)
   await ctx.close()
 }

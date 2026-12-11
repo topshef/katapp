@@ -178,6 +178,31 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
   .hs-stamp.new i{ animation:hs-pop .6s ease-out; }
   @keyframes hs-pop{ 0%{ transform:scale(.6) rotate(-8deg); } 70%{ transform:scale(1.15) rotate(-8deg); } 100%{ transform:scale(1) rotate(-8deg); } }
   .hs-card-n, .hs-card-note{ margin:0; font-size:12.5px; color:var(--tb-muted); }
+  /* HAGGLE1 (owner 2026-12-11): the Haggle game skin (katomia-haggle.js, only with ?play=haggle). The lot is fixed and
+     the skin carries the offer, so the give/get boxes, ⇅, Advanced and the rate line step aside. Page tokens only. */
+  body.hg .tb-kicker, body.hg .tb-flip, body.hg .tb-leg, body.hg .tb-adv, body.hg .tb-rate{ display:none; }
+  .hg-box{ display:flex; flex-direction:column; gap:10px; }
+  .hg-keeper{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .hg-kname{ font-weight:700; overflow-wrap:anywhere; min-width:0; }
+  .hg-pips{ display:flex; gap:5px; flex:none; }
+  .hg-pips i{ width:12px; height:12px; border-radius:50%; border:2px solid var(--tb-accent); display:block; }
+  .hg-pips i.on{ background:var(--tb-accent); }
+  .hg-tag{ border:1px dashed var(--tb-line); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; background:var(--tb-well); }
+  .hg-tag-h, .hg-lab{ font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--tb-muted); }
+  .hg-tag-big{ font:600 20px/1.25 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); overflow-wrap:anywhere; }
+  .hg-log{ display:flex; flex-direction:column; gap:6px; }
+  .hg-line{ display:flex; }
+  .hg-line.you{ justify-content:flex-end; }
+  .hg-bub{ max-width:85%; border-radius:12px; padding:6px 10px; font-size:14px; background:var(--tb-well); color:var(--tb-ink); border:1px solid var(--tb-line); overflow-wrap:anywhere; }
+  .hg-line.you .hg-bub{ background:var(--tb-accent-soft); color:var(--tb-accent); border-color:var(--tb-accent-soft); }
+  .hg-pad{ display:flex; flex-direction:column; gap:6px; border-top:1px dashed var(--tb-line); padding-top:10px; }
+  .hg-out{ font:600 24px/1.25 ui-monospace,Menlo,Consolas,monospace; color:var(--tb-ink); }
+  #hgOffer{ width:100%; accent-color:var(--tb-accent); }
+  .hg-ends{ display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--tb-muted); }
+  .hg-acts{ display:flex; flex-wrap:wrap; gap:6px; }
+  .hg-btn{ flex:1 1 auto; border:1px solid var(--tb-line); background:var(--tb-card); color:var(--tb-ink); border-radius:10px; padding:9px 12px; font:inherit; font-weight:700; min-height:42px; cursor:pointer; }
+  .hg-btn.ghost{ background:transparent; color:var(--tb-muted); }
+  .hg-btn:disabled{ cursor:default; opacity:.5; }
   .tb-wrap [hidden]{ display:none !important; }   /* scoped: the shared header and profile modal keep their own rules */
   @media (prefers-reduced-motion: reduce){ .tb-page *{ transition:none !important; animation:none !important; } }
 </style>
@@ -340,6 +365,7 @@ $brand = $siteConfig['landing']['title'] ?? 'Katomia';
 <script src="<?= kasset('katomia-trade.js') ?>"></script>   <!-- TRADE-BOX1: looks over HTTP; the socket opens only at "Trade now" -->
 <script src="<?= kasset('katomia-switcher.js') ?>"></script>   <!-- TRADE-NAV1: the pill drops down your tables, as inside a circle -->
 <script src="<?= kasset('katomia-handshake.js') ?>"></script>   <!-- HANDSHAKE1: the game skin; does nothing without ?play=handshake -->
+<script src="<?= kasset('katomia-haggle.js') ?>"></script>   <!-- HAGGLE1: the game skin; does nothing without ?play=haggle -->
 <!-- FEEDBACK-HARMONY1 (owner 2026-12-09): the feedback box set as the newer sites set it (KARDS, kpayuk
      cards-static/src/fb/kards-feedback.js, the widget's FEEDBACK-NORM1 switches): basic (text only, so no
      Advanced/session, no screenshot, no diagnostics; page context still rides along), the four chips

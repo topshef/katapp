@@ -215,8 +215,12 @@ for (const verb of ['game_join', 'game_addAccount', 'game_orderCreate'])
   eq(count(new RegExp('"' + verb + '"', 'g')), 1, `${verb} is sent from one place`)
 eq((code.match(/method: "POST"/g) || []).length, 2, 'two POSTs only: the read-only balance preview and handing in the signature')
 ok(/\/assets", \{ method: "POST"/.test(code) && /action=txSave", \{ method: "POST"/.test(code), 'and they are those two')
-for (const word of ['game_orderCancel', 'game_orderFill', 'game_removeAccount', 'wantDelta', 'executeDeal', 'authenticate('])
+for (const word of ['game_orderFill', 'game_removeAccount', 'wantDelta', 'executeDeal', 'authenticate('])
   ok(!code.includes(word), `the script never says ${word}`)
+// HAGGLE1 (owner 2026-12-11): one cancel, and only of this page's own resting offer (found by its clientOrderId)
+eq(count(/"game_orderCancel"/g), 1, 'game_orderCancel is sent from one place')
+ok(/const withdraw = \(\) => \{ const mine = myOrderIn\(K\.state, K\.me, clientOrderId\); if\(mine\) wsSend\(\{ type: "game_orderCancel", gameId: S\.id, orderId: mine\.orderId \}\) \}/.test(code),
+  'and it withdraws only this page\'s own offer, by the clientOrderId it just sent')
 const page = fs.readFileSync(path.join(root, 'public_html/m/katomia/trade.php'), 'utf8')
 ok(/id="tbCta" type="button" disabled/.test(page), 'the button starts switched off until the script knows what it would do')
 ok(/<span class="tb-limit" id="tbLimit" hidden><\/span>/.test(page) && page.indexOf('id="tbLimit"') > page.indexOf('You get, at least') && page.indexOf('id="tbLimit"') < page.indexOf('class="tb-rate"'), 'the limit line sits inside the "You get, at least" box and starts hidden')
@@ -322,7 +326,9 @@ console.log('KEA-ORDERS1: which published order deal the other side signs under'
 }
 
 // TRADE-FOK1 (owner 2026-12-09): the order Trade now sends is FOK, in what is signed and in what is sent
-ok((code.match(/timeInForce: "FOK"/g) || []).length === 2 && !/timeInForce: "IOC"/.test(code), 'Trade now sends FOK (fill or kill), signed and sent, never IOC')
+// HAGGLE1: a game skin may ask for a resting offer (GTD); anything else is FOK, and the same tif is signed and sent
+ok(/const tif = plan && plan\.timeInForce === "GTD" \? "GTD" : "FOK"/.test(code) && (code.match(/timeInForce: tif/g) || []).length === 2 && !/"IOC"/.test(code),
+  'Trade now sends FOK (fill or kill), signed and sent, never IOC; only a game\'s offer may rest (GTD)')
 
 // TRADE-OWNRATE1 (owner 2026-12-10, B174 9:42; KIX klab-2 #7540): your own worst rate
 {
