@@ -55,7 +55,7 @@
   const BUSY_LABELS = new Set(["Taking a seat…", "Placing your order…", "Check your wallet", "Signed. Settling…"])
   const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e }
 
-  let built = false, V = null, mode = null, H = fresh()
+  let built = false, recalled = false, V = null, mode = null, H = fresh()
   function fresh(){ return { offers: 0, last: null, pending: null, log: [], final: false, done: false, lastPhase: "idle", lo: null } }
 
   // the keeper's ticket: the cheapest offer that gives what you get for what you pay (in t-haggle, the keeper's)
@@ -192,13 +192,23 @@
       if(!V || V.busy || !(H.done || H.final)) return
       if(!V.account) return                  // "Connect wallet" stays the page's own
       e.stopImmediatePropagation(); e.preventDefault()
+      if(H.final && !H.done && spentOf(V.get)) return   // HAGGLE-NFT8: the keeper still counts your offers on this one
       restart()
     }, true)
   }
-  // a fresh haggle: a new conversation, three offers, the slider back near the tag; nothing is sent
+  // HAGGLE-NFT8 (owner 2026-12-11, #2: three offers above its floor all "Still 120.0 ℏ"): the keeper remembers your offers
+  // on a lot (the chicken keeper locks you out for 10 minutes once they are used; the currency keeper holds its last word
+  // for 5). The page remembers them as long, per lot, so "start again" never shows offers the keeper will not hear.
+  const MEMORY_MS = (NFT ? 10 : 5) * 60_000, SPENT_KEY = "katomia.haggle.spent.v1"
+  function spentAll(){ try { return JSON.parse(localStorage.getItem(SPENT_KEY) || "{}") || {} } catch(_){ return {} } }
+  function spentOf(asset){ const s = spentAll()[asset]; return s && Date.now() - Number(s.at) < MEMORY_MS ? s : null }
+  function keepSpent(asset, s){ try { const all = spentAll(), now = Date.now(); for(const k of Object.keys(all)) if(now - Number(all[k].at) >= MEMORY_MS) delete all[k]; if(s) all[asset] = s; else delete all[asset]; localStorage.setItem(SPENT_KEY, JSON.stringify(all)) } catch(_){} }
+  function recall(){ const s = V && spentOf(V.get); if(s){ H.offers = Math.min(OFFERS, Number(s.offers) || 0); H.final = !!s.final || H.offers >= OFFERS; H.finalAt = Number(s.at) } }
+  const backIn = () => Math.max(1, Math.ceil((Number(H.finalAt || Date.now()) + MEMORY_MS - Date.now()) / 60_000))
+  // a fresh haggle: a new conversation, the offers the keeper will still hear, the slider back near the tag; nothing is sent
   function restart(){
     const flipped = H.flipped
-    H = fresh(); H.flipped = flipped
+    H = fresh(); H.flipped = flipped; recall()
     const r = $("hgOffer"); if(r) r.dataset.ask = ""
     paintAll()
     try { offering = true; $("tbCta").textContent = offerLabel() } catch(_){}
@@ -326,6 +336,7 @@
     if(![...sel.options].some(o => o.value === want)) return
     sel.value = want; sel.dispatchEvent(new Event("change", { bubbles: true }))
     H = fresh(); const r = $("hgOffer"); if(r) r.dataset.ask = ""
+    setTimeout(() => { recall(); try { paintAll() } catch(_){} }, 0)   // HAGGLE-NFT8: what the keeper remembers of this lot
   }
   function paintLots(){
     const box = $("hgLots"); if(!box || !NFT || !V) return
@@ -374,7 +385,7 @@
   function settle(v){
     const was = H.pending; H.pending = null
     if(!was) return
-    if(v.phase === "done"){ H.done = true; say("them", "Inside the rule. Done: it's yours."); return }
+    if(v.phase === "done"){ H.done = true; keepSpent(v.get, null); say("them", "Inside the rule. Done: it's yours."); return }
     if(was.mode === "take") return
     const now = H.seen || ticketIn(v.offers, v.pay, v.get)
     H.seen = null
@@ -384,7 +395,8 @@
     } else if(now && now.orderId !== was.ticketId){
       say("them", H.offers >= OFFERS ? "Still " + amt(now.priceRaw, mp) + ". The rule stops here." : "That is outside my rule. Still " + amt(now.priceRaw, mp) + ".")
     } else say("them", "No answer. Your offer lapsed; nothing moved.")
-    if(H.offers >= OFFERS) H.final = true
+    if(H.offers >= OFFERS){ H.final = true; H.finalAt = Date.now() }
+    keepSpent(v.get, { offers: H.offers, final: H.final, at: Date.now() })   // HAGGLE-NFT8
   }
 
   root.tbSkin = {
@@ -394,7 +406,7 @@
     label(label, phase){
       offering = false
       if(H.done && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Haggle again"
-      if(H.final && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return "Start again"
+      if(H.final && !BUSY_LABELS.has(label) && label !== "Connect wallet" && label !== "Opening your wallet…") return V && spentOf(V.get) ? "Offers used: back in " + backIn() + " min" : "Start again"
       if(label === "Trade now" || label === "Trade again" || label === "Try again"){ offering = true; return offerLabel() }   // HAGGLE7
       if(label === "Placing your order…") return mode === "take" ? "Taking it…" : "Your offer is on the counter…"
       if(label === "Check your wallet") return "Deal! Check your wallet"
@@ -449,7 +461,8 @@
       paintAll()
       if(v.account && v.have != null) $("tbBal").textContent = "has " + haveText()   // HAGGLE-NFT5: four figures
       // HAGGLE2: the page words its button before this paint, so a deal or a used-up haggle is said here at once
-      if(!v.busy && v.account && (H.done || H.final)) $("tbCta").textContent = H.done ? "Haggle again" : "Start again"
+      if(!v.busy && v.account && (H.done || H.final)) $("tbCta").textContent = H.done ? "Haggle again" : spentOf(v.get) ? "Offers used: back in " + backIn() + " min" : "Start again"
+      if(!recalled && v.get){ recalled = true; recall(); paintAll() }   // HAGGLE-NFT8: a reload remembers too
     }
   }
 })(typeof window !== "undefined" ? window : globalThis)

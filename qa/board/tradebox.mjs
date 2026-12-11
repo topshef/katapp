@@ -1000,6 +1000,20 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   await shot(page, 'haggle-nft')
   await ctx.close()
 
+  // HAGGLE-NFT8 (owner 2026-12-11, #2: "Still 120.0 ℏ" three times): offers used on a chicken stay used as long as the
+  // keeper remembers them, across "start again" and a reload; the button says when you can haggle again
+  ;({ page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK + '&serial=3'))
+  await page.evaluate(a => localStorage.setItem('katomia.haggle.spent.v1', JSON.stringify({ [a]: { offers: 3, final: true, at: Date.now() - 60_000 } })), CHICK + '#3')
+  await page.reload(); await page.waitForFunction(() => /^Offers used: back in \d+ min$/.test(tbCta.textContent), null, { timeout: 30000 }).catch(() => {})
+  const sentU = w.ws.filter(m => m.type === 'game_orderCreate').length
+  const used = await page.evaluate(() => ({ cta: tbCta.textContent, pips: document.querySelectorAll('#hgPips i.on').length }))
+  await page.click('#tbCta').catch(() => {}); await page.waitForTimeout(1500)
+  const usedAfter = await page.evaluate(() => tbCta.textContent)
+  ok(/^Offers used: back in (9|10) min$/.test(used.cta) && used.pips === 0 && usedAfter === used.cta && w.ws.filter(m => m.type === 'game_orderCreate').length === sentU,
+    'offers used on #3 a minute ago: "Offers used: back in 9 min", no offers left, and a press sends nothing nor restarts', { used, usedAfter })
+  ok(errs.length === 0, 'no page errors', errs)
+  await ctx.close()
+
   // an account that cannot receive the token is told so (the mirror, stood in here)
   ;({ page, ctx, errs, w } = await open('haggle-nft', { connected: true }, '?play=haggle&nft=' + CHICK))
   await page.route('**/api/v1/accounts/**', r => r.fulfill({ contentType: 'application/json', body: /tokens/.test(r.request().url()) ? '{"tokens":[]}' : '{"max_automatic_token_associations":0}' }))
