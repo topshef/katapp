@@ -20,6 +20,7 @@ import { route } from '../../build/router.js'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DIST = resolve(ROOT, process.env.DIST || 'build/dist')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
+const SILENT = 110   // MOBILE-INSET2: Chrome's bottom toolbar on the owner's Samsung, which the page is never told about
 const INSET = 56   // UNCERTAIN: a bottom toolbar plus gesture bar is about this tall on a Pixel; any value tests the rule
 let failed = 0, total = 0
 const ok = (c, m, x) => { total++; if (c) console.log('  PASS ' + m); else { failed++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : '')) } }
@@ -109,14 +110,16 @@ for (const [label, path] of PAGES) {
       if (!/^\/board\//.test(path)) return false
       await page.keyboard.press('Escape'); await page.evaluate(() => document.body.classList.add('kchat-fullopen')); await page.waitForTimeout(300) }]]
     // the end of the page: scrolled right down, the last control on it must be above Chrome's strip too
-    if (inset) {
+    // MOBILE-INSET2: at inset 0 the toolbar is the one Chrome does NOT report (the owner's Samsung,
+    // 2026-12-11): the page must still scroll its last control wholly above a SILENT-px strip
+    if (!/^\/board\//.test(path)) {
       const last = await page.evaluate(i => { scrollTo(0, document.documentElement.scrollHeight); const H = innerHeight
         const all = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea')].filter(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e)
           return r.width > 1 && r.height > 1 && e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true }) && r.top < H && r.bottom > 0 && !e.closest('[hidden]') && (() => { for (let x = e; x; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'fixed' || p === 'sticky') return false } return true })() })
         const low = all.map(e => ({ e, r: e.getBoundingClientRect() })).sort((a, b) => b.r.bottom - a.r.bottom)[0]
         if (!low) return null
-        return { ctl: (low.e.id || low.e.tagName) + ' ' + (low.e.textContent || '').trim().slice(0, 20), mid: Math.round(low.r.top + low.r.height / 2), line: H - i } }, inset)
-      if (last) ok(last.mid <= last.line, `${label}, inset ${inset}: scrolled to the end, the last control is above Chrome's strip`, last)
+        return { ctl: (low.e.id || low.e.tagName) + ' ' + (low.e.textContent || '').trim().slice(0, 20), bottom: Math.round(low.r.bottom), line: H - i } }, inset || SILENT)
+      if (last) ok(last.bottom <= last.line, `${label}, ${inset ? 'inset ' + inset : 'a ' + SILENT + 'px toolbar Chrome does not report'}: scrolled to the end, the last control is wholly above it`, last)
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200)
     }
     for (const [sname, act] of states) {
@@ -140,6 +143,23 @@ function overflow() {
     out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\s+/)[0]) + ' to ' + Math.round(r.right))
   }
   return { W, sw: document.documentElement.scrollWidth, out: out.slice(0, 6) }
+}
+// MOBILE-INSET2: the order form (owner's screenshot) is a full-screen card that scrolls inside itself
+console.log('order form')
+{
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] })
+  const page = await ctx.newPage()
+  await page.route(u => !u.href.startsWith(BASE), r => r.abort())
+  await page.goto(BASE + '/game/' + ID, { waitUntil: 'load' }); await page.waitForTimeout(1500)
+  const r = await page.evaluate(S => {
+    const m = document.getElementById('createOrderModal'); m.classList.remove('hidden'); m.style.display = 'flex'
+    const card = m.querySelector('.asset-modal-card'); card.scrollTop = card.scrollHeight
+    const H = innerHeight
+    const ctl = [...card.querySelectorAll('button, summary, a[href], input:not([type=hidden]), select, textarea')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 1)
+    const low = ctl.map(e => ({ e, r: e.getBoundingClientRect() })).sort((a, b) => b.r.bottom - a.r.bottom)[0]
+    return low ? { ctl: (low.e.id || low.e.tagName) + ' ' + low.e.textContent.trim().slice(0, 20), bottom: Math.round(low.r.bottom), line: H - S } : null }, SILENT)
+  ok(r && r.bottom <= r.line, `order form, scrolled to its end: the last control is wholly above a ${SILENT}px toolbar Chrome does not report`, r)
+  await ctx.close()
 }
 console.log('right edge')
 for (const width of [412, 340]) for (const [label, path] of PAGES) {
