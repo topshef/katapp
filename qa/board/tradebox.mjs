@@ -814,6 +814,9 @@ console.log('15. Haggle, game 2 of The Fun Pair: offers to a keeper, read off th
   ok(h.title === 'Haggle' && h.legs === 0 && /^\S+ \S+$/.test(h.tag) && /^Price tag: \S+ \S+$/.test(h.price) && h.pips === 3 && h.cta === 'Offer this', 'Haggle: its heading, what is for sale and its price tag, three offers, and "Offer this"; the give/get boxes step aside', h)
   // HAGGLE3 (owner 2026-12-11: "make the give get sides clear … I give USD I get hbar"): your side in plain words
   ok(h.deal === `You give ${h.out} · you get ${h.tag}` && /^\S+ KBRL$|^\S+ KGBP$/.test(h.out), 'under the slider: "You give <your offer> · you get <the lot for sale>"', { deal: h.deal, out: h.out })
+  // HAGGLE4 (owner 2026-12-11: "4 sig fig"): the slider moves in the price's fourth significant figure, and so does the offer
+  const grid = await page.evaluate(() => { const r = document.getElementById('hgOffer'); return { step: Number(r.step), min: Number(r.min), max: Number(r.max), value: Number(r.value) } })
+  ok(grid.step === Math.pow(10, Math.max(0, Math.floor(Math.log10(grid.max)) - 3)) && grid.min % grid.step === 0 && grid.max % grid.step === 0 && grid.value % grid.step === 0, 'the offer slider moves in the price\'s fourth significant figure', grid)
   await page.click('#tbCta'); await label(page, /^Haggle again$|^Offer again$/, 30000)
   h = await hg(page)
   const give = w.offer && w.offer.bundle[0], want = w.offer && w.offer.bundle[1]

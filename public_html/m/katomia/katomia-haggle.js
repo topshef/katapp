@@ -3,7 +3,7 @@
  *
  * WHAT IT IS
  *   A game skin on the simple trade page, switched on by ?play=haggle, for the market t-haggle where the house stall
- *   is the only keeper (hbarlive_hts kbot/haggle/keeper.js). The keeper has a price tag for a lot (20 ℏ) and a rule
+ *   is the only keeper (hbarlive_hts kbot/haggle/keeper.js). The keeper has a price tag for a lot (10 ℏ, HAGGLE4) and a rule
  *   it keeps private: a floor, how far it gives each time, and three offers. You:
  *     · Offer this: your price for the lot rests for a few seconds as a real offer (GTD). The keeper either takes
  *       it (then you sign once and both sides move in one transaction), or answers with a new ticket: a lower price,
@@ -107,7 +107,11 @@
   }
 
   function ticket(){ return V ? ticketIn(V.offers, V.pay, V.get) : null }
-  function halfway(){ const t = ticket(); return t && H.last != null ? Math.round((H.last + t.priceRaw) / 2) : 0 }
+  // HAGGLE4 (owner 2026-12-11: "Reduce decimals to human level eg 4 sig fig"): offers move in steps of the price's
+  // fourth significant figure (0.0001 KUSD at about 0.47 KUSD), the grid the keeper prices on, so every amount shown
+  // is short and is exactly the amount sent
+  function gridOf(priceRaw){ return Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, priceRaw))) - 3)) }
+  function halfway(){ const t = ticket(); if(!t || H.last == null) return 0; const g = gridOf(t.priceRaw); return Math.round((H.last + t.priceRaw) / 2 / g) * g }
   function say(who, text){ H.log.push({ who, text }); if(H.log.length > 12) H.log.shift(); paintLog() }
 
   function paintLog(){
@@ -118,9 +122,9 @@
   function paintPad(){
     const t = ticket(), r = $("hgOffer"); if(!t || !r || !V) return
     const mp = V.meta[V.pay], mg = V.meta[V.get]
-    const lo = Math.floor(t.priceRaw * 0.985)
-    r.min = String(lo); r.max = String(t.priceRaw)
-    if(!r.dataset.set || Number(r.value) > t.priceRaw || Number(r.value) < lo){ r.value = String(Math.round(t.priceRaw * 0.995)); r.dataset.set = "1" }
+    const g = gridOf(t.priceRaw), lo = Math.ceil(t.priceRaw * 0.985 / g) * g, hi = Math.floor(t.priceRaw / g) * g
+    r.step = String(g); r.min = String(lo); r.max = String(hi)
+    if(!r.dataset.set || Number(r.value) > hi || Number(r.value) < lo || Number(r.value) % g){ r.value = String(Math.round(t.priceRaw * 0.995 / g) * g); r.dataset.set = "1" }
     $("hgOfferLab").textContent = "Your offer: you pay"
     $("hgOut").textContent = amt(Number(r.value), mp)
     const ends = $("hgEnds").children; ends[0].textContent = amt(lo, mp); ends[1].textContent = amt(t.priceRaw, mp) + " (the tag)"
