@@ -351,12 +351,82 @@ function refreshNewHoldings({ held, onTable, known, recentlyMoved }){
   const moved = new Set(recentlyMoved || [])
   return off.filter(id => moved.has(id))
 }
+// ── B194-OFFERAMT1 (owner, Monty B194, 2026-12-16): "I did a refill … it didn't show up even after
+// doing refresh". The diag log and the mirror settle it: the 1000 ℏ top-up reached the chain at
+// 11:50:50 UTC, and refresh was pressed at 11:50:56, :00, :01, :02 and :12 — every press AFTER
+// the funds were there. Two reasons the board still said 0.3 ℏ:
+//   1. the backend re-reads an account at most once per 30 s (hbarlive_hts katomiaReconcile.js
+//      MIN_GAP_MS) and only one re-read waits in the queue; the deal that settled at 11:50:41
+//      had just used that slot, so five presses became one re-read, half a minute later;
+//   2. this browser DID read the account (hapi assets) but kept only the list of tokens and
+//      threw the balances away — and that read rides the backend's 15 s mirror cache.
+// So the browser now reads the balances itself, from Hedera's public mirror, no-store (the same
+// host katomia-assetauto.js already reads), keeps them with the time of the read, and says
+// plainly when the circle is behind the chain. The circle's own number still comes from the
+// backend: only its re-read can change what an offer may draw on.
+const boardChainReads = (window.boardChainReads ||= {})   // accountId → { at, acct, assets: {assetId: raw} }
+function chainMirror(net){ return net === "mainnet" ? "https://mainnet-public.mirrornode.hedera.com" : `https://${net}.mirrornode.hedera.com` }
+async function _mirrorJson(net, path){
+  const r = await fetch(chainMirror(net) + path, { cache: "no-store" })
+  if(!r.ok) throw new Error("mirror " + r.status)
+  return r.json()
+}
+// Pure (qa/board/offeramt.mjs): the balances in one mirror /accounts/<id> answer, raw units.
+function chainAssetsFromAccount(j){
+  const out = {}
+  const hb = Number(j?.balance?.balance)
+  if(Number.isFinite(hb)) out.HBAR = hb
+  for(const t of j?.balance?.tokens || []) if(t?.token_id) out[t.token_id] = Number(t.balance) || 0
+  return out
+}
+// One account, read now. Returns { at, acct, assets } or null when the mirror can't be read.
+async function chainReadAccount(accountId){
+  const net = gameMeta?.network || ""
+  const account = state?.accounts?.[accountId]
+  const acct = account?.label || String(accountId).split(":")[1] || accountId
+  if((net !== "testnet" && net !== "mainnet") || !/^0\.0\.\d+$/.test(acct)) return null
+  try {
+    const assets = chainAssetsFromAccount(await _mirrorJson(net, `/api/v1/accounts/${acct}?transactions=false`))
+    const read = { at: Date.now(), acct, assets }
+    boardChainReads[accountId] = read
+    try { window.kdiag?.("chain:read", { acct, hbar: assets.HBAR, tokens: Object.keys(assets).length - 1 }) } catch {}
+    return read
+  } catch(e){ return null }
+}
+// One asset's raw balance on the chain now (null: can't tell). NFTs ask the serial's owner.
+async function chainBalanceNow(accountId, assetId){
+  const id = String(assetId)
+  if(id.includes("#")){
+    const net = gameMeta?.network || ""
+    const acct = state?.accounts?.[accountId]?.label || String(accountId).split(":")[1]
+    const [tok, serial] = id.split("#")
+    try { const j = await _mirrorJson(net, `/api/v1/tokens/${tok}/nfts/${serial}`); return j?.account_id === acct ? 1 : 0 } catch { return null }
+  }
+  const read = await chainReadAccount(accountId)
+  if(!read) return null
+  return id.toUpperCase() === "HBAR" ? (read.assets.HBAR ?? 0) : (read.assets[id] ?? 0)
+}
+// Ask the backend to re-read this account from the chain (the plain re-add; see B79-REFRESH1).
+// Its reply is the expected "already added", kept quiet.
+function askCircleToReread(accountId){
+  const acct = state?.accounts?.[accountId]?.label || String(accountId).split(":")[1] || accountId
+  if(!/^0\.0\.\d+$/.test(acct)) return
+  _refreshQuiet[acct] = Date.now() + 15000
+  connect(() => socket.send(JSON.stringify({ type: "game_addAccount", gameId, playerToken: getOrCreatePlayerToken(), label: acct })))
+}
+function chainReadClock(at){
+  try { return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }) } catch { return "" }
+}
+
 async function refreshAccountFromChain(accountId){
   const account = state?.accounts?.[accountId]
   const net = gameMeta?.network || ""
   if(!account || (net !== "testnet" && net !== "mainnet")) return { ok: false, why: "network" }
   const acct = account.label || String(accountId).split(":")[1] || accountId
   if(!/^0\.0\.\d+$/.test(acct)) return { ok: false, why: "account" }
+  // B194-OFFERAMT1: the balances first, straight from the mirror, so the card can show them
+  // whatever the circle's re-read is doing
+  const chainRead = chainReadAccount(accountId)
   let held
   try {
     const r = await fetch((window.KBASE || "") + "/hapi.php?action=assets", {
@@ -377,8 +447,32 @@ async function refreshAccountFromChain(accountId){
   if(fresh.length) addAssetsToTable(accountId, fresh)
   _refreshQuiet[acct] = Date.now() + 15000
   connect(() => socket.send(JSON.stringify({ type: "game_addAccount", gameId, playerToken: getOrCreatePlayerToken(), label: acct })))
-  try { window.kdiag?.("account:refresh", { net, acct, held: held.length, added: fresh, firstLook: !known }) } catch {}
-  return { ok: true, acct, added: fresh }
+  const read = await chainRead
+  // which balances the circle shows differ from the chain (the circle's number is the chain's
+  // minus what this circle holds in baskets, so compare store + offered-out, not store alone)
+  const behind = read ? chainBehind(account, read.assets, accountId) : []
+  try { window.kdiag?.("account:refresh", { net, acct, held: held.length, added: fresh, firstLook: !known, chainAt: read?.at || null, behind: behind.map(b => b.assetId) }) } catch {}
+  return { ok: true, acct, added: fresh, read, behind }
+}
+// What this account has offered into baskets in this circle (the backend's escrow for it: the
+// circle's store is the chain's balance minus this)
+function offeredOutOf(accountId, assetId){
+  let n = 0
+  for(const a of Object.values(state?.accounts || {}))
+    for(const it of a.basket || [])
+      if((it.fromId || it.from) === accountId && it.assetId === assetId) n += Number(it.amount) || 1
+  return n
+}
+// Pure enough to test: [{assetId, chain, circle}] where the circle's store + what this account
+// has offered into baskets differs from the chain. Only assets the store shows (or chain HBAR).
+function chainBehind(account, chainAssets, accountId){
+  const out = []
+  for(const [assetId, n] of Object.entries(account.assets || {})){
+    if(String(assetId).includes("#") || !(assetId in chainAssets)) continue
+    const circle = (Number(n) || 0) + offeredOutOf(accountId, assetId)
+    if(circle !== chainAssets[assetId]) out.push({ assetId, chain: chainAssets[assetId], circle })
+  }
+  return out
 }
 
 // PROP-ADDACCT1: the button opens the add-account modal (katomia-addaccount.js);

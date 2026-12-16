@@ -2155,6 +2155,14 @@ body[data-signing="1"] .ring-lockarc{ pointer-events: none !important; cursor: d
    text-align is restated because .kbtn is inline-block and the board's own
    button reset elsewhere left these left-aligned (user: "just center the text"). */
 .board-amount-btn{ flex: 1; text-align: center; }
+/* B194-OFFERAMT1: the box's own status line — what the chain says when you type more than the
+   circle shows. Inline (never a toast over the buttons); red when nothing could be offered. */
+.board-amount-say{ margin-top: 10px; font-size: 12.5px; line-height: 1.4; padding: 7px 9px; border-radius: 8px;
+  background: rgba(109,143,179,.12); color: #2c3e55; }
+.board-amount-say[data-tone="short"]{ background: rgba(200,40,40,.09); color: #b3261e; font-weight: 600; }
+.board-amountcard button, .board-amountcard input{ -webkit-tap-highlight-color: transparent; }
+.board-playercard-chainread{ font-size: 11px; margin: -2px 0 6px; }
+.board-amount-btn:disabled{ opacity: .55; cursor: progress; }
 
 /* ── player modal (PLAYER-MODAL1, 2026-08-05) ─────────────────────────────── */
 .board-playercard{ max-width: 380px; width: min(380px, 94vw); max-height: 82vh; overflow-y: auto; }
@@ -2854,6 +2862,8 @@ body[data-board-skin="carousel"] .board-trailline--offstage{ visibility: hidden;
   .board-amount-input{ background: rgba(255,255,255,.08); color: #e7ecf4; }
   .board-amount-chip{ background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #e7ecf4; }
   .board-amount-chip:hover{ background: rgba(255,255,255,.14); }
+  .board-amount-say{ background: rgba(109,143,179,.18); color: #d6e2f0; }
+  .board-amount-say[data-tone="short"]{ background: rgba(255,90,90,.14); color: #ff8a80; }
   /* carousel shape: its centre piece and conveyor "break the line" with the felt colour */
   .carousel-centre-piece{ background: #16181c; color: #e7ecf4; }
   .carousel-conveyor{ background: #16181c; border-color: #3a3f48; color: #c3cde0; }

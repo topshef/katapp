@@ -40,6 +40,9 @@ register is `topshef/kmigrate` (record `katomia-labs`); log changes there as oth
   in a real browser with a stand-in socket and wallet; `PW_CHROMIUM=<path>` picks the browser),
   `node qa/board/nftpile.mjs` (a store of 2,000 NFT serials paints fast as one chip per collection,
   and "none" on it repaints once, B95-NFTPILE1),
+  `node qa/board/offeramt.mjs` (typing more than the circle shows never sends the whole store: the box reads
+  the chain first, places exactly the typed amount once the circle catches up, or says plainly why nothing
+  went in; ↻ refresh reads the mirror from the browser with no cache and says when, B194-OFFERAMT1),
   `node qa/board/inset.mjs` (phone emulation with Chrome's bottom toolbar simulated as a safe-area inset:
   no pinned control under it, every page says viewport-fit=cover, nothing past the right edge at 412px and
   340px, MOBILE-INSET1 / MOBILE-OVERFLOW1).

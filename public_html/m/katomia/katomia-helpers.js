@@ -284,7 +284,14 @@ function kpayTxPath(txid){
 			// traceable): what was typed, what meta said, what raw amount goes to the game.
 			try { window.kdiag?.("offer:amount", { assetId, input: String(input), decimals, scaled, available }) } catch(e){}
 
-			if(scaled > available) return null
+			// B194-OFFERAMT1: this used to return null with nothing said, so a typed amount above
+			// the store just vanished on these routes (the asset card's offer sheet, game.php's drop).
+			// Never send less than was typed, and never say nothing: name both numbers.
+			if(scaled > available){
+				const shown = decimals ? available / (10 ** decimals) : available
+				notify?.(`Katomia sees ${shown}${isHbar ? " ℏ" : ""} of ${isHbar ? "HBAR" : assetId}; you typed ${n}. Nothing was offered — top up and ↻ refresh, or offer less.`, "warning", { timeout: 8000 })
+				return null
+			}
 
 			return scaled
 		}

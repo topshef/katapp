@@ -7224,7 +7224,9 @@ function boardNiceAmount(v, decimals){
 
 // verb: "offer" (default) or "take" — a PICK is you taking from a store that
 // allows it, and calling that "Offer" would be plainly wrong.
-function boardAskAmount(assetId, available, verb){
+// opts (B194-OFFERAMT1): { fromAccountId } for your own offer — lets the box check the chain when
+// you type more than the circle shows; { storeOf } for a take, whose store it is.
+function boardAskAmount(assetId, available, verb, opts = {}){
   // whole-item moves (NFTs, single units) never had a prompt and don't get one
   if(available <= 1) return Promise.resolve(getTransferAmount(assetId, available))
 
@@ -7340,25 +7342,99 @@ function boardAskAmount(assetId, available, verb){
     // app… we can use blue in this case because it's kind of like the idea of flow")
     go.className = "kbtn kbtn-blue board-amount-btn"
     go.textContent = verb === "take" ? "Take" : "Offer"
-    go.onclick = () => {
+    // B194-OFFERAMT1: the box's own status line — inline, under the chips, never a toast over
+    // the buttons (the popup rule: nothing may cover a control)
+    const say = document.createElement("div")
+    say.className = "board-amount-say"
+    say.dataset.testid = "amount-say"
+    say.setAttribute("role", "status")
+    say.hidden = true
+    card.appendChild(say)
+    const tell = (text, tone) => { say.hidden = !text; say.textContent = text || ""; say.dataset.tone = tone || "" }
+    const raw = n => decimals ? Math.round(n * (10 ** decimals)) : n
+    const txt = r => boardAssetText(assetId, r)
+    // the store as the circle shows it NOW (the drag's snapshot can be stale by the time Offer is
+    // pressed, and the circle may have caught up while the box was open)
+    const storeId = opts.fromAccountId || opts.storeOf
+    const live = () => {
+      const v = storeId && typeof getAccountMap === "function" ? getAccountMap()[storeId]?.assets?.[assetId] : undefined
+      return Number.isFinite(v) ? v : (storeId ? 0 : available)
+    }
+    let busy = false
+    const setBusy = on => { busy = on; go.disabled = on; input.disabled = on; slider.disabled = on }
+    // the one place a typed amount within the store becomes raw units (decimals, unknown-meta
+    // guard and audit log stay in getTransferAmount — AMOUNT-SCALE1)
+    const send = (n, avail) => {
+      modalAmountOverride = n
+      const r = getTransferAmount(assetId, avail)
+      modalAmountOverride = null
+      if(r === null) return false                         // it already explained why
+      done(r); return true
+    }
+
+    go.onclick = async () => {
+      if(busy) return
       const n = parseFloat(input.value)
       if(!Number.isFinite(n) || n <= 0) return
+      const availNow = live()
+      const maxNow = decimals ? availNow / (10 ** decimals) : availNow
       // BOARD-AMOUNTMAX1 (user 2026-08-06): "when you offer the maximum it
       // sometimes doesn't work — I think because of rounding errors."
-      // Exactly right, and it failed SILENTLY. The display value is rounded for
-      // readability (6603.87826651 ℏ → "6603.88"); scaling that back up gives
-      // 660388000000 raw against an available of 660387826651, and
-      // getTransferAmount's `if(scaled > available) return null` dropped the
-      // offer with nothing said. Any amount at or above the displayed maximum
-      // now bypasses the round-trip and sends `available` verbatim — the exact
-      // integer the backend holds. "When you click max or all, it just
-      // automatically pushes the full amount instead of trying to round it."
-      if(wantAll || n >= max){ done(available); return }
-      modalAmountOverride = n
-      const raw = getTransferAmount(assetId, available)   // one place owns decimals scaling
-      modalAmountOverride = null
-      if(raw === null) return                             // it already explained why
-      done(raw)
+      // The display value is rounded for readability (6603.87826651 ℏ → "6603.88");
+      // scaling that back up overshoots the available integer by a hair. So All, a
+      // full slider, or the displayed maximum typed back as shown send `available`
+      // verbatim — the exact integer the backend holds.
+      if(wantAll && availNow > 0){ done(availNow); return }
+      if(n >= maxNow && availNow > 0 && (n === maxNow || n === Number(fmt(maxNow)) || n === Number(fmtAll(maxNow)))){ done(availNow); return }
+      if(n <= maxNow){ send(n, availNow); return }
+
+      // B194-OFFERAMT1 (owner, Monty B194, 16 Dec 2026): typing MORE than the circle shows used to
+      // fall into the branch above (`n >= max`) and send the whole store instead — he typed 900 ℏ,
+      // 0.30032711 ℏ went in (diag 11:51:23). "That's not what the user asked for." Never again:
+      // what was typed is what goes in, or nothing does and the box says why.
+      const want = raw(n)
+      if(verb === "take" || !opts.fromAccountId){
+        tell(`${txt(availNow)} is all ${verb === "take" ? "their store" : "this circle"} shows. Nothing was ${verb === "take" ? "taken" : "offered"} — type a smaller amount.`, "short")
+        return
+      }
+      // the circle may simply be behind the chain (a top-up it hasn't re-read yet): read the
+      // chain first, as the owner asked — "trigger a mirror node refresh first … that might
+      // resolve the problem anyway"
+      setBusy(true)
+      tell(`You typed ${txt(want)}; this circle shows ${txt(availNow)}. Checking the chain…`, "wait")
+      const chain = typeof chainBalanceNow === "function" ? await chainBalanceNow(opts.fromAccountId, assetId) : null
+      if(!modal.isConnected) return
+      const acct = getAccountMap()[opts.fromAccountId]?.label || String(opts.fromAccountId).split(":")[1] || "this account"
+      const at = window.boardChainReads?.[opts.fromAccountId]?.at
+      const when = at && typeof chainReadClock === "function" ? ` (read from the chain at ${chainReadClock(at)})` : ""
+      const free = chain === null ? null : chain - (typeof offeredOutOf === "function" ? offeredOutOf(opts.fromAccountId, assetId) : 0)
+      boardDiag("offer:over", { assetId, typed: String(input.value), want, circle: availNow, chain, free })
+      if(free !== null && free > availNow && typeof askCircleToReread === "function") askCircleToReread(opts.fromAccountId)
+      if(free !== null && free >= want){
+        // the funds are there: wait for the circle's re-read (it re-reads an account at most
+        // every 30 s), then place exactly what was typed
+        tell(`${acct} has ${txt(free)} on the chain${when}. Waiting for this circle to catch up, then ${txt(want)} goes in — up to half a minute…`, "wait")
+        const t0 = Date.now()
+        while(modal.isConnected && Date.now() - t0 < 45000){
+          await new Promise(r => setTimeout(r, 500))
+          const a = live()
+          sub.textContent = boardAssetText(assetId, a) + " available"
+          if(a >= want){ setBusy(false); send(n, a); return }
+        }
+        if(!modal.isConnected) return
+        setBusy(false)
+        tell(`The chain has ${txt(free)}, but this circle still shows ${txt(live())}. Nothing was offered yet — press Offer again in a moment.`, "short")
+        return
+      }
+      // still short on the chain: say so plainly, and place nothing. Placing the typed amount and
+      // showing it red (the owner's preferred end) needs the game server to accept an offer bigger
+      // than the store — today it refuses one (hbarlive_hts katomiaActions.js offer(): "Offer
+      // skipped … insufficient balance"), so that is a decision for the owner, not done here.
+      setBusy(false)
+      tell(free === null
+        ? `Katomia sees ${txt(availNow)} in ${acct}, and couldn't read the chain just now. You typed ${txt(want)}. Nothing was offered: top up (or wait for the chain), then press Offer again.`
+        : `Katomia sees ${txt(Math.max(0, free))} in ${acct}${when}. You typed ${txt(want)}. Nothing was offered: it can't settle until the funds are there — top up, then press Offer again.`, "short")
+      input.focus()
     }
     row.append(no, go)
     card.appendChild(row)
@@ -7406,7 +7482,7 @@ async function boardExecuteDrop(p, account, pt){
   if(p.pick){
     // picks land only in YOUR space; the backend re-checks allowPick
     if(!isMyAccount(account)) return
-    const amount = await boardAskAmount(p.assetId, p.available || 1, "take")
+    const amount = await boardAskAmount(p.assetId, p.available || 1, "take", { storeOf: p.pickFrom })
     if(amount === null) return
     if(pt) boardNotePendingSpawn(account.id, p.assetId, pt.x, pt.y)
     boardNoteLocalMove(account.id, p.pickFrom, p.assetId)
@@ -7450,7 +7526,7 @@ async function boardExecuteDrop(p, account, pt){
   if(window.KTICKETS && typeof tktConfirmOfferOut === "function"
      && !(await tktConfirmOfferOut(p.fromAccountId, p.assetId))) return
 
-  const amount = await boardAskAmount(p.assetId, p.available || 1)
+  const amount = await boardAskAmount(p.assetId, p.available || 1, undefined, { fromAccountId: p.fromAccountId })
   if(amount === null) return
   // BOARD-PLAYERSCOPE1: record what the drop actually resolved to, so a
   // "it went to the wrong player" report can be checked instead of reasoned
@@ -10776,15 +10852,35 @@ function boardPlayerModal(playerId, focusAccountId = null){
           if(b){ b.textContent = "↻ refresh"; b.disabled = false }
           if(!r.ok){ notify(`Couldn't read ${account.label || "this account"} from the chain just now (${r.why}). Try again in a moment.`, "warning", { timeout: 6000 }); return }
           const n = r.added.length
-          notify(n ? `↻ ${r.acct}: ${n} new holding${n > 1 ? "s" : ""} added to the table (${r.added.map(id => (typeof getAssetDisplay === "function" ? getAssetDisplay(id) : id)).join(", ")}). Balances update in a few seconds.`
-                   : `↻ ${r.acct}: nothing new held. Balances update in a few seconds if they changed.`,
-                 "info", { timeout: 6000 })
+          // B194-OFFERAMT1: say what the chain says, when it was read, and — honestly — that the
+          // circle's own number follows within half a minute (the backend re-reads an account at
+          // most every 30 s). "Balances update in a few seconds" was not true on 16 Dec.
+          const disp = (id, v) => (typeof getAssetDisplay === "function" ? getAssetDisplay(id, v) : String(v))
+          const behind = (r.behind || []).slice(0, 3).map(b => `${boardAssetText(b.assetId, b.chain)} on the chain, ${boardAssetText(b.assetId, b.circle)} in this circle`).join("; ")
+          const when = r.read ? ` Read from the chain at ${chainReadClock(r.read.at)}.` : " Couldn't read the balances from the chain just now."
+          notify((n ? `↻ ${r.acct}: ${n} new holding${n > 1 ? "s" : ""} added to the table (${r.added.map(id => disp(id)).join(", ")}).`
+                    : `↻ ${r.acct}: nothing new held.`)
+                 + when
+                 + (behind ? ` ${behind}. The circle catches up within half a minute.` : (r.read ? " The circle matches it." : "")),
+                 behind ? "warning" : "info", { timeout: behind ? 9000 : 6000 })
           // reopen the card once the backend has had time to answer, so it shows the new rows
           setTimeout(() => { if(document.getElementById("boardPlayerModal")){ document.getElementById("boardPlayerModal").remove(); boardPlayerModal(playerId, focusAccountId) } }, 3500)
         })
       }
       head.appendChild(btns)
       sec.appendChild(head)
+      // B194-OFFERAMT1: when this browser last read the account from the chain (owner: "shows when
+      // it last read"), and any balance the circle hasn't caught up with yet
+      const cr = window.boardChainReads?.[account.id]
+      if(cr && typeof chainReadClock === "function"){
+        const line = document.createElement("div")
+        line.className = "subtle board-playercard-chainread"
+        line.dataset.testid = "chain-read"
+        const behind = typeof chainBehind === "function" ? chainBehind(account, cr.assets, account.id) : []
+        line.textContent = `Last read from the chain ${chainReadClock(cr.at)}`
+          + (behind.length ? ` · the circle is catching up (${behind.slice(0, 2).map(b => `${boardAssetText(b.assetId, b.chain)} on the chain`).join(", ")})` : "")
+        sec.appendChild(line)
+      }
     }
     Object.entries(account.assets || {}).forEach(([assetId, amount]) => {
       const row = document.createElement("div")
@@ -11473,8 +11569,10 @@ function boardDemoApply(msg){
     const from = acc(msg.fromId), to = acc(msg.toId)
     if(!from || !to) return
     const have = from.assets[msg.assetId] || 0
-    const amount = Math.min(msg.amount || 1, have)
-    if(amount <= 0) return
+    // B194-OFFERAMT1: the stand-in refuses an offer above the store, as the backend's offer()
+    // does ("Offer skipped … insufficient balance"); it used to cap it, which hid exactly the bug
+    const amount = msg.amount || 1
+    if(amount > have){ notify(`Offer skipped — ${msg.fromId} holds ${have} of ${msg.assetId}, less than the ${amount} offered (insufficient balance)`, "warning"); return }
     if(have - amount <= 0) delete from.assets[msg.assetId]
     else from.assets[msg.assetId] = have - amount
     to.basket.push({ assetId: msg.assetId, amount, fromId: msg.fromId })
