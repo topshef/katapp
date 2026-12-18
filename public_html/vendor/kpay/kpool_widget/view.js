@@ -929,6 +929,16 @@ const SIGN_REASON = {
 			return { label: why.length ? `Held: ${why[0]}${why.length > 1 ? ` (+${why.length - 1} more)` : ''}` : 'Held', tone: 'warn', shape: 'circle', title: why.join('\n') }
 		}
 
+		// SIGN-FEEWARN1 (owner, Monty B211, 2026-12-18, "only when known"): the checks passed, the
+		// pool sent it, and Hedera itself refused it because the fee payer could not cover the fee.
+		// The backend names that refusal (payerRefused); before, it was filed as ERROR and the
+		// header went on saying "Ready to submit". Not final: a top-up and the next round sends it.
+		if (data.payerRefused && !data.mirrorStatus && !data.receiptSuccess) {
+			const acct = data.precheck?.payer?.account || String(data.txid || '').split('@')[0]
+			return { label: `Refused: ${feePayerShort(acct, data.precheck?.payer)}`, tone: 'warn', shape: 'circle',
+				title: `Hedera refused it: the fee payer ${acct} has too little HBAR for the network fee` }
+		}
+
 		// …and once the window has shut with nothing on chain, it is not ready either.
 		// The countdown in the header was already showing a NEGATIVE number while the
 		// pill still said "Ready to submit".
@@ -968,12 +978,23 @@ const SIGN_REASON = {
 			else if ((m = /is (\S+) unfrozen for (.+?) \((\S+)\) \?/.exec(line))) out.push(`${m[1]} is frozen for ${sym(m[3], m[2])}`)
 			else if ((m = /is token (.+?) \((\S+)\) unpaused/.exec(line))) out.push(`${sym(m[2], m[1])} is paused`)
 			else if ((m = /has sender (\S+) enough (\S+)(?: (\S+))?/.exec(line))) out.push(`${m[1]} is short of ${m[3] && !m[3].startsWith('?') ? m[3] : m[2]}`)
+			else if ((m = /has operator (\S+) sufficient HBAR for fees/.exec(line))) out.push(feePayerShort(m[1], pc.payer))   // SIGN-FEEWARN1
 			else if ((m = /has (\S+) sufficient hbar/.exec(line))) out.push(`${m[1]} is short of HBAR`)
 			else if ((m = /has (?:sender|receiver) (\S+) associated (\S+)(?: (\S+))?/.exec(line))) out.push(`${m[3] && !m[3].startsWith('?') ? m[3] : m[2]} not associated on ${m[1]}`)
 			else if ((m = /does sender (\S+) own (\S+) #(\d+)/.exec(line))) out.push(`${m[1]} doesn't hold ${m[2]} #${m[3]}`)
 			else out.push(String(line).replace(/^⚠️\s*/, '').replace(/\s*\?\s*(\(.*\))?$/, ''))
 		}
 		return [...new Set(out)]
+	}
+
+	// SIGN-FEEWARN1: the fee payer's shortfall in a few words, with its balance when the backend sent
+	// it (precheck.payer). Short on purpose: the header is one line, and at phone width a longer
+	// reason was cut off before the number. The payer is the account before @ in the transaction id,
+	// and its card's "HBAR fee" chip turns red (updateCardBalances).
+	function feePayerShort(acct, payer) {
+		return payer && payer.account === acct && Number.isFinite(Number(payer.balance))
+			? `fee payer has only ${tinybarToHbar(payer.balance)}`
+			: 'not enough HBAR for the fee'
 	}
 
 	// True once the transaction's own validity window has closed and nothing has come
@@ -1365,6 +1386,10 @@ export function updateCardBalances(precheck) {
 	const noKyc = {}     // accountId -> Set(tokenId) : KYC not granted for a token with a KYC key
 	const frozen = {}    // accountId -> Set(tokenId) : frozen for that token
 	const paused = new Set()   // tokenId : token paused (every account moving it)
+	// SIGN-FEEWARN1: the fee payer cannot pay the network fee. Its "HBAR fee" chip was meant to ring
+	// red for this (ensureOperatorFeeChip), but the backend's line is "has operator <acct> sufficient
+	// HBAR for fees", which the hbar pattern below never matched, so the card stayed as it was.
+	const feeShort = {}  // accountId -> { balance } (balance null when the backend did not send it)
 	const add = (map, acct, key) => { (map[acct] ||= new Set()).add(key) }
 	for (const [acct, assets] of Object.entries(precheck?.balances || {}))
 		for (const [asset, f] of Object.entries(assets || {}))
@@ -1379,6 +1404,8 @@ export function updateCardBalances(precheck) {
 	for (const line of precheck?.tests?.fail || []) {
 		let m
 		if ((m = /has sender (\S+) enough (\S+)/.exec(line))) add(short, m[1], m[2])
+		else if ((m = /has operator (\S+) sufficient HBAR for fees/.exec(line)))
+			feeShort[m[1]] = { balance: precheck?.payer?.account === m[1] && Number.isFinite(Number(precheck.payer.balance)) ? Number(precheck.payer.balance) : null }
 		else if ((m = /has (\S+) sufficient hbar balance/.exec(line))) add(short, m[1], 'hbar')
 		else if ((m = /has (?:sender|receiver) (\S+) associated (\S+)/.exec(line))) add(unassoc, m[1], m[2])
 		else if ((m = /does sender (\S+) own (\S+) #(\d+)/.exec(line))) add(notOwned, m[1], `${m[2]}#${m[3]}`)   // NFT-CARDOWN1: chip key is token#serial
@@ -1396,10 +1423,12 @@ export function updateCardBalances(precheck) {
 		const notOwnedAssets = notOwned[id] || new Set()
 		const noKycAssets = noKyc[id] || new Set(), frozenAssets = frozen[id] || new Set()
 		const pausedAssets = new Set([...card.querySelectorAll('.txcard-chip')].map(key).filter(k => paused.has(k)))
+		const fee = feeShort[id] || null
 		card.dataset.balanceShort = (shortAssets.size || unassocAssets.size || notOwnedAssets.size
-			|| noKycAssets.size || frozenAssets.size || pausedAssets.size) ? '1' : '0'   // any of them blocks → red ring
+			|| noKycAssets.size || frozenAssets.size || pausedAssets.size || fee) ? '1' : '0'   // any of them blocks → red ring
 		card.querySelectorAll('.txcard-send .txcard-chip').forEach(chip =>
-			chip.classList.toggle('txcard-chip--short', shortAssets.has(key(chip)) || notOwnedAssets.has(key(chip))))
+			chip.classList.toggle('txcard-chip--short', shortAssets.has(key(chip)) || notOwnedAssets.has(key(chip))
+				|| (!!fee && chip.classList.contains('txcard-chip--fee'))))
 		const assocHard = card.dataset.maxAutoAssoc === '0'   // no auto-assoc slots → definite fail
 		card.querySelectorAll('.txcard-receive .txcard-chip').forEach(chip => {
 			const is = unassocAssets.has(key(chip))
@@ -1410,7 +1439,7 @@ export function updateCardBalances(precheck) {
 		// SIGN-EXPLAIN1: stash the issue sets for the expanded detail's plain-words list,
 		// and refresh an already-open detail so the lines track live precheck updates.
 		card._balanceIssues = { short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets],
-			noKyc: [...noKycAssets], frozen: [...frozenAssets], paused: [...pausedAssets] }
+			noKyc: [...noKycAssets], frozen: [...frozenAssets], paused: [...pausedAssets], fee }
 		if (card.classList.contains('txcard--open')) renderCardDetail(card)
 		diag.cards.push({ id, short: [...shortAssets], unassoc: [...unassocAssets], notOwned: [...notOwnedAssets], noKyc: [...noKycAssets], frozen: [...frozenAssets], paused: [...pausedAssets] })
 	})
@@ -1460,6 +1489,9 @@ function buildAccountDetail(acc, signedPubkeys = [], network, accountId, card) {
 			items.push({ warn: true, bullet: '✍️', text: `${st.need - st.signed} more signature${st.need - st.signed === 1 ? '' : 's'} needed (${st.signed} of ${st.need} signed).` })
 		for (const a of card?._balanceIssues?.short || [])
 			items.push({ warn: true, text: `Not enough ${labelFor(a)} — the balance won't cover what this account sends.` })
+		const fee = card?._balanceIssues?.fee   // SIGN-FEEWARN1
+		if (fee)
+			items.push({ warn: true, text: `Not enough HBAR for the network fee — this account pays it${fee.balance != null ? ` and has ${tinybarToHbar(fee.balance)}` : ''}.` })
 		// NFT-CARDOWN1: the NFT shape of the line above — there is no amount to be short of,
 		// the account simply does not hold that serial any more, so the transfer cannot execute.
 		// NFT-CARDOWN2 (operator, 2026-09-06): "make 'another account' a hyperlink to hashscan

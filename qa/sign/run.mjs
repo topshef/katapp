@@ -52,7 +52,7 @@ const BASE = `http://127.0.0.1:${server.address().port}`
 const SENDER = '0.0.3833789', RECEIVER = '0.0.9940704'
 const FT = '0.0.3833795'                     // a fungible the fixture already sends
 const NFT = '0.0.1263996', SERIAL = 8         // the real refused serial (KPLAY #8)
-function fixture({ precheck, nftLeg = false, expired = false, succeeded = false }) {
+function fixture({ precheck, nftLeg = false, expired = false, succeeded = false, payerRefused = false }) {
   const f = JSON.parse(readFileSync(join(HERE, 'fixtures', 'txread-open.json'), 'utf8'))
   const r = f.result
   // an OPEN, in-window transaction: re-stamp the valid-start and drop the captured
@@ -71,6 +71,7 @@ function fixture({ precheck, nftLeg = false, expired = false, succeeded = false 
     if (r.deal?.pchbasis?.transfers) r.deal.pchbasis.transfers.nftTransfers = [leg]
   }
   r.precheck = precheck === undefined ? r.precheck : precheck
+  if (payerRefused) r.payerRefused = true   // SIGN-FEEWARN1: Hedera refused it for lack of fee
   return f
 }
 const verdict = (fail = [], untested = [], balances = {}) => ({
@@ -213,6 +214,42 @@ console.log('3. HBAR shortfall (fee payer)')
   ok(s.redChips.some(k => k === 'send:tinybar'), 'the HBAR chip is red (precheck says hbar, chip is keyed tinybar)', JSON.stringify(s.redChips))
   const d = await expand(page, SENDER)
   ok(/Not enough [\d.,]* ?HBAR/i.test(d.text), 'detail names HBAR (with the amount off the chip)', d.text.slice(0, 200))
+  await page.close()
+}
+
+console.log('3b. SIGN-FEEWARN1 (owner, Monty B211): held because the fee payer cannot pay the network fee')
+{
+  const PAYER = SENDER   // the fixture's transaction id is paid by the sender: 0.0.3833789@…
+  const line = `has operator ${PAYER} sufficient HBAR for fees ? (80000 tℏ, min 1000000 tℏ)`   // as kpoolPrecheck.js writes it
+  const v = verdict([line]); v.payer = { account: PAYER, balance: 80000, min: 1000000, ok: false }
+  let page = await open(fixture({ precheck: v }))
+  let s = await state(page, SENDER)
+  const head = await page.evaluate(() => { const h = document.querySelector('.kpm-head'); const t = [...(h?.querySelectorAll('*') || [])].find(e => /^Held:/.test(e.textContent?.trim() || '') && !e.children.length)
+    return { tone: h?.className || '', cut: t ? t.scrollWidth > t.clientWidth + 1 : null } })
+  ok(/Held: fee payer has only 0\.0008 ℏ/.test(s.pill), 'header says it in words, with the balance: "Held: fee payer has only 0.0008 ℏ"', s.pill)
+  ok(!/sufficient HBAR for fees/.test(s.pill), 'not in the backend\'s words', s.pill)
+  ok(/kpm-tone-warn/.test(head.tone), 'amber, like every other Held', head.tone)
+  ok(head.cut === false, 'the whole reason fits on one line at phone width (it was cut off before the number)', JSON.stringify(head))
+  ok(s.red, 'the fee payer\'s card rings red')
+  ok(s.redChips.includes('send:tinybar'), 'its "HBAR fee" chip is red', JSON.stringify(s.redChips))
+  const d = await expand(page, SENDER)
+  ok(/Not enough HBAR for the network fee — this account pays it and has 0\.0008 ℏ/.test(d.text), 'the card detail says it, with the balance', d.text.slice(0, 260))
+  await page.close()
+  // a verdict from before the backend sent the balance: same words, no number
+  page = await open(fixture({ precheck: verdict([line]) }))
+  s = await state(page, SENDER)
+  ok(/Held: not enough HBAR for the fee/.test(s.pill), 'an older verdict without the balance still reads in words', s.pill)
+  ok(s.red, 'and the card still rings red')
+  await page.close()
+}
+
+console.log('3c. SIGN-FEEWARN1: the checks passed, the pool sent it, Hedera refused it for lack of fee')
+{
+  const v = verdict([]); v.payer = { account: SENDER, balance: 1500000, min: 1000000, ok: true }
+  const page = await open(fixture({ precheck: v, payerRefused: true }))
+  const s = await state(page, SENDER)
+  ok(/Refused: fee payer has only 0\.015 ℏ/.test(s.pill), 'header says it was refused, and why', s.pill)
+  ok(!/Ready to submit/.test(s.pill), 'not "Ready to submit"', s.pill)
   await page.close()
 }
 
