@@ -288,8 +288,7 @@
       const sell = isNft(V.get) ? nameOf(V.get) : V.meta[V.get].symbol, pay = V.meta[V.pay].symbol
       const who = t ? t.name.replace(/^\W+/, "").replace(/ · .*$/, "") : ""
       $("hgLede").textContent = (!who ? "The keeper" : /^[a-z]/.test(who) ? "The " + who : who) + " is selling " + sell + ". You pay in " + pay
-        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". The price tag is where it starts: settle at their ask, or offer less (up to three offers)"
-        + " and see how far they come down. If they take yours, you both sign and both sides move in one transaction."
+        + (pay === "KUSD" ? ", the testnet dollar" : "") + ". Settle at their ask, or offer less: you get three offers."
     }
     $("hgKeeper").textContent = t ? t.name : "The keeper"
     const pips = $("hgPips"); pips.textContent = ""
@@ -413,8 +412,8 @@
       return label
     },
     hint(text, phase){
-      if(/which is less than this amount\.$/.test(text)) return "An offer stands for a few seconds. If they take it, or you settle at their ask, your wallet asks you to sign once; if not, nothing moves."   // HAGGLE-NFT5: the red line says it
-      if(/^Fills now or not at all/.test(text)) return "An offer stands for a few seconds. If they take it, or you settle at their ask, your wallet asks you to sign once; if not, nothing moves."
+      if(/which is less than this amount\.$/.test(text)) return "Your offer stands for a few seconds. If they take it, sign in your wallet."   // HAGGLE-NFT5: the red line says it
+      if(/^Fills now or not at all/.test(text)) return "Your offer stands for a few seconds. If they take it, sign in your wallet."
       if(phase === "order") return H.pending && H.pending.mode === "offer" ? "Waiting for the keeper's answer." : text
       return text
     },

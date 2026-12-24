@@ -1360,18 +1360,18 @@ function getFastThumb(url, imgEl){
         // not "which Hedera network": playnet is no network at all, and others may come later
         name: "Network", what: () => `Which network this ${place()} settles on.`,
         options: [
-          ["testnet", "TESTNET", "Hedera testnet. Its HBAR and tokens have no real value, so it is the place to learn and try things out."],
-          ["mainnet", "MAINNET", "Hedera mainnet. Real HBAR and real tokens: once a deal settles, it is final."],
-          ["playnet", "PLAYNET", "No network at all. Deals are pretend: nothing is signed or sent anywhere."],
+          ["testnet", "TESTNET", "No real value. The place to learn and try things out."],
+          ["mainnet", "MAINNET", "Real HBAR and real tokens. Once a deal settles, it is final."],
+          ["playnet", "PLAYNET", "No network. Deals are pretend."],
         ],
-        note: () => "Katomia runs on Hedera today. Other networks may be added later.",
+        note: () => "Hedera today. Others may come later.",
       },
       tradingMode: {
         // two ways of trading, almost two apps on one engine; neither explanation leans on "circle"
-        name: "Trading mode", what: () => "How trading works here. The two modes are different ways to trade, almost separate apps that share one engine.",
+        name: "Trading mode", what: () => "How trading works here.",
         options: [
-          ["orderBook", "📊 Order book", "Traditional trading. You trade against the book: post an order to buy or sell at a price, and when a buy and a sell meet, they are matched and settle as one deal."],
-          ["proposal", "💡 Proposal", "Trading by agreement. People put what they offer in each other's baskets, and nothing moves until everyone involved agrees. Then it all swaps at once, as one deal."],
+          ["orderBook", "📊 Order book", "Post an order to buy or sell at a price. When two meet, they settle."],
+          ["proposal", "💡 Proposal", "Put what you offer in each other's baskets. It settles when everyone involved agrees."],
           ["debug", "🛠️ Debug", "For testing the app itself; things may behave oddly."],
         ],
       },
@@ -1379,29 +1379,29 @@ function getFastThumb(url, imgEl){
         // owner: a delay can be any length (it sets the transaction's start time), and a later
         // start is an option to settle, not a promise. katomia.js: startseconds = now + txDelaySeconds.
         name: "Strike timing",
-        what: () => "A deal is struck as soon as it is agreed: it becomes one transaction for everyone in it to sign. This sets when that transaction starts: straight away, or at a set time later.",
+        what: () => "When an agreed deal starts: straight away, or later.",
         pick: v => Number(v) === 0 ? "0" : "delay",
         current: v => Number(v) === 0 ? null
           : [configFormats.txDelaySeconds(v), `Transactions here start ${fmtDuration(v)} after the deal is struck.`],
         options: [
-          ["0", "⚡ Strikes immediately", "The transaction can go through straight away."],
-          ["delay", "⏱ Strikes after a delay", "The transaction starts later, by any amount: minutes, days, even years. It is set in seconds."],
+          ["0", "⚡ Strikes immediately", "It can go through straight away."],
+          ["delay", "⏱ Strikes after a delay", "It starts later, by any amount: minutes, days, even years."],
         ],
-        note: () => "A later start is an option to settle, not a promise. When the time comes, everything must still be in place, such as the balances and the signatures, or the transaction fails and nothing moves. The same is true of any future-dated or scheduled transaction.",
+        note: () => "A later start is an option, not a promise: the balances and signatures must still be there when the time comes.",
       },
       validDurationSeconds: {
         // Hedera's legal range is 15–180 s, SDK default 120 (docs.hedera.com, transaction
         // properties; katomia.js clamps to the same range after a 5 s test was refused on-chain
         // with INVALID_TRANSACTION_DURATION). Owner: show the minimum, for bots and auto-signers.
         name: "Signing window",
-        what: () => "Everyone in a deal signs one Hedera transaction. Hedera accepts it only inside this window, counted from the transaction's start time. If it is not fully signed by the end, it expires and nothing moves.",
+        what: () => "How long everyone has to sign, counted from the start time. After that the deal expires.",
         current: v => [configFormats.validDurationSeconds(v),
           Number(gameMeta?.config?.txDelaySeconds || 0) === 0
             ? `Everyone in a deal has ${fmtDuration(v)} from the strike to sign.`
             : `The transaction can go through for ${fmtDuration(v)} from its start time.`],
         options: [
-          ["15", "⏳ Valid for 15 seconds", "The shortest Hedera allows. Plenty for bots and auto-signing wallets, such as HashPack with dApp auto-approve on, or a Keaton signer. Too short for most people signing by hand."],
-          ["60", "⏳ Valid for 60 seconds", "A minute. Enough for most people with their wallet to hand."],
+          ["15", "⏳ Valid for 15 seconds", "The shortest Hedera allows. Fine for bots and auto-signing wallets, too short for most people signing by hand."],
+          ["60", "⏳ Valid for 60 seconds", "Enough for most people with their wallet to hand."],
           ["120", "⏳ Valid for 2 minutes", "Hedera's default."],
           ["180", "⏳ Valid for 3 minutes", "The longest Hedera allows."],
         ],
@@ -1429,15 +1429,15 @@ function getFastThumb(url, imgEl){
         // owner: in an order book the system locks, not the player, so the rule is internal there
         // (katomia.js shouldAutoLock: tradingMode orderBook); in proposal circles locking is a
         // player's own act of agreeing.
-        name: "Lock rule", what: () => "Who locks and settles together once a deal is agreed.",
+        name: "Lock rule", what: () => "Who has to lock before a deal settles.",
         options: [
-          ["cluster", "☆ Cluster lock", "Each group of people trading with each other locks and settles on its own; everyone else carries on."],
-          ["active", "☆☆ Active lock", "Everyone with something in a basket locks together, and it all settles as one deal, so separate trades can depend on each other."],
-          ["all", "🌍 Lock all", "Everyone locks and settles together, every account at once."],
+          ["cluster", "☆ Cluster lock", "Each group trading with each other settles on its own."],
+          ["active", "☆☆ Active lock", "Everyone with something in a basket locks, so separate trades can depend on each other."],
+          ["all", "🌍 Lock all", "Everyone locks, every account."],
         ],
         note: () => isBook()
-          ? "In an order book the system does the locking, not you: matched orders lock and settle on their own, so Cluster lock is the norm and this works behind the scenes. In proposal circles, locking is something players do: you lock to agree, and this rule decides who has to lock together."
-          : "Here locking is something players do: you lock to say you agree, and this rule decides who has to lock together before a deal is struck.",
+          ? "In an order book the system locks for you."
+          : "You lock to say you agree.",
       },
     }
     // the value a chip stands for, read from the circle at tap time (the header re-renders often)

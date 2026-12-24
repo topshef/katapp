@@ -65,7 +65,7 @@
     const head = el("div", "hs-head")
     head.appendChild(el("p", "hs-kicker", "🎡 The Fun Pair · game 1 · play money on testnet"))
     head.appendChild(el("h2", "hs-title", "Handshake"))
-    head.appendChild(el("p", "hs-lede", "Swap with the house stall at a firm price. You both sign, and both sides move in one transaction, or nothing moves at all."))
+    head.appendChild(el("p", "hs-lede", "Swap with the house stall at a firm price."))
     $("tradeBox").parentNode.insertBefore(head, $("tradeBox"))
 
     const seg = el("div", "hs-seg"); seg.id = "hsSeg"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Which way")

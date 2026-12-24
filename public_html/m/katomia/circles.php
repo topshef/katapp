@@ -142,7 +142,7 @@ body{ background-color: rgb(24, 26, 28); color: rgb(202, 202, 202); }
 
 <div class="circles-wrap">
   <h2 class="circles-head"><?= htmlspecialchars($T['Many'], ENT_QUOTES, 'UTF-8') ?></h2>
-  <p class="circles-sub">Open <?= htmlspecialchars($T['many'], ENT_QUOTES, 'UTF-8') ?> you can join. Tap one to step inside.</p>
+  <p class="circles-sub">Tap one to step inside.</p>
   <?php if ($katomiaIsAdmin): ?>
   <!-- ADMIN-VIEW disclosure (user 2026-08-19, "why is Edge showing QA?"): from an admin
        IP (VPN) the BACKEND's /games returns every game raw — unlisted, QA fixtures, the
@@ -285,7 +285,7 @@ if(MARKETS){
   document.title = document.title.replace(new RegExp(KTERMS.Many + "$"), "Markets")
   const h = document.querySelector(".circles-head"), sub = document.querySelector(".circles-sub")
   if(h) h.textContent = "Markets"
-  if(sub) sub.textContent = "Order books you can trade on. Tap one to open its trade page; the full order book is one link from there."
+  if(sub) sub.textContent = "Tap one to trade."
 }
 const _circlesFilter = { network: _circlesMode(), kinds: new Set(KIND_DEFAULT), mine: new Set(["in", "out"]) }
 const _circlesDev = () => { try { return localStorage.getItem("katomia.nerd.v1") === "1" } catch { return false } }

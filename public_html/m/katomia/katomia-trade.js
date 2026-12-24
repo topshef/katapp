@@ -727,7 +727,7 @@
   // transaction's window closes; after that nothing can settle, so the page stops waiting.
   function signText(){
     const left = S.signEnd ? Math.max(0, Math.ceil((S.signEnd - Date.now()) / 1000)) : null
-    return "Matched. Sign the transaction in your wallet; nothing moves until you do." + (left != null ? " " + left + " s left." : "")
+    return "Matched. Sign in your wallet." + (left != null ? " " + left + " s left." : "")
   }
 
   // one button, whose label is the next step (Order Book Field Guide). It is never left looking
@@ -735,7 +735,7 @@
   function renderCta(mp, payRaw, q){
     const b = $("tbCta"), hint = $("tbHint")
     const have = S.balances[S.pay]
-    let label = "Trade now", on = true, text = "Fills now or not at all. Your wallet will ask you to sign once."
+    let label = "Trade now", on = true, text = "Fills now or not at all. Sign once in your wallet."
     if(S.phase === "wallet"){ label = "Opening your wallet…"; on = false; text = "Approve the connection in your wallet." }
     else if(S.phase === "seat"){ label = "Taking a seat…"; on = false; text = "Adding " + (S.account || "your account") + " to this circle." }
     else if(S.phase === "order"){ label = "Placing your order…"; on = false; text = "Waiting for the book to match it." }

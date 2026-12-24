@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="kfade.js?v=1797622472"></script>
-<link rel="stylesheet" href="katomia.css?v=1797622472">
+<script src="kfade.js?v=1798151776"></script>
+<link rel="stylesheet" href="katomia.css?v=1798151776">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1797622472">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1797622472"><title>Katomia — connect your agent</title>
-<meta name="description" content="This is the address you give your AI agent. Paste it into Claude, ChatGPT or any app that speaks MCP, and your agent can see every public circle and the Hedera ledger underneath, and answer your questions about them.">
+<link rel="stylesheet" href="katomia-dark.css?v=1798151776">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1798151776"><title>Katomia — connect your agent</title>
+<meta name="description" content="Paste this into Claude, ChatGPT or any app that speaks MCP. Your agent can then read every public circle and the Hedera ledger.">
 <link rel="alternate" type="text/markdown" href="/agents.md" title="This page as Markdown, for agents">
 <style>
   html, *, *::before, *::after{ -webkit-tap-highlight-color: transparent; }
@@ -910,11 +910,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1797622472" defer></script>
+<script src="kfeedbits.js?v=1798151776" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1797622472" defer></script>
-<script src="kchanges-log.js?v=1797622472" defer></script>
-<script src="kchanges.js?v=1797622472" defer></script>
+<script src="katomia-createmodal.js?v=1798151776" defer></script>
+<script src="kchanges-log.js?v=1798151776" defer></script>
+<script src="kchanges.js?v=1798151776" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1287,7 +1287,7 @@ window.katomiaNet = (() => {
 <div class="learn">
 
   <h1>Connect your agent to Katomia</h1>
-  <p class="lede">This is the address you give your AI agent. Paste it into Claude, ChatGPT or any app that speaks MCP, and your agent can see every public circle and the Hedera ledger underneath, and answer your questions about them.</p>
+  <p class="lede">Paste this into Claude, ChatGPT or any app that speaks MCP. Your agent can then read every public circle and the Hedera ledger.</p>
 
   <div class="connectbox" aria-label="The address to give your agent">
     <code id="mcp-url">https://labs.katomia.com/hapi/mcp</code>
@@ -1297,8 +1297,8 @@ window.katomiaNet = (() => {
 
   <div class="safe">
     <p><strong>An advisor, not an agent.</strong></p>
-    <p>It holds no keys, joins no circle, and has no way to place an offer, accept one, or move anything. There is no button it can press for you, because no such tool exists in it.</p>
-    <p>So connecting it is not a decision about trust: it reads the same public pages your browser can, and all it gives back is words and a link. You are the one who acts, here in the app.</p>
+    <p>It can only read. It holds no keys, joins no circle, and has no way to offer, accept or move anything.</p>
+    <p>You are the one who acts, here in the app.</p>
   </div>
 
   <h2 id="reads">What your agent will read</h2>
@@ -1403,13 +1403,13 @@ window.katomiaNet = (() => {
 
   <h2 id="habits">Good habits</h2>
   <ul>
-    <li>Go by the token id, not the name. Names on Hedera cost nothing to copy; the advisor always shows the id beside the name.</li>
-    <li>Open the link it gives you. That&#039;s where you act, and where you can see for yourself.</li>
-    <li>If an agent ever says it placed an order or reserved something for you, it is mistaken. It has no way to. The circle&#039;s page shows the truth.</li>
-    <li>Say which network you mean (mainnet or testnet) when you ask about an account or token.</li>
+    <li>Go by the token id, not the name. Names cost nothing to copy.</li>
+    <li>Open the link it gives you. That&#039;s where you act.</li>
+    <li>If an agent says it placed an order or reserved something for you, it is mistaken. It has no way to.</li>
+    <li>Say which network you mean, mainnet or testnet.</li>
   </ul>
 
-  <div class="later"><p>A Katomia agent that could hold a seat and act for you would be a separate thing, with its own sign-in, your permission, and a security story of its own. Nothing here is a step toward it by accident. When it exists, it will be described on this page too.</p></div>
+  <div class="later"><p>A Katomia agent that could hold a seat and act for you would be a separate thing, with its own sign-in and your permission.</p></div>
 
   <h2 id="developers">For developers and curious agents</h2>
   <dl class="dev">
@@ -1451,13 +1451,13 @@ window.katomiaNet = (() => {
 </script>
 
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-core.js?v=1797622472"></script>
-<script src="katomia-helpers.js?v=1797622472"></script>
-<script src="kemoji.js?v=1797622472"></script>
-<script src="katomia-profile.js?v=1797622472"></script>
+<script src="katomia-core.js?v=1798151776"></script>
+<script src="katomia-helpers.js?v=1798151776"></script>
+<script src="kemoji.js?v=1798151776"></script>
+<script src="katomia-profile.js?v=1798151776"></script>
 <script src="https://api.katomia.com/hapi/feedback-widget.js"
         data-product="katomia"
         data-screenshot="0"></script>
-<script src="kfeedbits.js?v=1797622472"></script>
+<script src="kfeedbits.js?v=1798151776"></script>
 </body>
 </html>

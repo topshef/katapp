@@ -311,7 +311,7 @@ const explain = {
   },
   lock:{
     all:`Every player in the ${KTERMS.one} must lock before anything settles. Suits private ${KTERMS.many} where everyone takes part.`,
-    active:"Every active player must lock. Separate groups then settle together in one transaction (Alice pays Bob if Carol pays Dave).",
+    active:"Every active player must lock. Separate groups then settle together (Alice pays Bob if Carol pays Dave).",
     cluster:"Any connected group of accounts can lock and settle on its own."
   }
 }

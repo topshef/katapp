@@ -222,7 +222,7 @@
     },
     hint(text, phase){
       const call = myCall()
-      if(call && phase !== "sign") return "One price for everyone who crossed. Your wallet asks you to sign once; both sides move together or nothing does."
+      if(call && phase !== "sign") return "One price for everyone who crossed. Sign once in your wallet."
       return text
     },
     plan({ pay, get, account }){

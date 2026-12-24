@@ -27,17 +27,14 @@ function agentsContent() {
   $one = $T['one']; $many = $T['many'];
   return [
     'title' => 'Connect your agent to Katomia',
-    'lede'  => "This is the address you give your AI agent. Paste it into Claude, ChatGPT or any app that "
-             . "speaks MCP, and your agent can see every public $one and the Hedera ledger underneath, "
-             . "and answer your questions about them.",
+    'lede'  => "Paste this into Claude, ChatGPT or any app that speaks MCP. Your agent can then read every "
+             . "public $one and the Hedera ledger.",
 
     'safe' => [
       'head' => 'An advisor, not an agent',
       'body' => [
-        "It holds no keys, joins no $one, and has no way to place an offer, accept one, or move anything. "
-        . "There is no button it can press for you, because no such tool exists in it.",
-        "So connecting it is not a decision about trust: it reads the same public pages your browser can, "
-        . "and all it gives back is words and a link. You are the one who acts, here in the app.",
+        "It can only read. It holds no keys, joins no $one, and has no way to offer, accept or move anything.",
+        "You are the one who acts, here in the app.",
       ],
     ],
 
@@ -126,14 +123,13 @@ function agentsContent() {
     ],
 
     'habits' => [
-      "Go by the token id, not the name. Names on Hedera cost nothing to copy; the advisor always shows the id beside the name.",
-      "Open the link it gives you. That's where you act, and where you can see for yourself.",
-      "If an agent ever says it placed an order or reserved something for you, it is mistaken. It has no way to. The $one's page shows the truth.",
-      "Say which network you mean (mainnet or testnet) when you ask about an account or token.",
+      "Go by the token id, not the name. Names cost nothing to copy.",
+      "Open the link it gives you. That's where you act.",
+      "If an agent says it placed an order or reserved something for you, it is mistaken. It has no way to.",
+      "Say which network you mean, mainnet or testnet.",
     ],
 
     'later' => "A Katomia agent that could hold a seat and act for you would be a separate thing, with its own "
-             . "sign-in, your permission, and a security story of its own. Nothing here is a step toward it by accident. "
-             . "When it exists, it will be described on this page too.",
+             . "sign-in and your permission.",
   ];
 }

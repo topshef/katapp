@@ -774,7 +774,7 @@ function tktBuilder(account, prefill){
     autoLock = "none"
   }
 
-  say("Anyone in the circle can take this ticket — all-or-nothing. You can tear it up any time before it's taken.")
+  say("Anyone in the circle can take this ticket, whole. Tear it up any time before that.")
 
   addAction("kbtn-blue", "Create ticket 🎟", async () => {
     const give = lines.give.filter(l => l.asset), want = lines.want.filter(l => l.asset)

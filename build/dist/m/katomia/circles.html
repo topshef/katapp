@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ENTRY-FADES1: in <head> — arms the fade-in before first paint. -->
-<script src="kfade.js?v=1797622472"></script>
-<link rel="stylesheet" href="katomia.css?v=1797622472">
+<script src="kfade.js?v=1798151776"></script>
+<link rel="stylesheet" href="katomia.css?v=1798151776">
 <!-- DARK-PAGES1 (owner 2026-11-10): this page has its own dark mode — katomia-dark.css here, and the
      generated block after this page's own style block (build/dark-css.mjs). Declaring it stops Chrome repainting the page. -->
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="katomia-dark.css?v=1797622472">
-<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1797622472"><title>Katomia Circles</title>
+<link rel="stylesheet" href="katomia-dark.css?v=1798151776">
+<link rel="icon" type="image/svg+xml" href="/assets/katomia-ring.svg?v=1798151776"><title>Katomia Circles</title>
 <style>
   *{ -webkit-tap-highlight-color: transparent; }
   body{ background:#f7f9fc; color:#333; }
@@ -960,11 +960,11 @@ window.katomiaNet = (() => {
      kfeedbits.js gives each note its 👍 👎 💬 — the same control learn.php uses; the
      script is idempotent (scans [data-kfb] once, exposes window.kfeedbits.render for
      the notes' popovers), so a page that already loads it is unaffected. -->
-<script src="kfeedbits.js?v=1797622472" defer></script>
+<script src="kfeedbits.js?v=1798151776" defer></script>
 <!-- S13-NEWCIRCLE1 part 2: links marked data-create-modal open the short create form in a box over the page -->
-<script src="katomia-createmodal.js?v=1797622472" defer></script>
-<script src="kchanges-log.js?v=1797622472" defer></script>
-<script src="kchanges.js?v=1797622472" defer></script>
+<script src="katomia-createmodal.js?v=1798151776" defer></script>
+<script src="kchanges-log.js?v=1798151776" defer></script>
+<script src="kchanges.js?v=1798151776" defer></script>
 <!-- /KBUNDLE-STRIP:kchanges -->
 <div id="profileModal" class="profile-modal hidden">
 
@@ -1336,7 +1336,7 @@ window.katomiaNet = (() => {
 
 <div class="circles-wrap">
   <h2 class="circles-head">Circles</h2>
-  <p class="circles-sub">Open circles you can join. Tap one to step inside.</p>
+  <p class="circles-sub">Tap one to step inside.</p>
   
   <div id="circlesFilters" class="circles-filters"></div>
   <div id="circlesList" class="circles-list"></div>
@@ -1471,7 +1471,7 @@ if(MARKETS){
   document.title = document.title.replace(new RegExp(KTERMS.Many + "$"), "Markets")
   const h = document.querySelector(".circles-head"), sub = document.querySelector(".circles-sub")
   if(h) h.textContent = "Markets"
-  if(sub) sub.textContent = "Order books you can trade on. Tap one to open its trade page; the full order book is one link from there."
+  if(sub) sub.textContent = "Tap one to trade."
 }
 const _circlesFilter = { network: _circlesMode(), kinds: new Set(KIND_DEFAULT), mine: new Set(["in", "out"]) }
 const _circlesDev = () => { try { return localStorage.getItem("katomia.nerd.v1") === "1" } catch { return false } }
@@ -1639,8 +1639,8 @@ window.onKatomiaBindingPublished = () => loadCircles()
 <!-- ENTRY-CIRCLES1: cards ARE bubbles here (user: "That cards view should be basically
      bubble view... which if you click on they open up into that game, into the circle").
      Same tuning + the same 800ms entry transition as the welcome page. -->
-<script src="kbubble.js?v=1797622472"></script>
-<script src="kbubbleopen.js?v=1797622472"></script>
+<script src="kbubble.js?v=1798151776"></script>
+<script src="kbubbleopen.js?v=1798151776"></script>
 <script>
 // BUBBLE-LINKS1 (owner 2026-10-09): the list's hover bubble (CIRCLES-BUBBLECOST1 / HOLD1 —
 // a plain card at rest, ONE living outline under the pointer, the 800ms entry on click) moved
@@ -1661,12 +1661,12 @@ document.addEventListener("katomia:network", e => { _circlesFilter.network = e.d
 </script>
 
 <script src="/vendor/kpay/kpool_widget/qrcode.min.js"></script>
-<script src="katomia-core.js?v=1797622472"></script>
-<script src="katomia-helpers.js?v=1797622472"></script>
-<script src="katomia-places.js?v=1797622472"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
-<script src="kemoji.js?v=1797622472"></script>
-<script src="katomia-profile.js?v=1797622472"></script>
-<script src="katomia-auth.js?v=1797622472"></script>
+<script src="katomia-core.js?v=1798151776"></script>
+<script src="katomia-helpers.js?v=1798151776"></script>
+<script src="katomia-places.js?v=1798151776"></script>   <!-- RECENT-VISITS1 + AUDIENCE-WWP1 -->
+<script src="kemoji.js?v=1798151776"></script>
+<script src="katomia-profile.js?v=1798151776"></script>
+<script src="katomia-auth.js?v=1798151776"></script>
 <script type="text/javascript" data-mode="headless" src="/vendor/walletconnect/snapshots/925d5d2/kwc.iife.js" data-config="/vendor/walletconnect/config.json"></script>
 <!-- WC-ANDROIDLINK3 (2026-11-07): on Android, sends each request's "bring the wallet forward" link
      to HashPack's own app link; see the header of /assets/js/kwc-deeplink.js. Baseline (revert target): katapp 7b041f7. -->
